@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>現像まち 管理画面</title>
+<meta name="theme-color" content="#171310">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;background:#171310;color:#f5ead9;margin:0;padding:0 14px 40px}
+  .hidden{display:none!important}
+  .muted{color:#b8a88f;font-size:13px;line-height:1.6}
+  h1{font-size:22px;margin:18px 0 4px}
+  h2{font-size:18px;margin:4px 0 10px}
+  .card{background:#211a14;border:1px solid #3a2f24;border-radius:16px;padding:16px;margin:14px 0}
+  button{font-family:inherit;font-size:15px;border:none;border-radius:999px;padding:10px 18px;cursor:pointer;background:#f5a623;color:#241a08;font-weight:700;margin:4px 4px 4px 0}
+  button.secondary{background:#2e2620;color:#f5ead9;border:1px solid #57493a;font-weight:400}
+  button.danger{background:#a12638;color:#fff}
+  button.small{font-size:13px;padding:7px 13px}
+  button:disabled{opacity:.45}
+  input,textarea{font-family:inherit;font-size:15px;background:#241c16;color:#f5ead9;border:1px solid #57493a;border-radius:10px;padding:10px;width:100%;margin:4px 0}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .item{border:1px solid #3a2f24;border-radius:12px;padding:10px 12px;margin:8px 0;background:#1b1510}
+  .pill{display:inline-block;background:#a12638;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+  .pill.ok{background:#2e6b34}
+  .nav{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+  .nav button{background:#2e2620;color:#b8a88f;border:1px solid #57493a;font-weight:400}
+  .nav button.active{background:#f5a623;color:#241a08;font-weight:700}
+  .msg-viewer{max-height:440px;overflow-y:auto;border:1px solid #3a2f24;border-radius:12px;padding:10px;background:#14100d;margin-bottom:10px}
+  .msg-line{padding:6px 4px;border-bottom:1px dashed #3a2f24;font-size:14px;line-height:1.5;word-break:break-word}
+  .msg-line:last-child{border-bottom:none}
+  .thumbs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+  .thumbs img{width:72px;height:72px;object-fit:cover;border-radius:8px;background:#0d0a08}
+  .stat{display:inline-block;margin:2px 14px 2px 0;font-size:15px}
+  .stat b{font-size:20px;color:#f5a623}
+  #toast{position:fixed;top:12px;right:12px;background:#2e2620;color:#f5ead9;border:1px solid #57493a;border-radius:12px;padding:10px 14px;font-size:14px;z-index:99;max-width:78vw}
+  pre.data{white-space:pre-wrap;word-break:break-all;background:#14100d;border-radius:10px;padding:10px;font-size:11px;max-height:300px;overflow:auto}
+</style>
+</head>
+<body>
+<h1>🎞 現像まち 管理画面</h1>
+<p class="muted">管理者（r3815027@gmail.com）専用です。</p>
+
+<section id="loginView">
+  <div class="card">
+    <p>Googleアカウントでログインしてください。</p>
+    <button id="loginBtn">Googleでログイン</button>
+    <p id="loginMsg" class="muted"></p>
+  </div>
+</section>
+
+<section id="mainView" class="hidden">
+  <p class="muted">ログイン中：<span id="adminEmail"></span>　<button id="logoutBtn" class="small secondary">ログアウト</button></p>
+  <nav class="nav">
+    <button data-sec="dash" class="active">📊 ダッシュボード</button>
+    <button data-sec="rooms">🏠 部屋</button>
+    <button data-sec="users">👥 ユーザー</button>
+    <button data-sec="notice">📢 お知らせ</button>
+    <button data-sec="maint">🔧 メンテナンス</button>
+  </nav>
+
+  <div class="admin-sec" id="sec-dash">
+    <div class="card"><h2>📊 ダッシュボード</h2><div id="dashStats"><p class="muted">読み込み中…</p></div>
+    <button id="reloadBtn" class="secondary small">データを読み直す</button></div>
+  </div>
+
+  <div class="admin-sec hidden" id="sec-rooms">
+    <div class="card"><h2>🏠 部屋一覧</h2>
+      <div class="row"><input id="roomSearch" placeholder="部屋コード・名前・メールで検索"></div>
+      <div id="roomList"><p class="muted">読み込み中…</p></div>
+    </div>
+    <div class="card hidden" id="roomDetailCard"><h2>🔍 部屋の内容</h2>
+      <p>部屋コード：<b id="detailCode"></b></p>
+      <div id="roomSummary"></div>
+      <h3>💬 メッセージ</h3>
+      <div id="roomMessages" class="msg-viewer"><p class="muted">部屋を選ぶと表示されます</p></div>
+      <h3>🎞 フィルム</h3>
+      <div id="roomFilms"></div>
+      <button class="danger" id="deleteRoomBtn">この部屋を削除する</button>
+      <button class="secondary" id="closeDetail">閉じる</button>
+    </div>
+  </div>
+
+  <div class="admin-sec hidden" id="sec-users">
+    <div class="card"><h2>👥 ユーザー管理</h2>
+      <p class="muted">パスワードはハッシュ化されていて管理者でも見られません。忘れた人には再設定メールを送ってください。</p>
+      <div class="row"><input id="userSearch" placeholder="名前・メール・部屋コードで検索"></div>
+      <div id="userList"><p class="muted">読み込み中…</p></div>
+      <p id="userMsg" class="muted"></p>
+    </div>
+  </div>
+
+  <div class="admin-sec hidden" id="sec-notice">
+    <div class="card"><h2>📢 お知らせ送信</h2>
+      <p class="muted">通知を登録している全ユーザーにプッシュ通知を送ります。</p>
+      <input id="noticeTitle" placeholder="タイトル（例：現像まち）" value="現像まち">
+      <textarea id="noticeBody" rows="3" placeholder="本文"></textarea>
+      <button id="noticeSend">全員に送信する</button>
+      <p id="noticeMsg" class="muted"></p>
+    </div>
+  </div>
+
+  <div class="admin-sec hidden" id="sec-maint">
+    <div class="card"><h2>🔧 メンテナンス</h2>
+      <p class="muted">状態：<b id="maintState">読み込み中…</b></p>
+      <textarea id="maintMessage" rows="2" placeholder="メンテナンス中の表示メッセージ"></textarea>
+      <button id="maintOn" class="danger">メンテナンスを開始する</button>
+      <button id="maintOff" class="secondary">メンテナンスを終了する</button>
+      <p id="maintMsg" class="muted"></p>
+    </div>
+    <div class="card"><h2>🚫 BAN中のユーザー・部屋</h2>
+      <div id="banList"><p class="muted">読み込み中…</p></div>
+    </div>
+  </div>
+</section>
+
+<div id="toast" class="hidden"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="admin.js?v=20261205b"></script>
+</body>
+</html>

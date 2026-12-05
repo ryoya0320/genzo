@@ -76,3 +76,5 @@ main{flex:1;overflow-y:auto;padding:6px 16px 18px;max-width:560px;width:100%;mar
 #viewerClose{position:absolute;top:calc(10px + env(safe-area-inset-top));right:14px;background:#2e2620;color:#fff;width:42px;height:42px;font-size:22px;line-height:1;padding:0}
 .viewer-nav{display:flex;align-items:center;gap:14px;margin-top:12px}
 #toast{position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;background:#2e2620;color:#f5ead9;border:1px solid #57493a;border-radius:12px;padding:10px 14px;font-size:14px;z-index:300;max-width:78vw;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+
+#blockScreen{position:fixed;inset:0;background:#171310;z-index:400;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}

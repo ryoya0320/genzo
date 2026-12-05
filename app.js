@@ -1,6 +1,6 @@
 'use strict';
 /* 現像まち — ふたりで撮るフィルム現像型メッセージアプリ */
-const APP_VERSION = '2026-12-05-genzo1';
+const APP_VERSION = '2026-12-05-genzo2';
 const FILM_MAX = 24;
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -114,6 +114,7 @@ async function joinRoom(code){
   }catch(e){ $('roomMsg').textContent = '参加できませんでした（' + ((e && e.code) || 'error') + '）'; return false; }
 }
 function enterMain(){
+  startConfigWatch();
   showView('main');
   $('topRoomCode').textContent = '部屋 ' + S.room.toUpperCase();
   startSync();
@@ -300,6 +301,50 @@ async function postPush(subscription, title, body){
 function sendPushToPartner(title, body){
   const sub = partnerPushSubscription(); if(!sub) return;
   postPush(sub, title, body).catch(() => {});
+}
+
+/* ---------- 管理設定（メンテナンス・BAN） ---------- */
+const OWNER_EMAIL = 'r3815027@gmail.com';
+let appConfig = {maintenance: false, message: ''};
+let banConfig = {uids: [], rooms: [], uidUntil: {}};
+let configWatchStarted = false;
+function isOwner(){ return (S.email || '').toLowerCase() === OWNER_EMAIL; }
+function isBanned(){
+  if(isOwner()) return false;
+  if(S.uid && banConfig.uids.includes(S.uid)) return true;
+  if(S.uid && banConfig.uidUntil && typeof banConfig.uidUntil[S.uid] === 'number' && banConfig.uidUntil[S.uid] > Date.now()) return true;
+  if(S.room && banConfig.rooms.map(r => String(r).toLowerCase()).includes(S.room)) return true;
+  return false;
+}
+function applyAccessState(){
+  const el = $('blockScreen'); if(!el) return;
+  const banned = isBanned();
+  const maintOn = !!appConfig.maintenance && !isOwner();
+  if(banned){
+    $('blockTitle').textContent = '利用停止中';
+    $('blockMessage').textContent = 'このアカウントは現在利用できません。';
+    el.classList.remove('hidden');
+  }else if(maintOn){
+    $('blockTitle').textContent = 'メンテナンス中';
+    $('blockMessage').textContent = appConfig.message || 'ただいまメンテナンス中です。少し待ってから開いてね。';
+    el.classList.remove('hidden');
+  }else{
+    el.classList.add('hidden');
+  }
+}
+function startConfigWatch(){
+  if(configWatchStarted || !firebaseReady || !auth || !auth.currentUser) return;
+  configWatchStarted = true;
+  db.collection('config').doc('genzo').onSnapshot(snap => {
+    const d = snap.exists ? (snap.data() || {}) : {};
+    appConfig = {maintenance: !!d.maintenance, message: d.message || ''};
+    applyAccessState();
+  }, () => {});
+  db.collection('config').doc('genzoBans').onSnapshot(snap => {
+    const d = snap.exists ? (snap.data() || {}) : {};
+    banConfig = {uids: Array.isArray(d.uids) ? d.uids : [], rooms: Array.isArray(d.rooms) ? d.rooms : [], uidUntil: (d.uidUntil && typeof d.uidUntil === 'object' && !Array.isArray(d.uidUntil)) ? d.uidUntil : {}};
+    applyAccessState();
+  }, () => {});
 }
 
 /* ---------- 写真（チャンク保存） ---------- */
