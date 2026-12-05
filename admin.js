@@ -1,5 +1,5 @@
 'use strict';
-/* 現像まち 管理画面 */
+/* film 管理画面 */
 const ADMIN_EMAIL = 'r3815027@gmail.com';
 const PUSH_WORKER_URL = 'https://eternity-push.eternity-73a2e8d5.workers.dev';
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
@@ -279,7 +279,7 @@ async function deleteUserRecord(uid, name){
 
 /* ---------- お知らせ送信 ---------- */
 $('noticeSend').onclick = async () => {
-  const title = $('noticeTitle').value.trim() || '現像まち';
+  const title = $('noticeTitle').value.trim() || 'film';
   const body = $('noticeBody').value.trim();
   if(!body){ $('noticeMsg').textContent = '本文を入れてね'; return; }
   const byEndpoint = new Map();

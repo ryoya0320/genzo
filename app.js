@@ -1,6 +1,6 @@
 'use strict';
-/* 現像まち — ふたりで撮るフィルム現像型メッセージアプリ */
-const APP_VERSION = '2026-12-05-genzo4';
+/* film — ふたりで撮るフィルム現像型メッセージアプリ */
+const APP_VERSION = '2026-12-05-genzo5';
 const FILM_MAX = 24;
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -222,7 +222,7 @@ async function sendChat(){
   const m = {id: uid2(), from: S.uid, name: myName(), text, ts: Date.now()};
   S.messages.push(m); inp.value = ''; saveLocal(); renderChat();
   await pushFields({messages: S.messages});
-  sendPushToPartner('現像まち', myName() + ': ' + text);
+  sendPushToPartner('film', myName() + ': ' + text);
 }
 function addSystemMessage(text){
   const m = {id: uid2(), from: 'sys', sys: true, text, ts: Date.now()};
@@ -233,7 +233,7 @@ function onPartnerMessage(m){
   // プッシュが有効な端末ではプッシュが届くので、ローカル通知は出さない（二重通知の防止）
   if(pushActive()) return;
   if(('Notification' in window) && Notification.permission === 'granted'){
-    registerSW().then(reg => { if(reg) reg.showNotification('現像まち', {body: (m.name || 'パートナー') + ': ' + (m.text || ''), icon: 'icon-192.png'}); }).catch(() => {});
+    registerSW().then(reg => { if(reg) reg.showNotification('film', {body: (m.name || 'パートナー') + ': ' + (m.text || ''), icon: 'icon-192.png'}); }).catch(() => {});
   }
 }
 
@@ -274,7 +274,7 @@ async function enablePush(){
     await ensurePushRegistration();
     showToast('通知を有効にしたよ');
     const sub = (S.pushSubs || {})[S.uid];
-    if(sub) postPush(sub, '現像まち テスト', '通知テストだよ');
+    if(sub) postPush(sub, 'film テスト', '通知テストだよ');
   }catch(e){ showToast('うまくいかなかったよ'); }
 }
 function renderPushState(){
@@ -431,7 +431,7 @@ async function onShootFile(file){
     S.film.frames.push(frame); saveLocal(); renderFilm();
     await pushFields({film: S.film});
     addSystemMessage('📷 ' + myName() + ' が写真を撮った（' + S.film.frames.length + '/' + FILM_MAX + '）');
-    sendPushToPartner('現像まち', '📷 ' + myName() + ' がフィルムに撮ったよ（' + S.film.frames.length + '/' + FILM_MAX + '枚）');
+    sendPushToPartner('film', '📷 ' + myName() + ' がフィルムに撮ったよ（' + S.film.frames.length + '/' + FILM_MAX + '枚）');
     showToast('フィルムに入れたよ（' + S.film.frames.length + '/' + FILM_MAX + '）');
   }catch(e){ console.warn('shoot failed', e); showToast('うまく撮れなかった。もう一度試してね'); }
   btn.disabled = S.film.frames.length >= FILM_MAX; btn.textContent = '📷 撮る';
@@ -453,7 +453,7 @@ async function doDevelop(){
   saveLocal();
   await pushFields({films: S.films, film: S.film});
   addSystemMessage('🎞 フィルム No.' + film.no + ' が現像できた！アルバムで見てね');
-  sendPushToPartner('現像まち', '🎞 フィルム No.' + film.no + ' が現像できたよ！');
+  sendPushToPartner('film', '🎞 フィルム No.' + film.no + ' が現像できたよ！');
   setTimeout(() => {
     clearInterval(iv); overlay.classList.add('hidden');
     switchPage('album'); openAlbumFilm(film.no);

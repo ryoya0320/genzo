@@ -1,4 +1,4 @@
-// 現像まち — Web Push service worker
+// film — Web Push service worker
 const APP_URL = 'https://ryoya0320.github.io/genzo/';
 
 self.addEventListener('install', function (event) {
@@ -16,7 +16,7 @@ self.addEventListener('push', function (event) {
   } catch (e) {
     data = { body: event.data ? event.data.text() : '' };
   }
-  const title = data.title || '現像まち';
+  const title = data.title || 'film';
   const body = data.body || '新しいお知らせがあるよ';
   const url = data.url || APP_URL;
   event.waitUntil(
