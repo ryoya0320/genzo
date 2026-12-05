@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりで撮るフィルム現像型メッセージアプリ */
-const APP_VERSION = '2026-12-05-genzo6';
+const APP_VERSION = '2026-12-05-genzo7';
 const FILM_MAX = 24;
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -116,7 +116,6 @@ async function joinRoom(code){
 function enterMain(){
   startConfigWatch();
   showView('main');
-  $('topRoomCode').textContent = '部屋 ' + S.room.toUpperCase();
   startSync();
   renderAll();
 }
@@ -415,12 +414,14 @@ function renderFilm(){
   dev.disabled = n === 0;
   dev.textContent = n >= FILM_MAX ? '🎞 現像する（満タン！）' : '現像する（' + n + ' 枚）';
   dev.classList.toggle('hidden', n === 0);
-  $('shootBtn').disabled = n >= FILM_MAX;
+  $('filmCard').disabled = n >= FILM_MAX;
+  $('camBtn').disabled = n >= FILM_MAX;
+  $('partnerInitial').textContent = (partnerName() || '？').slice(0, 1);
   $('filmHint').textContent = n >= FILM_MAX ? 'フィルムが満タン！現像してね。' : '現像するまで、中身は誰にも見られないよ。';
 }async function onShootFile(file){
   if(!file) return;
   if(S.film.frames.length >= FILM_MAX){ showToast('フィルムが満タンだよ。現像してね'); return; }
-  const btn = $('shootBtn'); btn.disabled = true; btn.textContent = '📷 フィルムに入れている…';
+  $('filmCard').disabled = true; $('camBtn').disabled = true; $('filmMsg').textContent = 'フィルムに入れている…';
   try{
     const mediaId = await uploadPhoto(file);
     const frame = {id: mediaId, by: S.uid, name: myName(), ts: Date.now()};
@@ -430,7 +431,7 @@ function renderFilm(){
     sendPushToPartner('film', '📷 ' + myName() + ' がフィルムに撮ったよ（' + S.film.frames.length + '/' + FILM_MAX + '枚）');
     showToast('フィルムに入れたよ（' + S.film.frames.length + '/' + FILM_MAX + '）');
   }catch(e){ console.warn('shoot failed', e); showToast('うまく撮れなかった。もう一度試してね'); }
-  btn.disabled = S.film.frames.length >= FILM_MAX; btn.textContent = '📷 撮る';
+  $('filmMsg').textContent = ''; renderFilm();
   $('shootInput').value = '';
 }
 async function doDevelop(){
@@ -547,11 +548,13 @@ function init(){
   $('logoutBtn1').onclick = doLogout;
   $('logoutBtn2').onclick = doLogout;
   $('leaveRoom').onclick = () => { if(confirm('部屋を出ますか？（データは消えません）')) leaveRoom(); };
-  document.querySelectorAll('.bottomnav button').forEach(b => b.onclick = () => switchPage(b.dataset.page));
+  document.querySelectorAll('.bottomnav button[data-page]').forEach(b => b.onclick = () => switchPage(b.dataset.page));
   $('gearBtn').onclick = () => switchPage('more');
+  $('partnerBtn').onclick = () => switchPage('more');
   $('chatSend').onclick = sendChat;
   $('chatInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendChat(); } });
-  $('shootBtn').onclick = () => $('shootInput').click();
+  $('camBtn').onclick = () => $('shootInput').click();
+  $('filmCard').onclick = () => $('shootInput').click();
   $('shootInput').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; onShootFile(f); });
   $('developBtn').onclick = doDevelop;
   $('albumBack').onclick = renderAlbumList;
