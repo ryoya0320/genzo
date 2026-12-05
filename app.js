@@ -1,6 +1,6 @@
 'use strict';
 /* 現像まち — ふたりで撮るフィルム現像型メッセージアプリ */
-const APP_VERSION = '2026-12-05-genzo3';
+const APP_VERSION = '2026-12-05-genzo4';
 const FILM_MAX = 24;
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -580,8 +580,12 @@ function init(){
       }else{ showView('auth'); }
       return;
     }
-    if(user){ S.uid = user.uid; S.email = user.email || ''; saveLocal(); if(S.room && !syncStarted) enterMain(); }
-    else if(!$('view-auth').classList.contains('hidden') === false){ /* noop */ }
+    if(user){
+      S.uid = user.uid; S.email = user.email || ''; saveLocal();
+      if(S.room){ if(!syncStarted) enterMain(); }
+      else if(pendingInvite){ joinRoom(pendingInvite); }
+      else showView('room');
+    }
   });
 }
 document.addEventListener('DOMContentLoaded', init);
