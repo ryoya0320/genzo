@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>現像まち</title>
+<meta name="description" content="ふたりで撮る、フィルム現像型メッセージアプリ。撮った写真はフィルムが満タンになるまで見られない。">
+<meta name="theme-color" content="#171310">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="stylesheet" href="style.css?v=20261205a">
+</head>
+<body>
+
+<!-- ログイン画面 -->
+<section id="view-auth" class="view">
+  <div class="auth-wrap">
+    <div class="logo-film" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    <h1 class="app-title">現像まち</h1>
+    <p class="muted center">ふたりで撮るフィルム。<br>現像するまで、中身はおたのしみ。</p>
+    <div class="card">
+      <label class="fld"><span>メールアドレス</span><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com"></label>
+      <label class="fld"><span>パスワード</span><input id="authPass" type="password" autocomplete="current-password" placeholder="6文字以上"></label>
+      <button id="authLogin" class="primary">ログイン</button>
+      <button id="authSignup" class="secondary">新規登録</button>
+      <button id="authGoogle" class="secondary">Googleでログイン</button>
+      <p id="authMsg" class="muted"></p>
+    </div>
+  </div>
+</section>
+
+<!-- 部屋の作成・参加 -->
+<section id="view-room" class="view hidden">
+  <div class="auth-wrap">
+    <h1 class="app-title">🎞 ふたりの部屋</h1>
+    <p class="muted center">部屋を作るか、相手のコードで参加してね。</p>
+    <div class="card">
+      <label class="fld"><span>あなたの名前</span><input id="myNameInput" type="text" maxlength="20" placeholder="例：りょうや"></label>
+      <button id="roomCreate" class="primary">新しい部屋を作る</button>
+      <div class="or">または</div>
+      <label class="fld"><span>部屋コード（6文字）</span><input id="roomCodeInput" type="text" maxlength="12" placeholder="例：abc123" autocomplete="off"></label>
+      <button id="roomJoin" class="secondary">この部屋に参加する</button>
+      <p id="roomMsg" class="muted"></p>
+    </div>
+    <button id="logoutBtn1" class="linklike">ログアウト</button>
+  </div>
+</section>
+
+<!-- メイン -->
+<section id="view-main" class="view hidden">
+  <header class="topbar">
+    <div class="topbar-title">🎞 現像まち</div>
+    <div class="topbar-room" id="topRoomCode"></div>
+  </header>
+  <main>
+    <!-- フィルム -->
+    <section class="page active" id="page-film">
+      <div class="card film-card">
+        <div class="film-head">
+          <h2 id="filmTitle">フィルム No.1</h2>
+          <span class="pill" id="filmCount">0 / 24 枚</span>
+        </div>
+        <div class="film-strip" id="filmStrip"></div>
+        <p class="muted" id="filmHint">撮った写真は、現像するまで誰にも見られないよ。</p>
+        <button id="shootBtn" class="primary big">📷 撮る</button>
+        <input id="shootInput" type="file" accept="image/*" capture="environment" class="hidden">
+        <button id="developBtn" class="secondary" disabled>現像する</button>
+        <p id="filmMsg" class="muted"></p>
+      </div>
+      <div class="card">
+        <h3>📜 ルール</h3>
+        <p class="muted">・写真は撮った瞬間にフィルムに入る（撮り直しなし）<br>・中身は現像するまで自分にも相手にも見えない<br>・24枚たまったら現像できる（途中でも現像はできる）<br>・現像した写真は「アルバム」に残る</p>
+      </div>
+    </section>
+
+    <!-- チャット -->
+    <section class="page" id="page-chat">
+      <div class="chat-box" id="chatBox"></div>
+      <div class="chat-bar">
+        <textarea id="chatInput" rows="1" placeholder="メッセージを入力..."></textarea>
+        <button id="chatSend" class="primary send">送信</button>
+      </div>
+    </section>
+
+    <!-- アルバム -->
+    <section class="page" id="page-album">
+      <div id="albumList"></div>
+      <div id="albumDetail" class="hidden">
+        <button id="albumBack" class="secondary small">← アルバム一覧へ</button>
+        <h2 id="albumDetailTitle"></h2>
+        <div class="grid" id="albumGrid"></div>
+      </div>
+    </section>
+
+    <!-- もっと -->
+    <section class="page" id="page-more">
+      <div class="card">
+        <h3>👤 プロフィール</h3>
+        <label class="fld"><span>あなたの名前</span><input id="moreName" type="text" maxlength="20"></label>
+        <button id="saveName" class="secondary">名前を保存</button>
+        <p class="muted">相手：<span id="partnerNameText">—</span></p>
+        <p class="muted">ログイン中：<span id="myEmailText">—</span></p>
+      </div>
+      <div class="card">
+        <h3>🔗 部屋の共有</h3>
+        <p class="muted">部屋コード：<b id="shareCode">—</b></p>
+        <button id="copyInvite" class="secondary">招待リンクをコピー</button>
+        <p id="shareMsg" class="muted"></p>
+      </div>
+      <div class="card">
+        <h3>🔔 通知</h3>
+        <p class="muted" id="pushStateText">状態を確認中…</p>
+        <button id="pushEnable" class="secondary">プッシュ通知を有効にする</button>
+      </div>
+      <div class="card">
+        <h3>⚙️ その他</h3>
+        <p class="muted">現在の版：<span id="versionText">—</span></p>
+        <button id="leaveRoom" class="secondary">部屋を出る</button>
+        <button id="logoutBtn2" class="secondary">ログアウト</button>
+      </div>
+    </section>
+  </main>
+  <nav class="bottomnav">
+    <button data-page="film" class="active"><span class="tab-ic">🎞</span><span>フィルム</span></button>
+    <button data-page="chat"><span class="tab-ic">💬</span><span>チャット</span><span class="badge hidden" id="chatBadge">0</span></button>
+    <button data-page="album"><span class="tab-ic">📚</span><span>アルバム</span></button>
+    <button data-page="more"><span class="tab-ic">⚙️</span><span>もっと</span></button>
+  </nav>
+</section>
+
+<!-- 現像オーバーレイ -->
+<div id="developOverlay" class="hidden">
+  <div class="dev-inner">
+    <div class="dev-reel">🎞</div>
+    <p id="devText">現像液につけています…</p>
+  </div>
+</div>
+
+<!-- 写真ビューア -->
+<div id="viewer" class="hidden">
+  <button id="viewerClose" aria-label="閉じる">×</button>
+  <img id="viewerImg" alt="現像された写真">
+  <div class="viewer-nav">
+    <button id="viewerPrev" class="secondary small">← 前</button>
+    <span id="viewerInfo" class="muted"></span>
+    <button id="viewerNext" class="secondary small">次 →</button>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="app.js?v=20261205a"></script>
+</body>
+</html>
