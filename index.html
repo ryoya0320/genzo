@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261205e">
+<link rel="stylesheet" href="style.css?v=20261205f">
 </head>
 <body>
 
@@ -52,26 +52,23 @@
   <header class="topbar">
     <div class="topbar-title">🎞 film</div>
     <div class="topbar-room" id="topRoomCode"></div>
+    <button id="gearBtn" class="gear" aria-label="設定">⚙️</button>
   </header>
   <main>
     <!-- フィルム -->
     <section class="page active" id="page-film">
-      <div class="card film-card">
-        <div class="film-head">
-          <h2 id="filmTitle">フィルム No.1</h2>
-          <span class="pill" id="filmCount">0 / 24 枚</span>
-        </div>
-        <div class="film-strip" id="filmStrip"></div>
-        <p class="muted" id="filmHint">撮った写真は、現像するまで誰にも見られないよ。</p>
-        <button id="shootBtn" class="primary big">📷 撮る</button>
-        <input id="shootInput" type="file" accept="image/*" capture="environment" class="hidden">
-        <button id="developBtn" class="secondary" disabled>現像する</button>
-        <p id="filmMsg" class="muted"></p>
+      <p class="partner-status" id="partnerStatus"></p>
+      <div class="remain-wrap">
+        <div class="remain-label">フィルム No.<span id="filmNo">1</span></div>
+        <div class="remain-num">あと <span id="filmRemain">24</span> 枚</div>
+        <div class="progress"><div id="filmBar"></div></div>
+        <p class="muted center" id="filmHint">現像するまで、中身は誰にも見られないよ。</p>
       </div>
-      <div class="card">
-        <h3>📜 ルール</h3>
-        <p class="muted">・写真は撮った瞬間にフィルムに入る（撮り直しなし）<br>・中身は現像するまで自分にも相手にも見えない<br>・24枚たまったら現像できる（途中でも現像はできる）<br>・現像した写真は「アルバム」に残る</p>
-      </div>
+      <button id="shootBtn" class="shutter" aria-label="撮る"><span class="shutter-inner"></span></button>
+      <p class="center muted small-note">押すとすぐ撮影（撮り直しなし）</p>
+      <input id="shootInput" type="file" accept="image/*" capture="environment" class="hidden">
+      <button id="developBtn" class="primary hidden">現像する</button>
+      <p id="filmMsg" class="muted center"></p>
     </section>
 
     <!-- チャット -->
@@ -125,7 +122,7 @@
     <button data-page="film" class="active"><span class="tab-ic">🎞</span><span>フィルム</span></button>
     <button data-page="chat"><span class="tab-ic">💬</span><span>チャット</span><span class="badge hidden" id="chatBadge">0</span></button>
     <button data-page="album"><span class="tab-ic">📚</span><span>アルバム</span></button>
-    <button data-page="more"><span class="tab-ic">⚙️</span><span>もっと</span></button>
+    
   </nav>
 </section>
 
@@ -154,6 +151,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261205e"></script>
+<script src="app.js?v=20261205f"></script>
 </body>
 </html>

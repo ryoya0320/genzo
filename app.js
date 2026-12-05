@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりで撮るフィルム現像型メッセージアプリ */
-const APP_VERSION = '2026-12-05-genzo5';
+const APP_VERSION = '2026-12-05-genzo6';
 const FILM_MAX = 24;
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -405,23 +405,19 @@ async function getMediaFull(id){
 
 /* ---------- フィルム ---------- */
 function renderFilm(){
-  $('filmTitle').textContent = 'フィルム No.' + (S.film.no || 1);
   const n = S.film.frames.length;
-  $('filmCount').textContent = n + ' / ' + FILM_MAX + ' 枚';
-  const strip = $('filmStrip');
-  let html = '';
-  for(let i = 0; i < FILM_MAX; i++){
-    const f = S.film.frames[i];
-    if(f) html += '<div class="frame"><span class="fno">' + (i + 1) + '</span><span>🎞</span><span class="fby">' + esc(f.name || '') + '</span></div>';
-    else html += '<div class="frame empty"><span class="fno">' + (i + 1) + '</span><span>・</span></div>';
-  }
-  strip.innerHTML = html;
-  $('developBtn').disabled = n === 0;
-  $('developBtn').textContent = n >= FILM_MAX ? '🎞 現像する（満タン！）' : '現像する（あと ' + (FILM_MAX - n) + ' 枚でもOK）';
+  $('filmNo').textContent = S.film.no || 1;
+  $('filmRemain').textContent = Math.max(0, FILM_MAX - n);
+  $('filmBar').style.width = Math.round(n / FILM_MAX * 100) + '%';
+  const partnerFrames = S.film.frames.filter(f => f.by && f.by !== S.uid).length;
+  $('partnerStatus').textContent = '🎞 ' + partnerName() + ' は ' + partnerFrames + ' 枚 ・ あなたは ' + (n - partnerFrames) + ' 枚';
+  const dev = $('developBtn');
+  dev.disabled = n === 0;
+  dev.textContent = n >= FILM_MAX ? '🎞 現像する（満タン！）' : '現像する（' + n + ' 枚）';
+  dev.classList.toggle('hidden', n === 0);
   $('shootBtn').disabled = n >= FILM_MAX;
-  $('filmHint').textContent = n >= FILM_MAX ? 'フィルムが満タン！現像してね。' : '撮った写真は、現像するまで誰にも見られないよ。';
-}
-async function onShootFile(file){
+  $('filmHint').textContent = n >= FILM_MAX ? 'フィルムが満タン！現像してね。' : '現像するまで、中身は誰にも見られないよ。';
+}async function onShootFile(file){
   if(!file) return;
   if(S.film.frames.length >= FILM_MAX){ showToast('フィルムが満タンだよ。現像してね'); return; }
   const btn = $('shootBtn'); btn.disabled = true; btn.textContent = '📷 フィルムに入れている…';
@@ -552,6 +548,7 @@ function init(){
   $('logoutBtn2').onclick = doLogout;
   $('leaveRoom').onclick = () => { if(confirm('部屋を出ますか？（データは消えません）')) leaveRoom(); };
   document.querySelectorAll('.bottomnav button').forEach(b => b.onclick = () => switchPage(b.dataset.page));
+  $('gearBtn').onclick = () => switchPage('more');
   $('chatSend').onclick = sendChat;
   $('chatInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendChat(); } });
   $('shootBtn').onclick = () => $('shootInput').click();
