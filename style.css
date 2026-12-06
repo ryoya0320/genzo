@@ -133,3 +133,9 @@ button.linklike{color:#9a9a9a}
 #viewerClose{background:#1c1c1e}
 #developOverlay{background:#000}
 .gear{display:none}
+
+.frame-list-title{font-size:14px;margin:22px 0 6px;color:#e8e8e8}
+.frame-row{display:flex;justify-content:space-between;align-items:center;padding:9px 2px;border-bottom:1px solid #262626;font-size:13px;color:#c9c9c9}
+.frame-del{background:#1c1c1e;color:#ff6b81;border:1px solid #2c2c2e;border-radius:999px;padding:5px 13px;font-size:12px;cursor:pointer;width:auto;margin:0}
+.danger-link{color:#ff6b81;margin-top:14px}
+.danger-btn{color:#ff6b81!important;border-color:#5a2430!important;margin-top:16px}

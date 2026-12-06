@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりで撮るフィルム現像型メッセージアプリ */
-const APP_VERSION = '2026-12-05-genzo7';
+const APP_VERSION = '2026-12-06-genzo8';
 const FILM_MAX = 24;
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -22,7 +22,7 @@ function showToast(msg){
 
 /* ---------- 状態 ---------- */
 const LS_KEY = 'genzo_state_v1';
-let S = {uid:'', email:'', name:'', room:'', messages:[], deletedMsgIds:[], film:{no:1, frames:[]}, films:[], members:{}, pushSubs:{}, lastRead:{}, unread:0};
+let S = {uid:'', email:'', name:'', room:'', messages:[], deletedMsgIds:[], filmDeletedIds:[], deletedFilmNos:[], film:{no:1, frames:[]}, films:[], members:{}, pushSubs:{}, lastRead:{}, unread:0};
 function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
 function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ S = Object.assign(S, j); if(!S.film) S.film = {no:1, frames:[]}; } }catch(e){} }
 function myName(){ const m = S.members && S.members[S.uid]; return (m && m.name) || S.name || (S.email ? S.email.split('@')[0] : 'あなた'); }
@@ -98,7 +98,7 @@ async function createRoom(){
     const ref = db.collection('filmrooms').doc(code);
     const snap = await ref.get();
     if(snap.exists) continue;
-    await ref.set({createdAt: Date.now(), updatedAt: Date.now(), members:{}, messages:[], deletedMsgIds:[], film:{no:1, frames:[]}, films:[], pushSubs:{}, lastRead:{}});
+    await ref.set({createdAt: Date.now(), updatedAt: Date.now(), members:{}, messages:[], deletedMsgIds:[], filmDeletedIds:[], deletedFilmNos:[], film:{no:1, frames:[]}, films:[], pushSubs:{}, lastRead:{}});
     S.room = code; saveLocal(); enterMain(); return;
   }
   $('roomMsg').textContent = 'コードを作れなかった。もう一度試してね';
@@ -148,6 +148,8 @@ function mergeMessages(local, remote){
 function applyRemote(d){
   let changed = false;
   if(Array.isArray(d.deletedMsgIds)){ const before = (S.deletedMsgIds || []).length; S.deletedMsgIds = [...new Set([...(S.deletedMsgIds || []), ...d.deletedMsgIds])].slice(-300); if(S.deletedMsgIds.length !== before) changed = true; }
+  if(Array.isArray(d.filmDeletedIds)){ S.filmDeletedIds = [...new Set([...(S.filmDeletedIds || []), ...d.filmDeletedIds])].slice(-300); }
+  if(Array.isArray(d.deletedFilmNos)){ S.deletedFilmNos = [...new Set([...(S.deletedFilmNos || []), ...d.deletedFilmNos])].slice(-100); }
   if(Array.isArray(d.messages)){
     const before = S.messages.length;
     const prevLast = before ? S.messages[S.messages.length - 1].id : '';
@@ -172,12 +174,17 @@ function applyRemote(d){
       const ids = new Set(S.film.frames.map(f => f.id));
       (d.film.frames || []).forEach(f => { if(f && f.id && !ids.has(f.id)){ S.film.frames.push(f); changed = true; } });
       S.film.frames.sort((a, b) => a.ts - b.ts);
+      const ftomb = new Set(S.filmDeletedIds || []);
+      const fbefore = S.film.frames.length;
+      S.film.frames = S.film.frames.filter(f => !ftomb.has(f.id));
+      if(S.film.frames.length !== fbefore) changed = true;
     }
   }
   if(Array.isArray(d.films)){
     const byNo = new Map(S.films.map(f => [f.no, f]));
     d.films.forEach(f => { if(f && typeof f.no === 'number') byNo.set(f.no, f); });
-    S.films = [...byNo.values()].sort((a, b) => a.no - b.no);
+    const ntomb = new Set(S.deletedFilmNos || []);
+    S.films = [...byNo.values()].filter(f => !ntomb.has(f.no)).sort((a, b) => a.no - b.no);
     changed = true;
   }
   saveLocal();
@@ -418,6 +425,10 @@ function renderFilm(){
   $('camBtn').disabled = n >= FILM_MAX;
   $('partnerInitial').textContent = (partnerName() || '？').slice(0, 1);
   $('filmHint').textContent = n >= FILM_MAX ? 'フィルムが満タン！現像してね。' : '現像するまで、中身は誰にも見られないよ。';
+  const wrap = $('frameListWrap'), list = $('frameList');
+  wrap.classList.toggle('hidden', n === 0);
+  list.innerHTML = S.film.frames.map((f, i) => '<div class="frame-row"><span>' + (i + 1) + '枚目 ・ ' + esc(f.name || '') + ' ・ ' + esc(fmtTime(f.ts)) + '</span>' + (f.by === S.uid ? '<button class="frame-del" data-del-frame="' + esc(f.id) + '">削除</button>' : '') + '</div>').join('');
+  list.querySelectorAll('[data-del-frame]').forEach(b => b.onclick = () => deleteFrame(b.dataset.delFrame));
 }async function onShootFile(file){
   if(!file) return;
   if(S.film.frames.length >= FILM_MAX){ showToast('フィルムが満タンだよ。現像してね'); return; }
@@ -455,6 +466,59 @@ async function doDevelop(){
     clearInterval(iv); overlay.classList.add('hidden');
     switchPage('album'); openAlbumFilm(film.no);
   }, 3000);
+}
+
+/* ---------- 削除（写真・フィルム） ---------- */
+async function deleteMediaCompletely(mediaId){
+  try{
+    const ref = roomRef().collection('media').doc(mediaId);
+    const chunks = await ref.collection('chunks').get();
+    for(const ch of chunks.docs) await ch.ref.delete();
+    await ref.delete();
+  }catch(e){ console.warn('media delete failed', e); }
+}
+async function deleteFrame(frameId){
+  const idx = S.film.frames.findIndex(f => f.id === frameId);
+  if(idx < 0) return;
+  if(!confirm((idx + 1) + '枚目の写真を削除しますか？\n現像前なので中身は確認できません。削除すると元に戻せません。')) return;
+  S.film.frames.splice(idx, 1);
+  S.filmDeletedIds = [...new Set([...(S.filmDeletedIds || []), frameId])].slice(-300);
+  saveLocal(); renderFilm();
+  await pushFields({film: S.film, filmDeletedIds: S.filmDeletedIds});
+  deleteMediaCompletely(frameId);
+  addSystemMessage('🗑 ' + myName() + ' が写真を1枚削除した');
+  showToast('削除したよ');
+}
+async function deleteCurrentFilm(){
+  const n = S.film.frames.length;
+  if(n === 0) return;
+  if(!confirm('フィルム No.' + S.film.no + '（' + n + '枚）を削除しますか？\n撮った写真がすべて消えて、新しいフィルムになります。')) return;
+  if(!confirm('本当に削除しますか？元に戻せません。')) return;
+  const ids = S.film.frames.map(f => f.id);
+  S.filmDeletedIds = [...new Set([...(S.filmDeletedIds || []), ...ids])].slice(-300);
+  const no = S.film.no;
+  S.film = {no: no + 1, frames: []};
+  saveLocal(); renderFilm();
+  await pushFields({film: S.film, filmDeletedIds: S.filmDeletedIds});
+  for(const id of ids) deleteMediaCompletely(id);
+  addSystemMessage('🗑 フィルム No.' + no + ' が削除されました');
+  showToast('フィルムを削除したよ');
+}
+async function deleteAlbumFilm(){
+  const no = viewerState.filmNo;
+  const film = S.films.find(f => f.no === no);
+  if(!film) return;
+  if(!confirm('フィルム No.' + no + '（' + film.frames.length + '枚）を削除しますか？\nアルバムから写真がすべて消えます。')) return;
+  if(!confirm('本当に削除しますか？元に戻せません。')) return;
+  const ids = film.frames.map(f => f.id);
+  S.deletedFilmNos = [...new Set([...(S.deletedFilmNos || []), no])].slice(-100);
+  S.films = S.films.filter(f => f.no !== no);
+  saveLocal();
+  await pushFields({films: S.films, deletedFilmNos: S.deletedFilmNos});
+  for(const id of ids) deleteMediaCompletely(id);
+  addSystemMessage('🗑 フィルム No.' + no + ' が削除されました');
+  renderAlbumList();
+  showToast('フィルムを削除したよ');
 }
 
 /* ---------- アルバム ---------- */
@@ -557,6 +621,8 @@ function init(){
   $('filmCard').onclick = () => $('shootInput').click();
   $('shootInput').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; onShootFile(f); });
   $('developBtn').onclick = doDevelop;
+  $('deleteFilmBtn').onclick = deleteCurrentFilm;
+  $('albumDeleteBtn').onclick = deleteAlbumFilm;
   $('albumBack').onclick = renderAlbumList;
   $('viewerClose').onclick = () => $('viewer').classList.add('hidden');
   $('viewerPrev').onclick = () => openViewer(viewerState.idx - 1);

@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261205g">
+<link rel="stylesheet" href="style.css?v=20261205h">
 </head>
 <body>
 
@@ -68,6 +68,11 @@
       <input id="shootInput" type="file" accept="image/*" capture="environment" class="hidden">
       <button id="developBtn" class="primary hidden">現像する</button>
       <p id="filmMsg" class="muted center"></p>
+      <div id="frameListWrap" class="hidden">
+        <h3 class="frame-list-title">撮った写真（現像まで中身は見られません）</h3>
+        <div id="frameList"></div>
+        <button id="deleteFilmBtn" class="linklike danger-link">このフィルムを削除する</button>
+      </div>
     </section>
 
     <!-- チャット -->
@@ -86,6 +91,7 @@
         <button id="albumBack" class="secondary small">← アルバム一覧へ</button>
         <h2 id="albumDetailTitle"></h2>
         <div class="grid" id="albumGrid"></div>
+        <button id="albumDeleteBtn" class="secondary danger-btn">このフィルムを削除する</button>
       </div>
     </section>
 
@@ -151,6 +157,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261205g"></script>
+<script src="app.js?v=20261205h"></script>
 </body>
 </html>
