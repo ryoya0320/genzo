@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりで撮るフィルム現像型メッセージアプリ */
-const APP_VERSION = '2026-12-06-genzo8';
+const APP_VERSION = '2026-12-06-genzo9';
 const FILM_MAX = 24;
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -22,7 +22,7 @@ function showToast(msg){
 
 /* ---------- 状態 ---------- */
 const LS_KEY = 'genzo_state_v1';
-let S = {uid:'', email:'', name:'', room:'', messages:[], deletedMsgIds:[], filmDeletedIds:[], deletedFilmNos:[], film:{no:1, frames:[]}, films:[], members:{}, pushSubs:{}, lastRead:{}, unread:0};
+let S = {uid:'', email:'', name:'', room:'', messages:[], deletedMsgIds:[], filmDeletedIds:[], deletedFilmNos:[], albumDeletedIds:[], film:{no:1, frames:[]}, films:[], members:{}, pushSubs:{}, lastRead:{}, unread:0};
 function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
 function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ S = Object.assign(S, j); if(!S.film) S.film = {no:1, frames:[]}; } }catch(e){} }
 function myName(){ const m = S.members && S.members[S.uid]; return (m && m.name) || S.name || (S.email ? S.email.split('@')[0] : 'あなた'); }
@@ -98,7 +98,7 @@ async function createRoom(){
     const ref = db.collection('filmrooms').doc(code);
     const snap = await ref.get();
     if(snap.exists) continue;
-    await ref.set({createdAt: Date.now(), updatedAt: Date.now(), members:{}, messages:[], deletedMsgIds:[], filmDeletedIds:[], deletedFilmNos:[], film:{no:1, frames:[]}, films:[], pushSubs:{}, lastRead:{}});
+    await ref.set({createdAt: Date.now(), updatedAt: Date.now(), members:{}, messages:[], deletedMsgIds:[], filmDeletedIds:[], deletedFilmNos:[], albumDeletedIds:[], film:{no:1, frames:[]}, films:[], pushSubs:{}, lastRead:{}});
     S.room = code; saveLocal(); enterMain(); return;
   }
   $('roomMsg').textContent = 'コードを作れなかった。もう一度試してね';
@@ -150,6 +150,7 @@ function applyRemote(d){
   if(Array.isArray(d.deletedMsgIds)){ const before = (S.deletedMsgIds || []).length; S.deletedMsgIds = [...new Set([...(S.deletedMsgIds || []), ...d.deletedMsgIds])].slice(-300); if(S.deletedMsgIds.length !== before) changed = true; }
   if(Array.isArray(d.filmDeletedIds)){ S.filmDeletedIds = [...new Set([...(S.filmDeletedIds || []), ...d.filmDeletedIds])].slice(-300); }
   if(Array.isArray(d.deletedFilmNos)){ S.deletedFilmNos = [...new Set([...(S.deletedFilmNos || []), ...d.deletedFilmNos])].slice(-100); }
+  if(Array.isArray(d.albumDeletedIds)){ S.albumDeletedIds = [...new Set([...(S.albumDeletedIds || []), ...d.albumDeletedIds])].slice(-300); }
   if(Array.isArray(d.messages)){
     const before = S.messages.length;
     const prevLast = before ? S.messages[S.messages.length - 1].id : '';
@@ -184,7 +185,9 @@ function applyRemote(d){
     const byNo = new Map(S.films.map(f => [f.no, f]));
     d.films.forEach(f => { if(f && typeof f.no === 'number') byNo.set(f.no, f); });
     const ntomb = new Set(S.deletedFilmNos || []);
+    const atomb = new Set(S.albumDeletedIds || []);
     S.films = [...byNo.values()].filter(f => !ntomb.has(f.no)).sort((a, b) => a.no - b.no);
+    S.films.forEach(f => { f.frames = (f.frames || []).filter(fr => !atomb.has(fr.id)); });
     changed = true;
   }
   saveLocal();
@@ -521,11 +524,53 @@ async function deleteAlbumFilm(){
   showToast('フィルムを削除したよ');
 }
 
+/* ---------- アルバムの削除 ---------- */
+async function deleteAlbumPhoto(){
+  const film = S.films.find(f => f.no === viewerState.filmNo);
+  if(!film) return;
+  const fr = film.frames[viewerState.idx];
+  if(!fr) return;
+  if(!confirm('この写真をアルバムから削除しますか？\n相手のアルバムからも消えます。元に戻せません。')) return;
+  S.albumDeletedIds = [...new Set([...(S.albumDeletedIds || []), fr.id])].slice(-300);
+  film.frames = film.frames.filter(x => x.id !== fr.id);
+  let filmGone = false;
+  if(film.frames.length === 0){
+    S.deletedFilmNos = [...new Set([...(S.deletedFilmNos || []), film.no])].slice(-100);
+    S.films = S.films.filter(f => f.no !== film.no);
+    filmGone = true;
+  }
+  saveLocal();
+  await pushFields({films: S.films, albumDeletedIds: S.albumDeletedIds, deletedFilmNos: S.deletedFilmNos});
+  deleteMediaCompletely(fr.id);
+  addSystemMessage('🗑 ' + myName() + ' がアルバムの写真を1枚削除した');
+  $('viewer').classList.add('hidden');
+  if(filmGone) renderAlbumList(); else openAlbumFilm(film.no);
+  showToast('削除したよ');
+}
+async function deleteWholeAlbum(){
+  if(!S.films.length) return;
+  const total = S.films.reduce((a, f) => a + (f.frames || []).length, 0);
+  if(!confirm('アルバムをすべて削除しますか？\nフィルム ' + S.films.length + '本・写真 ' + total + '枚が全部消えます。相手のアルバムからも消えます。')) return;
+  if(!confirm('本当に削除しますか？元に戻せません。')) return;
+  const ids = [];
+  S.films.forEach(f => { (f.frames || []).forEach(fr => ids.push(fr.id)); });
+  S.deletedFilmNos = [...new Set([...(S.deletedFilmNos || []), ...S.films.map(f => f.no)])].slice(-100);
+  S.albumDeletedIds = [...new Set([...(S.albumDeletedIds || []), ...ids])].slice(-300);
+  S.films = [];
+  saveLocal();
+  await pushFields({films: S.films, albumDeletedIds: S.albumDeletedIds, deletedFilmNos: S.deletedFilmNos});
+  for(const id of ids) deleteMediaCompletely(id);
+  addSystemMessage('🗑 アルバムがすべて削除されました');
+  renderAlbumList();
+  showToast('アルバムを削除したよ');
+}
+
 /* ---------- アルバム ---------- */
 let viewerState = {filmNo: null, idx: 0};
 function renderAlbumList(){
   const el = $('albumList'); if(!el) return;
   $('albumDetail').classList.add('hidden'); el.classList.remove('hidden');
+  $('albumWipeBtn').classList.toggle('hidden', !S.films.length);
   if(!S.films.length){ el.innerHTML = '<div class="card"><p class="muted">まだ現像したフィルムはないよ。フィルムを撮って現像してみてね。</p></div>'; return; }
   el.innerHTML = '';
   S.films.slice().sort((a, b) => b.no - a.no).forEach(f => {
@@ -623,6 +668,8 @@ function init(){
   $('developBtn').onclick = doDevelop;
   $('deleteFilmBtn').onclick = deleteCurrentFilm;
   $('albumDeleteBtn').onclick = deleteAlbumFilm;
+  $('viewerDelete').onclick = deleteAlbumPhoto;
+  $('albumWipeBtn').onclick = deleteWholeAlbum;
   $('albumBack').onclick = renderAlbumList;
   $('viewerClose').onclick = () => $('viewer').classList.add('hidden');
   $('viewerPrev').onclick = () => openViewer(viewerState.idx - 1);

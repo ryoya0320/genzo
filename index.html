@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261205h">
+<link rel="stylesheet" href="style.css?v=20261205i">
 </head>
 <body>
 
@@ -87,6 +87,7 @@
     <!-- アルバム -->
     <section class="page" id="page-album">
       <div id="albumList"></div>
+      <button id="albumWipeBtn" class="linklike danger-link hidden">アルバムをすべて削除する</button>
       <div id="albumDetail" class="hidden">
         <button id="albumBack" class="secondary small">← アルバム一覧へ</button>
         <h2 id="albumDetailTitle"></h2>
@@ -144,6 +145,7 @@
 <div id="viewer" class="hidden">
   <button id="viewerClose" aria-label="閉じる">×</button>
   <img id="viewerImg" alt="現像された写真">
+  <button id="viewerDelete" class="secondary small danger-btn">🗑 この写真を削除</button>
   <div class="viewer-nav">
     <button id="viewerPrev" class="secondary small">← 前</button>
     <span id="viewerInfo" class="muted"></span>
@@ -157,6 +159,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261205h"></script>
+<script src="app.js?v=20261205i"></script>
 </body>
 </html>
