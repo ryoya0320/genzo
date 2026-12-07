@@ -352,16 +352,16 @@ async function sendResetMail(email){
 }
 async function deleteUserRecord(uid, name){
   const label = name ? '「' + name + '」さん' : 'このユーザー';
-  if(!confirm(label + ' の記録（メンバー情報・通知登録・既読）を全ての部屋から削除しますか？\n※ログイン用のアカウント自体は消えません（Firebaseコンソールで削除できます）。')) return;
+  if(!confirm(label + ' のアカウント情報を全て削除しますか？\n・プロフィール（名前・アイコン・誕生日・テーマ・背景）\n・全ての部屋のメンバー情報・通知登録・既読など\n削除後、本人が同じメールアドレスでログインすると、最初から作り直しになります。\n※ログイン用のアカウント自体は消えません（Firebaseコンソールで削除できます）。')) return;
   if(!confirm('本当に削除しますか？')) return;
   try{
+    const del = firebase.firestore.FieldValue.delete();
     for(const r of roomsData){
-      const d = r.data; let dirty = false; const patch = {};
-      if(d.members && d.members[uid]){ delete d.members[uid]; patch.members = d.members; dirty = true; }
-      if(d.pushSubs && d.pushSubs[uid]){ delete d.pushSubs[uid]; patch.pushSubs = d.pushSubs; dirty = true; }
-      if(d.lastRead && d.lastRead[uid]){ delete d.lastRead[uid]; patch.lastRead = d.lastRead; dirty = true; }
-      if(dirty) await db.collection('diaryrooms').doc(r.code).set(patch, {merge: true});
+      const d = r.data; const upd = {};
+      ['members', 'pushSubs', 'lastRead', 'typing', 'reminders'].forEach(k => { if(d[k] && d[k][uid]) upd[k + '.' + uid] = del; });
+      if(Object.keys(upd).length) await db.collection('diaryrooms').doc(r.code).update(upd);
     }
+    await db.collection('users').doc(uid).set({wiped: true, wipedAt: Date.now()});
     if(bans.uids.includes(uid)){ bans.uids = bans.uids.filter(x => x !== uid); await saveBans(); }
     renderUsers(); renderRooms(); renderDash();
     showToast('記録を削除しました');

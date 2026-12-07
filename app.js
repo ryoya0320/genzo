@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-08-diary48';
+const APP_VERSION = '2026-12-08-diary49';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -116,7 +116,16 @@ async function loadUserProfile(){
   if(!db || !S.uid) return;
   try{
     const snap = await db.collection('users').doc(S.uid).get();
-    if(snap.exists){ const d = snap.data() || {}; if(d.name) S.name = d.name; if(d.avatar) S.avatar = d.avatar; if(d.birth) S.birth = d.birth; if(d.theme) S.theme = d.theme; if(d.bgImage) S.bgImage = d.bgImage; saveLocal(); }
+    if(snap.exists){ const d = snap.data() || {};
+    if(d.wiped){
+      S.name = ''; S.avatar = ''; S.birth = ''; S.theme = 'dark'; S.bgImage = '';
+      S.room = ''; S.members = {}; S.entries = []; chatMessages = [];
+      saveLocal();
+      try{ await db.collection('users').doc(S.uid).delete(); }catch(e){}
+      try{ applyTheme(); applyBg(); }catch(e){}
+      return;
+    }
+    if(d.name) S.name = d.name; if(d.avatar) S.avatar = d.avatar; if(d.birth) S.birth = d.birth; if(d.theme) S.theme = d.theme; if(d.bgImage) S.bgImage = d.bgImage; saveLocal(); }
   }catch(e){ /* 読めなくても手元の情報で続行 */ }
 }
 const THEME_COLORS = {dark: '#000000', light: '#f2f2f7', pink: '#fff5f8', blue: '#edf3fa'};
