@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-08-diary37';
+const APP_VERSION = '2026-12-08-diary38';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -562,6 +562,10 @@ const entryById = id => S.entries.find(e => e.id === id);
 
 function renderTimeline(){
   const el = $('timeline'); if(!el) return;
+  if(!S.room){
+    el.innerHTML = '<div class="card"><p class="muted">まだ部屋がありません。<br>設定の「🏠 部屋」から部屋を作るか、部屋コードで参加してね。</p></div>';
+    return;
+  }
   if(!S.entries.length){
     el.innerHTML = entriesLoaded
       ? '<div class="card"><p class="muted">まだ日記がないよ。<br>下の＋ボタンから、最初の日記を書いてね。</p></div>'
