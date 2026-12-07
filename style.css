@@ -179,3 +179,6 @@ button.linklike{color:#9a9a9a}
 .ed-photo-del{position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:50%;background:#fff;color:#000;border:none;font-size:14px;line-height:1;cursor:pointer;padding:0;margin:0}
 
 .tab-ic svg{width:23px;height:23px;display:block;margin:0 auto}
+
+html,body{touch-action:manipulation}
+button,a,input,textarea,select,label{touch-action:manipulation}
