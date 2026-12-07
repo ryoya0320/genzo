@@ -193,3 +193,9 @@ img{max-width:100%}
 
 .cal-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
 .cal-dow{grid-template-columns:repeat(7,minmax(0,1fr))}
+
+/* 横スクロール完全停止＋日付欄のはみ出し対策 */
+html,body{overflow-x:clip}
+main{overflow-x:clip}
+#page-editor{overflow-x:clip}
+input[type="date"]{display:block;width:100%;min-width:0;max-width:100%}
