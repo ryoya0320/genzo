@@ -173,6 +173,40 @@ async function deleteEntryAdmin(code, entryId){
 }
 $('closeDetail').onclick = () => { currentRoom = null; $('roomDetailCard').classList.add('hidden'); };
 $('deleteRoomBtn').onclick = () => { if(currentRoom) deleteRoomCompletely(currentRoom); };
+$('deleteAllMessagesBtn').onclick = () => { if(currentRoom) deleteAllMessagesAdmin(currentRoom); };
+$('deleteAllEntriesBtn').onclick = () => { if(currentRoom) deleteAllEntriesAdmin(currentRoom); };
+
+async function deleteAllMessagesAdmin(code){
+  if(!confirm('この部屋のチャットメッセージをすべて削除しますか？\n元に戻せません。')) return;
+  if(!confirm('本当に全削除しますか？')) return;
+  try{
+    const snap = await db.collection('diaryrooms').doc(code).collection('messages').get();
+    for(const d of snap.docs) await d.ref.delete();
+    showToast('メッセージを全削除しました（' + snap.size + '件）');
+  }catch(e){ showToast('削除できませんでした（' + ((e && e.code) || 'error') + '）'); }
+}
+async function deleteAllEntriesAdmin(code){
+  if(!confirm('この部屋の日記をすべて削除しますか？\n写真も一緒に消えます。元に戻せません。')) return;
+  if(!confirm('本当に全削除しますか？')) return;
+  try{
+    const ref = db.collection('diaryrooms').doc(code);
+    const snap = await ref.collection('entries').get();
+    const photoIds = new Set();
+    snap.docs.forEach(d => ((d.data().photos || [])).forEach(p => photoIds.add(p)));
+    for(const d of snap.docs) await d.ref.delete();
+    for(const pid of photoIds){
+      try{
+        const mref = ref.collection('media').doc(pid);
+        const chunks = await mref.collection('chunks').get();
+        for(const ch of chunks.docs) await ch.ref.delete();
+        await mref.delete();
+      }catch(err){ /* skip */ }
+    }
+    roomEntries[code] = [];
+    openRoom(code); renderRooms(); renderDash();
+    showToast('日記を全削除しました（' + snap.size + '件）');
+  }catch(e){ showToast('削除できませんでした（' + ((e && e.code) || 'error') + '）'); }
+}
 
 async function deleteRoomCompletely(code){
   if(!confirm('部屋「' + code.toUpperCase() + '」を削除しますか？\n日記・写真がすべて消えます。')) return;
@@ -181,6 +215,8 @@ async function deleteRoomCompletely(code){
     const ref = db.collection('diaryrooms').doc(code);
     const ents = await ref.collection('entries').get();
     for(const ed of ents.docs) await ed.ref.delete();
+    const msgs = await ref.collection('messages').get();
+    for(const md2 of msgs.docs) await md2.ref.delete();
     const media = await ref.collection('media').get();
     for(const md of media.docs){
       const chunks = await md.ref.collection('chunks').get();
