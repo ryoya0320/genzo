@@ -24,7 +24,9 @@
   .item{border:1px solid #3a2f24;border-radius:12px;padding:10px 12px;margin:8px 0;background:#1b1510}
   .pill{display:inline-block;background:#a12638;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
   .pill.ok{background:#2e6b34}
-  .nav{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+  .nav{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0;position:sticky;top:0;background:#171310;padding:8px 0;z-index:50}
+  .fb-links{display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:#211a14;border:1px solid #3a2f24;border-radius:16px;padding:10px 14px;margin:0 0 14px}
+  a.fblink{display:inline-block;background:#2e2620;color:#f5ead9;border:1px solid #57493a;border-radius:999px;padding:7px 13px;font-size:13px;text-decoration:none}
   .nav button{background:#2e2620;color:#b8a88f;border:1px solid #57493a;font-weight:400}
   .nav button.active{background:#f5a623;color:#241a08;font-weight:700}
   .msg-viewer{max-height:440px;overflow-y:auto;border:1px solid #3a2f24;border-radius:12px;padding:10px;background:#14100d;margin-bottom:10px}
@@ -60,6 +62,12 @@
     <button data-sec="maint">🔧 メンテナンス</button>
     <button data-sec="files">📝 ファイル編集</button>
   </nav>
+  <div class="fb-links"><span class="muted">🔥 Firebaseコンソール：</span>
+    <a class="fblink" href="https://console.firebase.google.com/project/futari-infinity/firestore" target="_blank" rel="noopener">データベース</a>
+    <a class="fblink" href="https://console.firebase.google.com/project/futari-infinity/firestore/rules" target="_blank" rel="noopener">ルール</a>
+    <a class="fblink" href="https://console.firebase.google.com/project/futari-infinity/authentication/users" target="_blank" rel="noopener">認証（ユーザー）</a>
+    <a class="fblink" href="https://console.firebase.google.com/project/futari-infinity/settings/general" target="_blank" rel="noopener">プロジェクト設定</a>
+  </div>
 
   <div class="admin-sec" id="sec-dash">
     <div class="card"><h2>📊 ダッシュボード</h2><div id="dashStats"><p class="muted">読み込み中…</p></div>
