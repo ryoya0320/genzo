@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-07-diary26';
+const APP_VERSION = '2026-12-07-diary27';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -27,9 +27,9 @@ function showToast(msg){
 
 /* ---------- 状態 ---------- */
 const LS_KEY = 'genzo_state_v1';
-let S = {uid:'', email:'', name:'', room:'', entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}};
+let S = {uid:'', email:'', name:'', room:'', entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
 function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
-function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', room:j.room||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}, reminders:j.reminders||{}}; S = Object.assign(S, keep); } }catch(e){} }
+function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', room:j.room||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}, reminders:j.reminders||{}, typing:j.typing||{}}; S = Object.assign(S, keep); } }catch(e){} }
 function myName(){ const m = S.members && S.members[S.uid]; return (m && m.name) || S.name || (S.email ? S.email.split('@')[0] : 'あなた'); }
 function partnerUid(){
   const ms = S.members || {}; let best = '', bestSeen = -1;
@@ -61,8 +61,8 @@ function switchPage(name){
   if(name === 'home') renderTimeline();
   if(name === 'cal') renderCalendar();
   document.body.classList.toggle('chat-full', name === 'chat');
-  if(name === 'chat'){ renderChat(); scrollChatBottom(); markChatRead(); setOtherInputsDisabled(true); }
-  else setOtherInputsDisabled(false);
+  if(name === 'chat'){ renderChat(); scrollChatBottom(); markChatRead(); setOtherInputsDisabled(true); renderTyping(); if(typingTimer) clearInterval(typingTimer); typingTimer = setInterval(renderTyping, 2000); }
+  else { setOtherInputsDisabled(false); if(typingTimer){ clearInterval(typingTimer); typingTimer = null; } }
 }
 
 /* ---------- 認証 ---------- */
@@ -191,6 +191,7 @@ function applyRemoteRoom(d){
   if(d.pushSubs && typeof d.pushSubs === 'object'){ S.pushSubs = Object.assign({}, S.pushSubs, d.pushSubs); }
     if(d.reminders && typeof d.reminders === 'object'){ S.reminders = Object.assign({}, S.reminders, d.reminders); }
   if(d.lastRead && typeof d.lastRead === 'object'){ S.lastRead = Object.assign({}, S.lastRead, d.lastRead); }
+  if(d.typing && typeof d.typing === 'object'){ S.typing = Object.assign({}, S.typing, d.typing); renderTyping(); }
   saveLocal();
   renderHeader();
 }
@@ -700,6 +701,25 @@ function setOtherInputsDisabled(dis){
     if(!$('page-chat') || !$('page-chat').contains(el)) el.disabled = dis;
   });
 }
+let lastTypingPush = 0;
+let typingTimer = null;
+function pushTypingState(ts){
+  if(!S.uid || !S.room) return;
+  S.typing = Object.assign({}, S.typing, {[S.uid]: ts});
+  saveLocal();
+  pushFields({typing: S.typing});
+}
+function renderTyping(){
+  const el = $('chatTyping'); if(!el) return;
+  const pid = partnerUid();
+  const ts = pid && S.typing ? (S.typing[pid] || 0) : 0;
+  const fresh = !!ts && (Date.now() - ts < 4500);
+  el.classList.toggle('hidden', !fresh);
+  if(fresh){
+    const ava = $('chatTypingAva'); if(ava) ava.textContent = partnerName().slice(0, 1);
+    if($('page-chat') && $('page-chat').classList.contains('active')) scrollChatBottom();
+  }
+}
 let lastReadPushed = 0;
 function markChatRead(){
   if(!S.uid || !S.room) return;
@@ -719,8 +739,10 @@ async function sendChat(){
   const inp = $('chatInput'); if(!inp) return;
   const text = (inp.innerText || '').replace(/\u00a0/g, ' ').trim(); if(!text || !S.room) return;
   inp.innerHTML = '';
+  inp.focus();
   try{
     await messagesRef().add({text: text, by: S.uid, name: myName(), ts: Date.now()});
+    lastTypingPush = 0; pushTypingState(0);
     const sub = partnerPushSubscription();
     if(sub) postPush(sub, 'film', '💬 ' + myName() + '：' + text.slice(0, 80));
   }catch(e){ showToast('送れませんでした'); inp.innerText = text; }
@@ -809,7 +831,8 @@ function init(){
   };
   $('pushEnable').onclick = enablePush;
   const cbk = $('chatBack'); if(cbk) cbk.onclick = () => switchPage('home');
-  const cs = $('chatSend'); if(cs) cs.onclick = sendChat;
+  const cs = $('chatSend');
+  if(cs){ cs.addEventListener('pointerdown', e => { e.preventDefault(); }); cs.onclick = sendChat; }
   document.addEventListener('focusin', e => {
     if(e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable)){
       document.body.classList.add('kb-open');
@@ -821,6 +844,10 @@ function init(){
   }, 50); });
   const ci = $('chatInput');
   if(ci) ci.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); sendChat(); } });
+  if(ci) ci.addEventListener('input', () => {
+    const now = Date.now();
+    if(now - lastTypingPush > 2500){ lastTypingPush = now; pushTypingState(now); }
+  });
   if(ci) ci.addEventListener('paste', e => { e.preventDefault(); const t = (e.clipboardData || window.clipboardData).getData('text'); document.execCommand('insertText', false, t); });
   const cm = $('chatMsgs');
   if(cm){
