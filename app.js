@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-07-diary4';
+const APP_VERSION = '2026-12-07-diary5';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -625,7 +625,7 @@ async function checkAppUpdate(){
     let attempts = {};
     try{ attempts = JSON.parse(localStorage.getItem('genzo_update_attempts') || '{}'); }catch(e){}
     const att = attempts[j.version] || {n: 0, t: 0};
-    if(att.n >= 4 || Date.now() - att.t < 60000) return;
+    if(Date.now() - att.t < 20000) return;
     attempts[j.version] = {n: att.n + 1, t: Date.now()};
     try{ localStorage.setItem('genzo_update_attempts', JSON.stringify(attempts)); }catch(e){}
     const url = new URL(location.href); url.searchParams.set('u', String(Date.now()));
@@ -635,6 +635,20 @@ async function checkAppUpdate(){
 setInterval(checkAppUpdate, 30000);
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible'){ checkAppUpdate(); touchMember(false); } });
 setTimeout(checkAppUpdate, 4000);
+
+async function manualUpdate(){
+  try{ localStorage.removeItem('genzo_update_attempts'); }catch(e){}
+  try{
+    const res = await fetch('version.json?ts=' + Date.now(), {cache: 'no-store'});
+    const j = await res.json();
+    if(j && j.version && j.version !== APP_VERSION){ showToast('新しい版（' + j.version + '）に更新するよ'); }
+    else showToast('最新版を確認するよ');
+  }catch(e){}
+  setTimeout(() => {
+    const url = new URL(location.href); url.searchParams.set('u', String(Date.now()));
+    location.replace(url.toString());
+  }, 600);
+}
 
 /* ---------- 初期化・イベント ---------- */
 let pendingInvite = '';
@@ -651,6 +665,7 @@ function init(){
   $('logoutBtn1').onclick = doLogout;
   $('logoutBtn2').onclick = doLogout;
   $('leaveRoom').onclick = () => { if(confirm('部屋を出ますか？（データは消えません）')) leaveRoom(); };
+  const mu = $('manualUpdate'); if(mu) mu.onclick = manualUpdate;
   document.querySelectorAll('.bottomnav button[data-page]').forEach(b => b.onclick = () => switchPage(b.dataset.page));
   $('gearBtn').onclick = () => switchPage('more');
   $('partnerBtn').onclick = () => switchPage('more');
