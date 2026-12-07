@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-07-diary23';
+const APP_VERSION = '2026-12-07-diary24';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -658,11 +658,6 @@ function renderAll(){
 /* ---------- チャット ---------- */
 let chatMessages = [];
 let chatUnsub = null;
-function partnerName(){
-  const pid = partnerUid();
-  const m = pid && S.members ? S.members[pid] : null;
-  return (m && m.name) || 'パートナー';
-}
 function fmtChatTime(ts){
   const d = new Date(ts || 0); const p = n => String(n).padStart(2, '0');
   return p(d.getHours()) + ':' + p(d.getMinutes());
@@ -731,7 +726,7 @@ async function checkAppUpdate(){
     if(!j || !j.version || j.version === APP_VERSION) return;
     const editorActive = $('page-editor') && $('page-editor').classList.contains('active');
     const ae = document.activeElement;
-    if(editorActive || (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA'))) return; // 書いている途中は邪魔しない
+    if(editorActive || (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable))) return; // 書いている途中は邪魔しない
     let attempts = {};
     try{ attempts = JSON.parse(localStorage.getItem('genzo_update_attempts') || '{}'); }catch(e){}
     const att = attempts[j.version] || {n: 0, t: 0};
