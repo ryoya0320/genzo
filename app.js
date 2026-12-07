@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-07-diary27';
+const APP_VERSION = '2026-12-07-diary28';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -687,12 +687,14 @@ function renderChat(){
   const pRead = pid && S.lastRead ? (S.lastRead[pid] || 0) : 0;
   box.innerHTML = chatMessages.map(m => {
     const mine = m.by === S.uid;
+    const quote = m.replyTo ? '<div class="bubble-quote">' + esc(m.replyTo.name || '') + '：' + esc((m.replyTo.text || '').slice(0, 60)) + '</div>' : '';
+    const reacts = m.reactions ? Object.values(m.reactions).filter(Boolean) : [];
+    const rHtml = reacts.length ? '<div class="bubble-reactions">' + esc(reacts.join('')) + '</div>' : '';
+    const bub = '<div class="bubble-wrap"><div class="bubble" data-mid="' + esc(m.id) + '" data-mine="' + (mine ? '1' : '0') + '">' + quote + esc(m.text || '') + '</div>' + rHtml + '</div>';
     if(mine){
-      return '<div class="chat-row me"><div class="chat-meta">' + (pRead >= (m.ts || 0) ? '<span>既読</span>' : '') + '<span>' + fmtChatTime(m.ts) + '</span></div>' +
-        '<div class="bubble" data-mid="' + esc(m.id) + '" data-mine="1">' + esc(m.text || '') + '</div></div>';
+      return '<div class="chat-row me"><div class="chat-meta">' + (pRead >= (m.ts || 0) ? '<span>既読</span>' : '') + '<span>' + fmtChatTime(m.ts) + '</span></div>' + bub + '</div>';
     }
-    return '<div class="chat-row partner"><div class="chat-ava sm">' + esc(partnerUid() ? partnerName().slice(0, 1) : '🎞') + '</div>' +
-      '<div class="bubble" data-mid="' + esc(m.id) + '" data-mine="0">' + esc(m.text || '') + '</div>' +
+    return '<div class="chat-row partner"><div class="chat-ava sm">' + esc(partnerUid() ? partnerName().slice(0, 1) : '🎞') + '</div>' + bub +
       '<div class="chat-meta"><span>' + fmtChatTime(m.ts) + '</span></div></div>';
   }).join('');
 }
@@ -741,7 +743,10 @@ async function sendChat(){
   inp.innerHTML = '';
   inp.focus();
   try{
-    await messagesRef().add({text: text, by: S.uid, name: myName(), ts: Date.now()});
+    const payload = {text: text, by: S.uid, name: myName(), ts: Date.now()};
+    if(replyTarget) payload.replyTo = replyTarget;
+    await messagesRef().add(payload);
+    setReplyTarget(null);
     lastTypingPush = 0; pushTypingState(0);
     const sub = partnerPushSubscription();
     if(sub) postPush(sub, 'film', '💬 ' + myName() + '：' + text.slice(0, 80));
@@ -750,6 +755,45 @@ async function sendChat(){
 async function deleteChatMessage(id){
   try{ await messagesRef().doc(id).delete(); }catch(e){ showToast('削除できませんでした'); }
 }
+let menuMsgId = null;
+let replyTarget = null;
+const REACTION_EMOJIS = ['❤️', '😂', '😮', '😢', '😡', '👍'];
+function setReplyTarget(t){
+  replyTarget = t;
+  const bar = $('replyBar'); if(!bar) return;
+  bar.classList.toggle('hidden', !t);
+  if(t) $('replyText').textContent = (t.name || '') + '：' + (t.text || '');
+}
+function openChatMenu(id){
+  menuMsgId = id;
+  const m = chatMessages.find(x => x.id === id); if(!m) return;
+  const del = $('cmDelete'); if(del) del.classList.toggle('hidden', m.by !== S.uid);
+  const rw = $('cmReactions');
+  if(rw) rw.innerHTML = REACTION_EMOJIS.map(e => '<button class="cm-emoji" data-emoji="' + e + '">' + e + '</button>').join('');
+  $('chatMenu').classList.remove('hidden');
+}
+function closeChatMenu(){ const el = $('chatMenu'); if(el) el.classList.add('hidden'); menuMsgId = null; }
+async function toggleReaction(emoji){
+  const m = chatMessages.find(x => x.id === menuMsgId); if(!m) return;
+  const reactions = Object.assign({}, m.reactions || {});
+  if(reactions[S.uid] === emoji) delete reactions[S.uid]; else reactions[S.uid] = emoji;
+  closeChatMenu();
+  try{ await messagesRef().doc(m.id).set({reactions: reactions}, {merge: true}); }catch(e){ showToast('リアクションできませんでした'); }
+}
+async function copyChatMessage(){
+  const m = chatMessages.find(x => x.id === menuMsgId);
+  closeChatMenu();
+  if(!m) return;
+  try{ await navigator.clipboard.writeText(m.text || ''); showToast('コピーしたよ'); }
+  catch(e){
+    const ta = document.createElement('textarea');
+    ta.value = m.text || ''; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); showToast('コピーしたよ'); }catch(e2){ showToast('コピーできませんでした'); }
+    ta.remove();
+  }
+}
+
 
 /* ---------- 自動更新 ---------- */
 async function checkAppUpdate(){
@@ -831,6 +875,17 @@ function init(){
   };
   $('pushEnable').onclick = enablePush;
   const cbk = $('chatBack'); if(cbk) cbk.onclick = () => switchPage('home');
+  const cmb = $('cmBackdrop'); if(cmb) cmb.onclick = closeChatMenu;
+  const cmc = $('cmCancel'); if(cmc) cmc.onclick = closeChatMenu;
+  const cmcp = $('cmCopy'); if(cmcp) cmcp.onclick = copyChatMessage;
+  const cmrp = $('cmReply'); if(cmrp) cmrp.onclick = () => {
+    const m = chatMessages.find(x => x.id === menuMsgId);
+    closeChatMenu();
+    if(m){ setReplyTarget({id: m.id, text: m.text || '', name: m.name || ''}); const ci2 = $('chatInput'); if(ci2) ci2.focus(); }
+  };
+  const cmdl = $('cmDelete'); if(cmdl) cmdl.onclick = () => { const id = menuMsgId; closeChatMenu(); if(id && confirm('このメッセージを削除する？')) deleteChatMessage(id); };
+  const cmrw = $('cmReactions'); if(cmrw) cmrw.addEventListener('click', e => { const b = e.target.closest('.cm-emoji'); if(b) toggleReaction(b.dataset.emoji); });
+  const rcx = $('replyCancel'); if(rcx) rcx.onclick = () => setReplyTarget(null);
   const cs = $('chatSend');
   if(cs){ cs.addEventListener('pointerdown', e => { e.preventDefault(); }); cs.onclick = sendChat; }
   document.addEventListener('focusin', e => {
@@ -854,8 +909,8 @@ function init(){
     cm.addEventListener('contextmenu', e => { e.preventDefault(); });
     let pressTimer = null;
     cm.addEventListener('pointerdown', e => {
-      const b = e.target.closest('.bubble'); if(!b || b.dataset.mine !== '1') return;
-      pressTimer = setTimeout(() => { if(confirm('このメッセージを削除する？')) deleteChatMessage(b.dataset.mid); }, 550);
+      const b = e.target.closest('.bubble'); if(!b) return;
+      pressTimer = setTimeout(() => openChatMenu(b.dataset.mid), 550);
     });
     ['pointerup','pointerleave','pointercancel'].forEach(ev => cm.addEventListener(ev, () => { if(pressTimer){ clearTimeout(pressTimer); pressTimer = null; } }));
   }

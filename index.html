@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261207z">
+<link rel="stylesheet" href="style.css?v=20261208a">
 </head>
 <body>
 
@@ -87,6 +87,7 @@
       </div>
       <div class="chat-msgs" id="chatMsgs"></div>
       <div id="chatTyping" class="chat-typing hidden"><div class="chat-ava sm" id="chatTypingAva">🎞</div><div class="typing-bubble"><span></span><span></span><span></span></div></div>
+      <div id="replyBar" class="reply-bar hidden"><span id="replyText"></span><button id="replyCancel" aria-label="返信をやめる">✕</button></div>
       <div class="chat-bar">
         <div id="chatInput" class="chat-input" contenteditable="true" role="textbox" aria-label="メッセージを入力" data-ph="メッセージを入力"></div>
         <button id="chatSend" class="chat-send" aria-label="送信"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button>
@@ -189,12 +190,22 @@
   </div>
 </div>
 
+<div id="chatMenu" class="hidden">
+  <div class="cm-backdrop" id="cmBackdrop"></div>
+  <div class="cm-panel">
+    <div class="cm-reactions" id="cmReactions"></div>
+    <button class="cm-item" id="cmCopy">コピー</button>
+    <button class="cm-item" id="cmReply">返信</button>
+    <button class="cm-item danger hidden" id="cmDelete">削除</button>
+    <button class="cm-item" id="cmCancel">キャンセル</button>
+  </div>
+</div>
 <div id="blockScreen" class="hidden"><div class="block-inner"><div style="font-size:52px">🎞</div><h2 id="blockTitle">メンテナンス中</h2><p id="blockMessage" class="muted"></p></div></div>
 <div id="toast" class="hidden"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261207z"></script>
+<script src="app.js?v=20261208a"></script>
 </body>
 </html>
