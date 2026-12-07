@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-07-diary3';
+const APP_VERSION = '2026-12-07-diary4';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -141,11 +141,20 @@ function startSync(){
     if(!snap.exists){ roomRef().set({createdAt: Date.now(), updatedAt: Date.now(), members:{}, pushSubs:{}, lastRead:{}}, {merge: true}).catch(() => {}); return; }
     applyRemoteRoom(snap.data() || {});
   }, err => { console.warn('sync error', err); });
-  entriesUnsub = entriesRef().orderBy('date', 'desc').orderBy('createdAt', 'desc').onSnapshot(snap => {
+  entriesUnsub = entriesRef().orderBy('date', 'desc').onSnapshot(snap => {
     S.entries = snap.docs.map(d => Object.assign({id: d.id}, d.data())).filter(e => !e.hidden);
+    S.entries.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
     renderTimeline(); renderCalendar(); renderGrid();
     if(currentEntryId) renderEntryDetail();
-  }, err => { console.warn('entries sync error', err); });
+  }, async err => {
+    console.warn('entries sync error', err);
+    try{
+      const snap = await entriesRef().orderBy('date', 'desc').get();
+      S.entries = snap.docs.map(d => Object.assign({id: d.id}, d.data())).filter(e => !e.hidden);
+      renderTimeline(); renderCalendar(); renderGrid();
+      if(currentEntryId) renderEntryDetail();
+    }catch(e2){ console.warn('entries fetch failed', e2); }
+  });
 }
 function stopSync(){
   if(unsub){ try{ unsub(); }catch(e){} unsub = null; }
@@ -418,7 +427,7 @@ async function deleteCurrentEntry(){
   currentEntryId = null;
   switchPage('home');
   const usedElsewhere = new Set();
-  S.entries.forEach(x => (x.photos || []).forEach(p => usedElsewhere.add(p)));
+  S.entries.forEach(x => { if(x.id !== e.id) (x.photos || []).forEach(p => usedElsewhere.add(p)); });
   for(const pid of photoIds){ if(!usedElsewhere.has(pid)) deleteMediaCompletely(pid); }
   showToast('削除したよ');
 }
@@ -486,6 +495,12 @@ async function saveEntry(){
       savedId = ref.id;
     }
   }catch(e){ console.warn('save failed', e); $('edMsg').textContent = '保存できませんでした（' + ((e && e.code) || 'error') + '）'; $('edSave').disabled = false; return; }
+  // 同期が届く前に詳細を開いても表示できるよう、先に手元のリストへ反映する
+  const localEntry = Object.assign({}, data, {id: savedId});
+  const li = S.entries.findIndex(x => x.id === savedId);
+  if(li >= 0) S.entries[li] = Object.assign({}, S.entries[li], localEntry);
+  else S.entries.unshift(localEntry);
+  S.entries.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
   currentEntryId = savedId;
   showToast('保存したよ');
   if(!editorState.id){ try{ sendPushToPartner('film', '📖 ' + myName() + ' が日記を書いたよ（' + dateLabel(date) + '）'); }catch(e){} }
