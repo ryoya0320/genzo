@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261207t">
+<link rel="stylesheet" href="style.css?v=20261207u">
 </head>
 <body>
 
@@ -87,7 +87,7 @@
       </div>
       <div class="chat-msgs" id="chatMsgs"></div>
       <div class="chat-bar">
-        <textarea id="chatInput" rows="1" placeholder="メッセージを入力"></textarea>
+        <div id="chatInput" class="chat-input" contenteditable="true" role="textbox" aria-label="メッセージを入力" data-ph="メッセージを入力"></div>
         <button id="chatSend" class="chat-send" aria-label="送信"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button>
       </div>
     </section>
@@ -194,6 +194,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261207t"></script>
+<script src="app.js?v=20261207u"></script>
 </body>
 </html>

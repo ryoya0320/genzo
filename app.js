@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-07-diary21';
+const APP_VERSION = '2026-12-07-diary22';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -61,7 +61,8 @@ function switchPage(name){
   if(name === 'home') renderTimeline();
   if(name === 'cal') renderCalendar();
   document.body.classList.toggle('chat-full', name === 'chat');
-  if(name === 'chat'){ renderChat(); scrollChatBottom(); markChatRead(); }
+  if(name === 'chat'){ renderChat(); scrollChatBottom(); markChatRead(); fitChat(); }
+  else { const pc = $('page-chat'); if(pc){ pc.style.top = ''; pc.style.height = ''; } }
 }
 
 /* ---------- 認証 ---------- */
@@ -687,6 +688,16 @@ function renderChat(){
       '<div class="chat-meta"><span>' + fmtChatTime(m.ts) + '</span></div></div>';
   }).join('');
 }
+function fitChat(){
+  const p = $('page-chat'); if(!p || !p.classList.contains('active')) return;
+  const vv = window.visualViewport;
+  if(vv){ p.style.top = vv.offsetTop + 'px'; p.style.height = vv.height + 'px'; }
+  scrollChatBottom();
+}
+if(window.visualViewport){
+  window.visualViewport.addEventListener('resize', fitChat);
+  window.visualViewport.addEventListener('scroll', fitChat);
+}
 let lastReadPushed = 0;
 function markChatRead(){
   if(!S.uid || !S.room) return;
@@ -704,13 +715,13 @@ function scrollChatBottom(){
 }
 async function sendChat(){
   const inp = $('chatInput'); if(!inp) return;
-  const text = inp.value.trim(); if(!text || !S.room) return;
-  inp.value = '';
+  const text = (inp.innerText || '').replace(/\u00a0/g, ' ').trim(); if(!text || !S.room) return;
+  inp.innerHTML = '';
   try{
     await messagesRef().add({text: text, by: S.uid, name: myName(), ts: Date.now()});
     const sub = partnerPushSubscription();
     if(sub) postPush(sub, 'film', '💬 ' + myName() + '：' + text.slice(0, 80));
-  }catch(e){ showToast('送れませんでした'); inp.value = text; }
+  }catch(e){ showToast('送れませんでした'); inp.innerText = text; }
 }
 async function deleteChatMessage(id){
   try{ await messagesRef().doc(id).delete(); }catch(e){ showToast('削除できませんでした'); }
@@ -798,17 +809,18 @@ function init(){
   const cbk = $('chatBack'); if(cbk) cbk.onclick = () => switchPage('home');
   const cs = $('chatSend'); if(cs) cs.onclick = sendChat;
   document.addEventListener('focusin', e => {
-    if(e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')){
+    if(e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable)){
       document.body.classList.add('kb-open');
-      if(e.target.id === 'chatInput') setTimeout(() => { const m = document.querySelector('main'); if(m) m.scrollTop = 0; scrollChatBottom(); }, 300);
+      if(e.target.id === 'chatInput') setTimeout(fitChat, 300);
     }
   });
   document.addEventListener('focusout', () => { setTimeout(() => {
     const ae = document.activeElement;
-    if(!ae || (ae.tagName !== 'INPUT' && ae.tagName !== 'TEXTAREA')) document.body.classList.remove('kb-open');
+    if(!ae || (ae.tagName !== 'INPUT' && ae.tagName !== 'TEXTAREA' && !ae.isContentEditable)) document.body.classList.remove('kb-open');
   }, 50); });
   const ci = $('chatInput');
   if(ci) ci.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); sendChat(); } });
+  if(ci) ci.addEventListener('paste', e => { e.preventDefault(); const t = (e.clipboardData || window.clipboardData).getData('text'); document.execCommand('insertText', false, t); });
   const cm = $('chatMsgs');
   if(cm){
     cm.addEventListener('contextmenu', e => { e.preventDefault(); });

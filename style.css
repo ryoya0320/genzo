@@ -281,3 +281,11 @@ body.chat-full .chat-bar{bottom:0}
 .chat-meta{color:#8a8a8e}
 .chat-bar{background:#000}
 .chat-bar textarea{background:#1c1c1e;color:#fff;border-color:#2c2c2e}
+
+/* チャットを画面固定にし、入力欄をフォーム外にしてiOSの補助バーを消す（diary22） */
+body.chat-full main{overflow:hidden}
+#page-chat.active{position:fixed;left:0;right:0;top:0;height:100dvh;max-width:560px;margin:0 auto;z-index:60;padding:8px 16px 0;background:#000}
+.chat-bar{position:static;transform:none;width:auto;padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px))}
+.chat-msgs{padding-bottom:10px}
+.chat-input{flex:1;background:#1c1c1e;border:1px solid #2c2c2e;border-radius:22px;padding:11px 16px;max-height:110px;overflow-y:auto;color:#fff;font-size:15px;line-height:1.4;outline:none;-webkit-user-modify:read-write}
+.chat-input:empty::before{content:attr(data-ph);color:#8a8a8e;pointer-events:none}
