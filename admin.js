@@ -15,6 +15,7 @@ let auth = null, db = null;
 try{ if(firebase.apps.length === 0) firebase.initializeApp(firebaseConfig); auth = firebase.auth(); db = firebase.firestore(); }catch(e){ console.warn(e); }
 
 let roomsData = []; // [{code, data}]
+let roomEntries = {}; // code -> entries[]
 let bans = {uids: [], rooms: [], uidUntil: {}};
 let maint = {maintenance: false, message: ''};
 let currentRoom = null;
@@ -42,16 +43,23 @@ document.querySelectorAll('.nav button').forEach(b => b.onclick = () => {
 
 async function loadAll(){
   try{
-    const snap = await db.collection('filmrooms').get();
+    const snap = await db.collection('diaryrooms').get();
     roomsData = snap.docs.map(d => ({code: d.id, data: d.data() || {}}));
+    roomEntries = {};
+    for(const r of roomsData){
+      try{
+        const es = await db.collection('diaryrooms').doc(r.code).collection('entries').orderBy('date', 'desc').get();
+        roomEntries[r.code] = es.docs.map(d => Object.assign({id: d.id}, d.data()));
+      }catch(e){ roomEntries[r.code] = []; }
+    }
   }catch(e){ console.warn('rooms load failed', e); roomsData = []; }
   try{
-    const bs = await db.collection('config').doc('genzoBans').get();
+    const bs = await db.collection('config').doc('diaryBans').get();
     const bd = bs.exists ? (bs.data() || {}) : {};
     bans = {uids: Array.isArray(bd.uids) ? bd.uids : [], rooms: Array.isArray(bd.rooms) ? bd.rooms : [], uidUntil: (bd.uidUntil && typeof bd.uidUntil === 'object' && !Array.isArray(bd.uidUntil)) ? bd.uidUntil : {}};
   }catch(e){ console.warn('bans load failed', e); }
   try{
-    const ms = await db.collection('config').doc('genzo').get();
+    const ms = await db.collection('config').doc('diary').get();
     maint = ms.exists ? (ms.data() || {maintenance: false, message: ''}) : {maintenance: false, message: ''};
   }catch(e){ console.warn('maint load failed', e); }
   renderDash(); renderRooms(); renderUsers(); renderBans(); renderMaint();
@@ -65,19 +73,22 @@ function memberNames(d){
   return [...seen.values()].map(m => m.name || '（名前なし）');
 }
 function renderDash(){
-  const users = new Set(); let msgs = 0, photos = 0, films = 0;
+  const users = new Set(); let entries = 0, photos = 0, last7 = 0;
+  const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
   roomsData.forEach(r => {
     Object.keys(r.data.members || {}).forEach(k => users.add(k));
-    msgs += Array.isArray(r.data.messages) ? r.data.messages.length : 0;
-    photos += (r.data.film && Array.isArray(r.data.film.frames)) ? r.data.film.frames.length : 0;
-    (Array.isArray(r.data.films) ? r.data.films : []).forEach(f => { films++; photos += (f.frames || []).length; });
+    (roomEntries[r.code] || []).forEach(e => {
+      entries++;
+      photos += (e.photos || []).length;
+      if((e.createdAt || 0) >= weekAgo) last7++;
+    });
   });
   $('dashStats').innerHTML =
     '<span class="stat">部屋 <b>' + roomsData.length + '</b></span>' +
     '<span class="stat">ユーザー <b>' + users.size + '</b></span>' +
-    '<span class="stat">メッセージ <b>' + msgs + '</b></span>' +
-    '<span class="stat">現像済みフィルム <b>' + films + '</b></span>' +
-    '<span class="stat">写真 <b>' + photos + '</b></span>';
+    '<span class="stat">日記 <b>' + entries + '</b></span>' +
+    '<span class="stat">写真 <b>' + photos + '</b></span>' +
+    '<span class="stat">直近7日の日記 <b>' + last7 + '</b></span>';
 }
 
 /* ---------- 部屋 ---------- */
@@ -93,10 +104,10 @@ function renderRooms(){
   el.innerHTML = list.length ? list.map(r => {
     const names = memberNames(r.data);
     const label = names.length ? names.join('＆') : '（メンバーなし）';
-    const filmNo = (r.data.film && r.data.film.no) || 1;
-    const frames = (r.data.film && Array.isArray(r.data.film.frames)) ? r.data.film.frames.length : 0;
+    const ents = roomEntries[r.code] || [];
+    const photoCount = ents.reduce((a, e) => a + (e.photos || []).length, 0);
     return '<div class="item">🏠 <b>' + esc(label) + '</b>　部屋コード：' + esc(r.code.toUpperCase()) +
-      '<br><span class="muted">フィルム No.' + filmNo + '（' + frames + '/24枚）／ 現像済み ' + (Array.isArray(r.data.films) ? r.data.films.length : 0) + '本 ／ メッセージ ' + (Array.isArray(r.data.messages) ? r.data.messages.length : 0) + '件 ／ 最終更新：' + esc(fmtRel(r.data.updatedAt)) + '</span>' +
+      '<br><span class="muted">日記 ' + ents.length + '件 ／ 写真 ' + photoCount + '枚 ／ 最終更新：' + esc(fmtRel(r.data.updatedAt)) + '</span>' +
       '<br><button class="small secondary" data-room="' + esc(r.code) + '">内容を見る</button>' +
       '<button class="small danger" data-room-del="' + esc(r.code) + '">削除</button></div>';
   }).join('') : '<p class="muted">部屋がありません</p>';
@@ -121,39 +132,55 @@ async function openRoom(code){
   $('roomSummary').innerHTML = (memberList.length ? memberList.join('') : '<p class="muted">メンバー情報なし</p>') +
     '<p class="muted">最終更新：' + esc(fmtTime(d.updatedAt)) + '</p>';
   wireTempBanButtons($('roomSummary'));
-  // メッセージ
-  const msgs = Array.isArray(d.messages) ? d.messages : [];
-  const nameOf = uidKey => { const mm = members[uidKey] || {}; return mm.name || '（名前なし）'; };
+  // 日記一覧
+  const ents = roomEntries[code] || [];
   const mv = $('roomMessages');
-  mv.innerHTML = msgs.length ? msgs.slice(-200).map(m => '<div class="msg-line"><span class="muted">' + esc(m.ts ? fmtTime(m.ts) : '') + '</span> <b>' + esc(m.sys ? '（お知らせ）' : nameOf(m.from)) + '</b>：' + esc(m.text || '') + '</div>').join('') : '<p class="muted">メッセージはまだありません</p>';
-  mv.scrollTop = mv.scrollHeight;
-  // フィルム
-  const cur = d.film || {no: 1, frames: []};
-  let fh = '<p>📷 撮影中：フィルム No.' + (cur.no || 1) + '（' + (cur.frames || []).length + '/24枚）</p>';
-  fh += (cur.frames || []).map((f, i) => '<div class="msg-line"><span class="muted">' + esc(fmtTime(f.ts)) + '</span> ' + (i + 1) + '枚目：' + esc(f.name || '') + '（現像前なので写真は表示されません）</div>').join('');
-  const films = Array.isArray(d.films) ? d.films : [];
-  fh += films.map(f => '<p>🎞 フィルム No.' + f.no + '（' + (f.frames || []).length + '枚 ・ ' + esc(fmtTime(f.developedAt)) + ' 現像）</p><div class="thumbs" data-film-thumbs="' + f.no + '"></div>').join('');
-  $('roomFilms').innerHTML = fh || '<p class="muted">フィルム情報なし</p>';
-  for(const f of films){
-    const box = document.querySelector('[data-film-thumbs="' + f.no + '"]');
-    if(!box) continue;
-    for(const fr of (f.frames || [])){
+  mv.innerHTML = ents.length ? ents.map(e => '<div class="msg-line"><span class="muted">' + esc(e.date || '') + '</span> <b>' + esc(e.authorName || '') + '</b>' + (e.mood ? ' ' + esc(e.mood) : '') + (e.hidden ? ' <span class="pill">非表示中</span>' : '') +
+    '<br>' + (e.title ? '<b>' + esc(e.title) + '</b><br>' : '') + esc((e.body || '').slice(0, 140)) +
+    '<br><span class="muted">📷 ' + (e.photos || []).length + '枚' + ((e.tags && e.tags.length) ? ' ・ #' + e.tags.map(esc).join(' #') : '') + '</span>' +
+    '<br><button class="small secondary" data-entry-hide="' + esc(e.id) + '" data-entry-hidden="' + (e.hidden ? '1' : '') + '">' + (e.hidden ? '表示に戻す' : '非表示にする') + '</button>' +
+    '<button class="small danger" data-entry-del="' + esc(e.id) + '">削除</button></div>').join('') : '<p class="muted">日記はまだありません</p>';
+  mv.querySelectorAll('[data-entry-hide]').forEach(b => b.onclick = () => toggleEntryHidden(code, b.dataset.entryHide, !!b.dataset.entryHidden));
+  mv.querySelectorAll('[data-entry-del]').forEach(b => b.onclick = () => deleteEntryAdmin(code, b.dataset.entryDel));
+}
+async function toggleEntryHidden(code, entryId, currentlyHidden){
+  try{
+    await db.collection('diaryrooms').doc(code).collection('entries').doc(entryId).set({hidden: !currentlyHidden}, {merge: true});
+    const e = (roomEntries[code] || []).find(x => x.id === entryId);
+    if(e) e.hidden = !currentlyHidden;
+    openRoom(code);
+    showToast(currentlyHidden ? '表示に戻しました' : '非表示にしました');
+  }catch(e){ showToast('切り替えできませんでした（' + ((e && e.code) || 'error') + '）'); }
+}
+async function deleteEntryAdmin(code, entryId){
+  const e = (roomEntries[code] || []).find(x => x.id === entryId);
+  if(!e) return;
+  if(!confirm('この日記を削除しますか？\n写真も一緒に消えます。元に戻せません。')) return;
+  try{
+    await db.collection('diaryrooms').doc(code).collection('entries').doc(entryId).delete();
+    for(const pid of (e.photos || [])){
       try{
-        const ms = await db.collection('filmrooms').doc(code).collection('media').doc(fr.id).get();
-        const meta = ms.exists ? ms.data() : null;
-        if(meta && meta.thumb){ const img = document.createElement('img'); img.src = meta.thumb; img.alt = ''; box.appendChild(img); }
-      }catch(e){ /* skip */ }
+        const ref = db.collection('diaryrooms').doc(code).collection('media').doc(pid);
+        const chunks = await ref.collection('chunks').get();
+        for(const ch of chunks.docs) await ch.ref.delete();
+        await ref.delete();
+      }catch(err){ /* skip */ }
     }
-  }
+    roomEntries[code] = (roomEntries[code] || []).filter(x => x.id !== entryId);
+    openRoom(code); renderRooms(); renderDash();
+    showToast('日記を削除しました');
+  }catch(e){ showToast('削除できませんでした（' + ((e && e.code) || 'error') + '）'); }
 }
 $('closeDetail').onclick = () => { currentRoom = null; $('roomDetailCard').classList.add('hidden'); };
 $('deleteRoomBtn').onclick = () => { if(currentRoom) deleteRoomCompletely(currentRoom); };
 
 async function deleteRoomCompletely(code){
-  if(!confirm('部屋「' + code.toUpperCase() + '」を削除しますか？\nメッセージ・写真・フィルムがすべて消えます。')) return;
+  if(!confirm('部屋「' + code.toUpperCase() + '」を削除しますか？\n日記・写真がすべて消えます。')) return;
   if(!confirm('本当に削除しますか？元に戻せません。')) return;
   try{
-    const ref = db.collection('filmrooms').doc(code);
+    const ref = db.collection('diaryrooms').doc(code);
+    const ents = await ref.collection('entries').get();
+    for(const ed of ents.docs) await ed.ref.delete();
     const media = await ref.collection('media').get();
     for(const md of media.docs){
       const chunks = await md.ref.collection('chunks').get();
@@ -171,7 +198,7 @@ async function deleteRoomCompletely(code){
 /* ---------- BAN（一時BAN含む） ---------- */
 async function saveBans(msg){
   try{
-    await db.collection('config').doc('genzoBans').set({uids: bans.uids, rooms: bans.rooms, uidUntil: bans.uidUntil || {}});
+    await db.collection('config').doc('diaryBans').set({uids: bans.uids, rooms: bans.rooms, uidUntil: bans.uidUntil || {}});
     renderBans(); renderUsers();
     showToast(msg || '保存しました');
   }catch(e){ console.warn('bans save failed', e); showToast('保存できませんでした（' + ((e && e.code) || 'error') + '）'); }
@@ -227,7 +254,7 @@ function collectUsers(){
       const cur = map.get(uid) || {uid, name: '', email: '', lastSeen: 0, rooms: [], msgCount: 0};
       if((m.lastSeen || 0) >= (cur.lastSeen || 0)){ cur.name = m.name || cur.name; cur.email = m.email || cur.email; cur.lastSeen = m.lastSeen || 0; }
       if(!cur.rooms.includes(r.code)) cur.rooms.push(r.code);
-      cur.msgCount += (Array.isArray(r.data.messages) ? r.data.messages : []).filter(x => x && x.from === uid).length;
+      cur.msgCount += (roomEntries[r.code] || []).filter(x => x && x.by === uid).length;
       map.set(uid, cur);
     });
   });
@@ -241,7 +268,7 @@ function renderUsers(){
     const banned = bans.uids.includes(u.uid);
     return '<div class="item">👤 <b>' + esc(u.name || '（名前なし）') + '</b>　' + esc(u.email || '（メール不明）') + accessBadge(u.lastSeen) +
       (banned ? ' <span class="pill">BAN中</span>' : '') +
-      '<br><span class="muted">部屋：' + u.rooms.map(c => esc(c.toUpperCase())).join('、') + ' ／ 送信メッセージ ' + u.msgCount + '件 ／ 最終アクセス：' + esc(fmtRel(u.lastSeen)) + '<br>uid: ' + esc(u.uid) + '</span>' +
+      '<br><span class="muted">部屋：' + u.rooms.map(c => esc(c.toUpperCase())).join('、') + ' ／ 日記 ' + u.msgCount + '件 ／ 最終アクセス：' + esc(fmtRel(u.lastSeen)) + '<br>uid: ' + esc(u.uid) + '</span>' +
       '<br><button class="small secondary" data-reset-email="' + esc(u.email || '') + '">リセットメールを送る</button>' +
       '<button class="small ' + (banned ? 'secondary' : 'danger') + '" data-ban-uid="' + esc(u.uid) + '">' + (banned ? 'BANを解除する' : 'このユーザーをBANする') + '</button>' +
       '<button class="small danger" data-user-del="' + esc(u.uid) + '" data-user-name="' + esc(u.name || '') + '">記録を削除</button>' +
@@ -269,7 +296,7 @@ async function deleteUserRecord(uid, name){
       if(d.members && d.members[uid]){ delete d.members[uid]; patch.members = d.members; dirty = true; }
       if(d.pushSubs && d.pushSubs[uid]){ delete d.pushSubs[uid]; patch.pushSubs = d.pushSubs; dirty = true; }
       if(d.lastRead && d.lastRead[uid]){ delete d.lastRead[uid]; patch.lastRead = d.lastRead; dirty = true; }
-      if(dirty) await db.collection('filmrooms').doc(r.code).set(patch, {merge: true});
+      if(dirty) await db.collection('diaryrooms').doc(r.code).set(patch, {merge: true});
     }
     if(bans.uids.includes(uid)){ bans.uids = bans.uids.filter(x => x !== uid); await saveBans(); }
     renderUsers(); renderRooms(); renderDash();
@@ -310,7 +337,7 @@ function renderMaint(){
 async function setMaint(on){
   try{
     maint = {maintenance: on, message: $('maintMessage').value.trim()};
-    await db.collection('config').doc('genzo').set(maint);
+    await db.collection('config').doc('diary').set(maint);
     renderMaint();
     $('maintMsg').textContent = on ? 'メンテナンスを開始しました' : 'メンテナンスを終了しました';
     showToast($('maintMsg').textContent);
