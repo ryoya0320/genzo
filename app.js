@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-07-diary19';
+const APP_VERSION = '2026-12-07-diary20';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -60,7 +60,8 @@ function switchPage(name){
   document.querySelector('main').scrollTop = 0;
   if(name === 'home') renderTimeline();
   if(name === 'cal') renderCalendar();
-  if(name === 'chat'){ renderChat(); scrollChatBottom(); }
+  document.body.classList.toggle('chat-full', name === 'chat');
+  if(name === 'chat'){ renderChat(); scrollChatBottom(); markChatRead(); }
 }
 
 /* ---------- 認証 ---------- */
@@ -172,7 +173,7 @@ function startSync(){
   chatUnsub = messagesRef().orderBy('ts', 'asc').limitToLast(300).onSnapshot(snap => {
     chatMessages = snap.docs.map(d => Object.assign({id: d.id}, d.data()));
     renderChat();
-    if($('page-chat') && $('page-chat').classList.contains('active')) scrollChatBottom();
+    if($('page-chat') && $('page-chat').classList.contains('active')){ scrollChatBottom(); markChatRead(); }
   }, err => { console.warn('chat sync error', err); });
 }
 function stopSync(){
@@ -673,13 +674,29 @@ function renderChat(){
     box.innerHTML = '<p class="muted center" style="margin-top:24px">まだメッセージがないよ。最初のメッセージを送ってみてね。</p>';
     return;
   }
+  const pid = partnerUid();
+  const pRead = pid && S.lastRead ? (S.lastRead[pid] || 0) : 0;
   box.innerHTML = chatMessages.map(m => {
     const mine = m.by === S.uid;
-    const avaHtml = mine ? '' : '<div class="chat-ava sm">' + esc(partnerUid() ? partnerName().slice(0, 1) : '🎞') + '</div>';
-    return '<div class="chat-row ' + (mine ? 'me' : 'partner') + '">' + avaHtml +
-      '<div class="bubble" data-mid="' + esc(m.id) + '" data-mine="' + (mine ? '1' : '0') + '">' + esc(m.text || '') + '</div>' +
-      '<div class="chat-time">' + fmtChatTime(m.ts) + '</div></div>';
+    if(mine){
+      return '<div class="chat-row me"><div class="chat-meta">' + (pRead >= (m.ts || 0) ? '<span>既読</span>' : '') + '<span>' + fmtChatTime(m.ts) + '</span></div>' +
+        '<div class="bubble" data-mid="' + esc(m.id) + '" data-mine="1">' + esc(m.text || '') + '</div></div>';
+    }
+    return '<div class="chat-row partner"><div class="chat-ava sm">' + esc(partnerUid() ? partnerName().slice(0, 1) : '🎞') + '</div>' +
+      '<div class="bubble" data-mid="' + esc(m.id) + '" data-mine="0">' + esc(m.text || '') + '</div>' +
+      '<div class="chat-meta"><span>' + fmtChatTime(m.ts) + '</span></div></div>';
   }).join('');
+}
+let lastReadPushed = 0;
+function markChatRead(){
+  if(!S.uid || !S.room) return;
+  const now = Date.now();
+  if(now - lastReadPushed < 4000) return;
+  lastReadPushed = now;
+  S.lastRead = S.lastRead || {};
+  S.lastRead[S.uid] = now;
+  saveLocal();
+  pushFields({lastRead: S.lastRead});
 }
 function scrollChatBottom(){
   const box = $('chatMsgs'); if(!box) return;
@@ -778,6 +795,7 @@ function init(){
     catch(e){ $('shareMsg').textContent = link; }
   };
   $('pushEnable').onclick = enablePush;
+  const cbk = $('chatBack'); if(cbk) cbk.onclick = () => switchPage('home');
   const cs = $('chatSend'); if(cs) cs.onclick = sendChat;
   document.addEventListener('focusin', e => {
     if(e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')){

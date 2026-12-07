@@ -246,3 +246,23 @@ input:focus,textarea:focus{outline:none;border-color:#8a8a8e}
 .chat-msgs{padding-bottom:84px}
 body.kb-open .bottomnav{display:none}
 body.kb-open .chat-bar{bottom:0}
+
+/* チャットをLINE風に（全画面・水色背景・既読つき） */
+body.chat-full .app-header{display:none}
+body.chat-full .bottomnav{display:none}
+body.chat-full .chat-bar{bottom:0}
+#page-chat.active{background:#8cabd9;margin:-6px -16px -18px;padding:8px 16px 0;height:calc(100% + 24px)}
+#page-chat .muted{color:#41587e}
+.chat-head{padding:2px 0 8px}
+.chat-back{background:none;border:none;color:#1c2b45;font-size:34px;line-height:1;padding:0 6px 0 0;cursor:pointer}
+.chat-pname{color:#1c2b45}
+.chat-ava{background:#fff;color:#33475f;box-shadow:0 1px 2px rgba(20,40,80,.25)}
+.bubble{color:#17233c;box-shadow:0 1px 1px rgba(20,40,80,.18);position:relative}
+.chat-row.partner .bubble{background:#fff;border-bottom-left-radius:20px}
+.chat-row.partner .bubble::before{content:'';position:absolute;left:-4px;top:9px;width:10px;height:10px;background:#fff;border-radius:0 0 0 3px;transform:rotate(45deg)}
+.chat-row.me .bubble{background:#f9e784;border-bottom-right-radius:20px}
+.chat-row.me .bubble::before{content:'';position:absolute;right:-4px;top:9px;width:10px;height:10px;background:#f9e784;border-radius:0 0 3px 0;transform:rotate(45deg)}
+.chat-meta{display:flex;flex-direction:column;justify-content:flex-end;gap:1px;font-size:10px;color:#41587e;flex:none;padding-bottom:2px}
+.chat-row.me .chat-meta{text-align:right}
+.chat-bar{background:#fff}
+.chat-bar textarea{background:#f2f2f4;color:#111;border-color:#d8d8dc}
