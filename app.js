@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-08-diary45';
+const APP_VERSION = '2026-12-08-diary46';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -783,6 +783,48 @@ async function saveEntry(){
   saveBtn.disabled = false;
 }
 
+let calEventsCache = {year: 0, map: null};
+function calendarEvents(y){
+  if(calEventsCache.year === y && calEventsCache.map) return calEventsCache.map;
+  const map = new Map();
+  const add = (md, icon, label) => { const ds = y + '-' + md; if(!map.has(ds)) map.set(ds, []); map.get(ds).push({icon: icon, label: label}); };
+  add('01-01', '🎍', '元旦');
+  add('02-03', '👹', '節分');
+  add('02-11', '🇯🇵', '建国記念の日');
+  add('02-14', '🍫', 'バレンタインデー');
+  add('02-23', '🇯🇵', '天皇誕生日');
+  add('03-03', '🎎', 'ひなまつり');
+  add('03-14', '🤍', 'ホワイトデー');
+  add('04-29', '🇯🇵', '昭和の日');
+  add('05-03', '🇯🇵', '憲法記念日');
+  add('05-04', '🌿', 'みどりの日');
+  add('05-05', '🎏', 'こどもの日');
+  add('07-07', '🎋', '七夕');
+  add('08-11', '⛰', '山の日');
+  add('10-31', '🎃', 'ハロウィン');
+  add('11-03', '🇯🇵', '文化の日');
+  add('11-15', '👘', '七五三');
+  add('11-23', '🇯🇵', '勤労感謝の日');
+  add('12-24', '🎄', 'クリスマスイブ');
+  add('12-25', '🎅', 'クリスマス');
+  add('12-31', '🔔', '大晦日');
+  const nthMon = (mo, n) => { const d = new Date(y, mo, 1); const off = (8 - d.getDay()) % 7; return 1 + off + (n - 1) * 7; };
+  add('01-' + pad2(nthMon(0, 2)), '🇯🇵', '成人の日');
+  add('07-' + pad2(nthMon(6, 3)), '🇯🇵', '海の日');
+  add('09-' + pad2(nthMon(8, 3)), '🇯🇵', '敬老の日');
+  add('10-' + pad2(nthMon(9, 2)), '🇯🇵', 'スポーツの日');
+  const sf = Math.floor(20.8431 + 0.242194 * (y - 1980)) - Math.floor((y - 1980) / 4);
+  add('03-' + pad2(sf), '🌸', '春分の日');
+  const af = Math.floor(23.2488 + 0.242194 * (y - 1980)) - Math.floor((y - 1980) / 4);
+  add('09-' + pad2(af), '🍂', '秋分の日');
+  calEventsCache = {year: y, map: map};
+  return map;
+}
+function eventsOn(ds){
+  const y = parseInt((ds || '').slice(0, 4), 10);
+  if(!y) return [];
+  return calendarEvents(y).get(ds) || [];
+}
 function birthdaysOn(ds){
   const md = (ds || '').slice(5);
   if(!md) return [];
@@ -811,7 +853,8 @@ function renderCalendar(){
     const ds = y + '-' + pad2(mo + 1) + '-' + pad2(d);
     const has = byDate.has(ds);
     const bd = birthdaysOn(ds);
-    const marks = (has || bd.length) ? '<span class="cal-marks">' + (has ? '<span class="cal-dot"></span>' : '') + (bd.length ? '<span class="cal-bday">🎂</span>' : '') + '</span>' : '';
+    const evs = eventsOn(ds);
+    const marks = (has || bd.length || evs.length) ? '<span class="cal-marks">' + (has ? '<span class="cal-dot"></span>' : '') + (bd.length ? '<span class="cal-bday">🎂</span>' : '') + (evs.length ? '<span class="cal-bday">' + evs[0].icon + '</span>' : '') + '</span>' : '';
     html += '<button class="cal-cell' + (has ? ' has' : '') + (bd.length ? ' bday' : '') + (ds === todayStr() ? ' today' : '') + (ds === calSelected ? ' sel' : '') + '" data-cal-day="' + ds + '"><span>' + d + '</span>' + marks + '</button>';
   }
   grid.innerHTML = html;
@@ -822,7 +865,8 @@ function renderCalDayList(){
   const box = $('calDayList'); if(!box) return;
   if(!calSelected){ box.innerHTML = '<p class="muted center">日付をタップすると、その日の日記が出るよ</p>'; return; }
   const list = S.entries.filter(e => e.date === calSelected);
-  const bdHtml = birthdaysOn(calSelected).map(b => '<div class="card bday-card">🎂 ' + esc(b.name) + ' の誕生日</div>').join('');
+  const bdHtml = birthdaysOn(calSelected).map(b => '<div class="card bday-card">🎂 ' + esc(b.name) + ' の誕生日</div>').join('') +
+    eventsOn(calSelected).map(ev => '<div class="card bday-card">' + ev.icon + ' ' + esc(ev.label) + '</div>').join('');
   if(!list.length){ box.innerHTML = bdHtml + '<p class="muted center">' + esc(dateLabel(calSelected)) + ' の日記はないよ</p>'; return; }
   box.innerHTML = bdHtml + '<h3 class="cal-day-title">' + esc(dateLabel(calSelected)) + '</h3>' + list.map(e =>
     '<article class="entry-card" data-entry="' + esc(e.id) + '">' +
