@@ -1,7 +1,7 @@
 'use strict';
-/* film — ふたりで撮るフィルム現像型メッセージアプリ */
-const APP_VERSION = '2026-12-06-genzo9';
-const FILM_MAX = 24;
+/* film — ふたりの日記×アルバムアプリ */
+const APP_VERSION = '2026-12-07-diary1';
+const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
 const PUSH_WORKER_URL = 'https://eternity-push.eternity-73a2e8d5.workers.dev';
@@ -12,6 +12,11 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const uid2 = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
 const fmtDate = ts => { const d = new Date(ts || 0); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate(); };
 const fmtTime = ts => { const d = new Date(ts || 0); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const DOW = ['日', '月', '火', '水', '木', '金', '土'];
+const pad2 = n => String(n).padStart(2, '0');
+const dateStrOf = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+const todayStr = () => dateStrOf(new Date());
+const dateLabel = ds => { const p = String(ds || '').split('-'); if(p.length !== 3) return ds || ''; const d = new Date(+p[0], +p[1] - 1, +p[2]); return (+p[1]) + '/' + (+p[2]) + '（' + DOW[d.getDay()] + '）'; };
 
 let toastTimer = null;
 function showToast(msg){
@@ -22,9 +27,9 @@ function showToast(msg){
 
 /* ---------- 状態 ---------- */
 const LS_KEY = 'genzo_state_v1';
-let S = {uid:'', email:'', name:'', room:'', messages:[], deletedMsgIds:[], filmDeletedIds:[], deletedFilmNos:[], albumDeletedIds:[], film:{no:1, frames:[]}, films:[], members:{}, pushSubs:{}, lastRead:{}, unread:0};
+let S = {uid:'', email:'', name:'', room:'', entries:[], members:{}, pushSubs:{}, lastRead:{}};
 function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
-function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ S = Object.assign(S, j); if(!S.film) S.film = {no:1, frames:[]}; } }catch(e){} }
+function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', room:j.room||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}}; S = Object.assign(S, keep); } }catch(e){} }
 function myName(){ const m = S.members && S.members[S.uid]; return (m && m.name) || S.name || (S.email ? S.email.split('@')[0] : 'あなた'); }
 function partnerUid(){
   const ms = S.members || {}; let best = '', bestSeen = -1;
@@ -39,7 +44,8 @@ try{
   if(window.firebase && firebase.apps.length === 0) firebase.initializeApp(firebaseConfig);
   auth = firebase.auth(); db = firebase.firestore(); firebaseReady = true;
 }catch(e){ console.warn('firebase init failed', e); }
-const roomRef = () => db.collection('filmrooms').doc(S.room);
+const roomRef = () => db.collection('diaryrooms').doc(S.room);
+const entriesRef = () => roomRef().collection('entries');
 
 /* ---------- 画面切り替え ---------- */
 function showView(name){
@@ -48,11 +54,11 @@ function showView(name){
 function switchPage(name){
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
   document.querySelectorAll('.bottomnav button').forEach(b => b.classList.toggle('active', b.dataset.page === name));
-  document.querySelector('main').style.overflowY = name === 'chat' ? 'hidden' : 'auto';
-  if(name === 'chat'){ S.unread = 0; saveLocal(); renderBadge(); markRead(); setTimeout(() => { const b = $('chatBox'); if(b) b.scrollTop = b.scrollHeight; }, 30); }
-  if(name === 'album') renderAlbumList();
+  document.querySelector('main').scrollTop = 0;
+  if(name === 'home') renderTimeline();
+  if(name === 'cal') renderCalendar();
+  if(name === 'grid') renderGrid();
 }
-function renderBadge(){ const b = $('chatBadge'); if(!b) return; b.textContent = S.unread || 0; b.classList.toggle('hidden', !S.unread); }
 
 /* ---------- 認証 ---------- */
 function authErrorText(e){
@@ -95,10 +101,10 @@ async function createRoom(){
   const name = $('myNameInput').value.trim(); if(name) S.name = name;
   for(let tries = 0; tries < 5; tries++){
     const code = genCode();
-    const ref = db.collection('filmrooms').doc(code);
+    const ref = db.collection('diaryrooms').doc(code);
     const snap = await ref.get();
     if(snap.exists) continue;
-    await ref.set({createdAt: Date.now(), updatedAt: Date.now(), members:{}, messages:[], deletedMsgIds:[], filmDeletedIds:[], deletedFilmNos:[], albumDeletedIds:[], film:{no:1, frames:[]}, films:[], pushSubs:{}, lastRead:{}});
+    await ref.set({createdAt: Date.now(), updatedAt: Date.now(), members:{}, pushSubs:{}, lastRead:{}});
     S.room = code; saveLocal(); enterMain(); return;
   }
   $('roomMsg').textContent = 'コードを作れなかった。もう一度試してね';
@@ -108,7 +114,7 @@ async function joinRoom(code){
   if(code.length < 4){ $('roomMsg').textContent = '部屋コードを入れてね'; return false; }
   const name = $('myNameInput') ? $('myNameInput').value.trim() : ''; if(name) S.name = name;
   try{
-    const snap = await db.collection('filmrooms').doc(code).get();
+    const snap = await db.collection('diaryrooms').doc(code).get();
     if(!snap.exists){ $('roomMsg').textContent = 'その部屋は見つかりませんでした'; return false; }
     S.room = code; saveLocal(); enterMain(); return true;
   }catch(e){ $('roomMsg').textContent = '参加できませんでした（' + ((e && e.code) || 'error') + '）'; return false; }
@@ -120,79 +126,40 @@ function enterMain(){
   renderAll();
 }
 function leaveRoom(){
-  stopSync(); S.room = ''; S.messages = []; S.film = {no:1, frames:[]}; S.films = []; S.members = {}; S.pushSubs = {}; saveLocal();
+  stopSync(); S.room = ''; S.entries = []; S.members = {}; S.pushSubs = {}; saveLocal();
   showView('room');
 }
 
 /* ---------- 同期 ---------- */
-let unsub = null, syncStarted = false, lastTouchAt = 0;
+let unsub = null, entriesUnsub = null, syncStarted = false, lastTouchAt = 0;
 function startSync(){
   if(!firebaseReady || !auth || !auth.currentUser || !S.room || syncStarted) return;
   syncStarted = true;
   touchMember(true);
   ensurePushRegistration();
   unsub = roomRef().onSnapshot(snap => {
-    if(!snap.exists) return;
-    applyRemote(snap.data() || {});
+    if(!snap.exists){ roomRef().set({createdAt: Date.now(), updatedAt: Date.now(), members:{}, pushSubs:{}, lastRead:{}}, {merge: true}).catch(() => {}); return; }
+    applyRemoteRoom(snap.data() || {});
   }, err => { console.warn('sync error', err); });
-  roomRef().get().then(snap => { if(snap.exists) applyRemote(snap.data() || {}); }).catch(() => {});
+  entriesUnsub = entriesRef().orderBy('date', 'desc').orderBy('createdAt', 'desc').onSnapshot(snap => {
+    S.entries = snap.docs.map(d => Object.assign({id: d.id}, d.data())).filter(e => !e.hidden);
+    renderTimeline(); renderCalendar(); renderGrid();
+    if(currentEntryId) renderEntryDetail();
+  }, err => { console.warn('entries sync error', err); });
 }
-function stopSync(){ if(unsub){ try{ unsub(); }catch(e){} unsub = null; } syncStarted = false; }
-function mergeMessages(local, remote){
-  const tomb = new Set([...(S.deletedMsgIds || []), ...((remote && remote.deletedMsgIds) || [])]);
-  const map = new Map();
-  (local || []).forEach(m => { if(m && m.id) map.set(m.id, m); });
-  (remote || []).forEach(m => { if(m && m.id && !map.has(m.id)) map.set(m.id, m); });
-  return [...map.values()].filter(m => !tomb.has(m.id)).sort((a, b) => (a.ts - b.ts) || String(a.id).localeCompare(String(b.id)));
+function stopSync(){
+  if(unsub){ try{ unsub(); }catch(e){} unsub = null; }
+  if(entriesUnsub){ try{ entriesUnsub(); }catch(e){} entriesUnsub = null; }
+  syncStarted = false;
 }
-function applyRemote(d){
-  let changed = false;
-  if(Array.isArray(d.deletedMsgIds)){ const before = (S.deletedMsgIds || []).length; S.deletedMsgIds = [...new Set([...(S.deletedMsgIds || []), ...d.deletedMsgIds])].slice(-300); if(S.deletedMsgIds.length !== before) changed = true; }
-  if(Array.isArray(d.filmDeletedIds)){ S.filmDeletedIds = [...new Set([...(S.filmDeletedIds || []), ...d.filmDeletedIds])].slice(-300); }
-  if(Array.isArray(d.deletedFilmNos)){ S.deletedFilmNos = [...new Set([...(S.deletedFilmNos || []), ...d.deletedFilmNos])].slice(-100); }
-  if(Array.isArray(d.albumDeletedIds)){ S.albumDeletedIds = [...new Set([...(S.albumDeletedIds || []), ...d.albumDeletedIds])].slice(-300); }
-  if(Array.isArray(d.messages)){
-    const before = S.messages.length;
-    const prevLast = before ? S.messages[S.messages.length - 1].id : '';
-    S.messages = mergeMessages(S.messages, d.messages);
-    if(S.messages.length !== before) changed = true;
-    const last = S.messages[S.messages.length - 1];
-    if(last && last.id !== prevLast && last.from !== S.uid && !last.sys){
-      const chatActive = $('page-chat').classList.contains('active');
-      if(!chatActive){ S.unread = (S.unread || 0) + 1; renderBadge(); }
-      onPartnerMessage(last);
-    }
-  }
+function applyRemoteRoom(d){
   if(d.members && typeof d.members === 'object'){
     Object.keys(d.members).forEach(k => { const r = d.members[k] || {}; const l = (S.members || {})[k] || {}; if(!l.lastSeen || (r.lastSeen || 0) >= (l.lastSeen || 0)) S.members[k] = r; });
-    changed = true;
   }
   if(d.pushSubs && typeof d.pushSubs === 'object'){ S.pushSubs = Object.assign({}, S.pushSubs, d.pushSubs); }
   if(d.lastRead && typeof d.lastRead === 'object'){ S.lastRead = Object.assign({}, S.lastRead, d.lastRead); }
-  if(d.film && typeof d.film === 'object'){
-    if((d.film.no || 1) !== (S.film.no || 1)){ S.film = d.film; changed = true; }
-    else{
-      const ids = new Set(S.film.frames.map(f => f.id));
-      (d.film.frames || []).forEach(f => { if(f && f.id && !ids.has(f.id)){ S.film.frames.push(f); changed = true; } });
-      S.film.frames.sort((a, b) => a.ts - b.ts);
-      const ftomb = new Set(S.filmDeletedIds || []);
-      const fbefore = S.film.frames.length;
-      S.film.frames = S.film.frames.filter(f => !ftomb.has(f.id));
-      if(S.film.frames.length !== fbefore) changed = true;
-    }
-  }
-  if(Array.isArray(d.films)){
-    const byNo = new Map(S.films.map(f => [f.no, f]));
-    d.films.forEach(f => { if(f && typeof f.no === 'number') byNo.set(f.no, f); });
-    const ntomb = new Set(S.deletedFilmNos || []);
-    const atomb = new Set(S.albumDeletedIds || []);
-    S.films = [...byNo.values()].filter(f => !ntomb.has(f.no)).sort((a, b) => a.no - b.no);
-    S.films.forEach(f => { f.frames = (f.frames || []).filter(fr => !atomb.has(fr.id)); });
-    changed = true;
-  }
   saveLocal();
-  renderAll();
-  if(changed) touchMember(false);
+  renderHeader();
 }
 async function pushFields(obj){
   if(!firebaseReady || !S.room) return;
@@ -209,41 +176,9 @@ function touchMember(force){
   saveLocal();
   pushFields({members: S.members});
 }
-function markRead(){
-  if(!S.uid || !S.room) return;
-  S.lastRead[S.uid] = Date.now(); saveLocal();
-  pushFields({lastRead: S.lastRead});
-}
-
-/* ---------- チャット ---------- */
-function renderChat(){
-  const box = $('chatBox'); if(!box) return;
-  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 90;
-  box.innerHTML = S.messages.map(m => {
-    if(m.sys) return '<div class="msg sys">' + esc(m.text) + '</div>';
-    const mine = m.from === S.uid;
-    return '<div class="msg ' + (mine ? 'mine' : 'theirs') + '" data-mid="' + esc(m.id) + '">' + (mine ? '' : '<span class="mname">' + esc(m.name || 'パートナー') + '</span>') + esc(m.text) + '</div>';
-  }).join('') || '<div class="msg sys">まだメッセージはないよ</div>';
-  if(atBottom || $('page-chat').classList.contains('active')) box.scrollTop = box.scrollHeight;
-}
-async function sendChat(){
-  const inp = $('chatInput'); const text = inp.value.trim(); if(!text) return;
-  const m = {id: uid2(), from: S.uid, name: myName(), text, ts: Date.now()};
-  S.messages.push(m); inp.value = ''; saveLocal(); renderChat();
-  await pushFields({messages: S.messages});
-  sendPushToPartner('film', myName() + ': ' + text);
-}
-function addSystemMessage(text){
-  const m = {id: uid2(), from: 'sys', sys: true, text, ts: Date.now()};
-  S.messages.push(m); saveLocal(); renderChat();
-  pushFields({messages: S.messages});
-}
-function onPartnerMessage(m){
-  // プッシュが有効な端末ではプッシュが届くので、ローカル通知は出さない（二重通知の防止）
-  if(pushActive()) return;
-  if(('Notification' in window) && Notification.permission === 'granted'){
-    registerSW().then(reg => { if(reg) reg.showNotification('film', {body: (m.name || 'パートナー') + ': ' + (m.text || ''), icon: 'icon-192.png'}); }).catch(() => {});
-  }
+function renderHeader(){
+  const el = $('partnerInitial'); if(el) el.textContent = (partnerName() || '？').slice(0, 1);
+  const pn = $('partnerNameText'); if(pn) pn.textContent = partnerName();
 }
 
 /* ---------- プッシュ通知 ---------- */
@@ -344,12 +279,12 @@ function applyAccessState(){
 function startConfigWatch(){
   if(configWatchStarted || !firebaseReady || !auth || !auth.currentUser) return;
   configWatchStarted = true;
-  db.collection('config').doc('genzo').onSnapshot(snap => {
+  db.collection('config').doc('diary').onSnapshot(snap => {
     const d = snap.exists ? (snap.data() || {}) : {};
     appConfig = {maintenance: !!d.maintenance, message: d.message || ''};
     applyAccessState();
   }, () => {});
-  db.collection('config').doc('genzoBans').onSnapshot(snap => {
+  db.collection('config').doc('diaryBans').onSnapshot(snap => {
     const d = snap.exists ? (snap.data() || {}) : {};
     banConfig = {uids: Array.isArray(d.uids) ? d.uids : [], rooms: Array.isArray(d.rooms) ? d.rooms : [], uidUntil: (d.uidUntil && typeof d.uidUntil === 'object' && !Array.isArray(d.uidUntil)) ? d.uidUntil : {}};
     applyAccessState();
@@ -412,66 +347,6 @@ async function getMediaFull(id){
   }catch(e){ return null; }
 }
 
-/* ---------- フィルム ---------- */
-function renderFilm(){
-  const n = S.film.frames.length;
-  $('filmNo').textContent = S.film.no || 1;
-  $('filmRemain').textContent = Math.max(0, FILM_MAX - n);
-  $('filmBar').style.width = Math.round(n / FILM_MAX * 100) + '%';
-  const partnerFrames = S.film.frames.filter(f => f.by && f.by !== S.uid).length;
-  $('partnerStatus').textContent = '🎞 ' + partnerName() + ' は ' + partnerFrames + ' 枚 ・ あなたは ' + (n - partnerFrames) + ' 枚';
-  const dev = $('developBtn');
-  dev.disabled = n === 0;
-  dev.textContent = n >= FILM_MAX ? '🎞 現像する（満タン！）' : '現像する（' + n + ' 枚）';
-  dev.classList.toggle('hidden', n === 0);
-  $('filmCard').disabled = n >= FILM_MAX;
-  $('camBtn').disabled = n >= FILM_MAX;
-  $('partnerInitial').textContent = (partnerName() || '？').slice(0, 1);
-  $('filmHint').textContent = n >= FILM_MAX ? 'フィルムが満タン！現像してね。' : '現像するまで、中身は誰にも見られないよ。';
-  const wrap = $('frameListWrap'), list = $('frameList');
-  wrap.classList.toggle('hidden', n === 0);
-  list.innerHTML = S.film.frames.map((f, i) => '<div class="frame-row"><span>' + (i + 1) + '枚目 ・ ' + esc(f.name || '') + ' ・ ' + esc(fmtTime(f.ts)) + '</span>' + (f.by === S.uid ? '<button class="frame-del" data-del-frame="' + esc(f.id) + '">削除</button>' : '') + '</div>').join('');
-  list.querySelectorAll('[data-del-frame]').forEach(b => b.onclick = () => deleteFrame(b.dataset.delFrame));
-}async function onShootFile(file){
-  if(!file) return;
-  if(S.film.frames.length >= FILM_MAX){ showToast('フィルムが満タンだよ。現像してね'); return; }
-  $('filmCard').disabled = true; $('camBtn').disabled = true; $('filmMsg').textContent = 'フィルムに入れている…';
-  try{
-    const mediaId = await uploadPhoto(file);
-    const frame = {id: mediaId, by: S.uid, name: myName(), ts: Date.now()};
-    S.film.frames.push(frame); saveLocal(); renderFilm();
-    await pushFields({film: S.film});
-    addSystemMessage('📷 ' + myName() + ' が写真を撮った（' + S.film.frames.length + '/' + FILM_MAX + '）');
-    sendPushToPartner('film', '📷 ' + myName() + ' がフィルムに撮ったよ（' + S.film.frames.length + '/' + FILM_MAX + '枚）');
-    showToast('フィルムに入れたよ（' + S.film.frames.length + '/' + FILM_MAX + '）');
-  }catch(e){ console.warn('shoot failed', e); showToast('うまく撮れなかった。もう一度試してね'); }
-  $('filmMsg').textContent = ''; renderFilm();
-  $('shootInput').value = '';
-}
-async function doDevelop(){
-  const n = S.film.frames.length;
-  if(n === 0) return;
-  if(n < FILM_MAX && !confirm('まだ ' + n + ' 枚だけど、現像する？')) return;
-  if(!confirm('フィルム No.' + S.film.no + ' を現像しますか？\n現像すると写真が全部見られるようになります。')) return;
-  const overlay = $('developOverlay'), txt = $('devText');
-  overlay.classList.remove('hidden');
-  const steps = ['現像液につけています…', '像が浮かび上がってきました…', '定着しています…', '乾かしています…'];
-  let si = 0; txt.textContent = steps[0];
-  const iv = setInterval(() => { si = Math.min(si + 1, steps.length - 1); txt.textContent = steps[si]; }, 750);
-  const film = {no: S.film.no, frames: S.film.frames.slice(), developedAt: Date.now()};
-  S.films.push(film);
-  S.film = {no: S.film.no + 1, frames: []};
-  saveLocal();
-  await pushFields({films: S.films, film: S.film});
-  addSystemMessage('🎞 フィルム No.' + film.no + ' が現像できた！アルバムで見てね');
-  sendPushToPartner('film', '🎞 フィルム No.' + film.no + ' が現像できたよ！');
-  setTimeout(() => {
-    clearInterval(iv); overlay.classList.add('hidden');
-    switchPage('album'); openAlbumFilm(film.no);
-  }, 3000);
-}
-
-/* ---------- 削除（写真・フィルム） ---------- */
 async function deleteMediaCompletely(mediaId){
   try{
     const ref = roomRef().collection('media').doc(mediaId);
@@ -480,143 +355,245 @@ async function deleteMediaCompletely(mediaId){
     await ref.delete();
   }catch(e){ console.warn('media delete failed', e); }
 }
-async function deleteFrame(frameId){
-  const idx = S.film.frames.findIndex(f => f.id === frameId);
-  if(idx < 0) return;
-  if(!confirm((idx + 1) + '枚目の写真を削除しますか？\n現像前なので中身は確認できません。削除すると元に戻せません。')) return;
-  S.film.frames.splice(idx, 1);
-  S.filmDeletedIds = [...new Set([...(S.filmDeletedIds || []), frameId])].slice(-300);
-  saveLocal(); renderFilm();
-  await pushFields({film: S.film, filmDeletedIds: S.filmDeletedIds});
-  deleteMediaCompletely(frameId);
-  addSystemMessage('🗑 ' + myName() + ' が写真を1枚削除した');
-  showToast('削除したよ');
-}
-async function deleteCurrentFilm(){
-  const n = S.film.frames.length;
-  if(n === 0) return;
-  if(!confirm('フィルム No.' + S.film.no + '（' + n + '枚）を削除しますか？\n撮った写真がすべて消えて、新しいフィルムになります。')) return;
-  if(!confirm('本当に削除しますか？元に戻せません。')) return;
-  const ids = S.film.frames.map(f => f.id);
-  S.filmDeletedIds = [...new Set([...(S.filmDeletedIds || []), ...ids])].slice(-300);
-  const no = S.film.no;
-  S.film = {no: no + 1, frames: []};
-  saveLocal(); renderFilm();
-  await pushFields({film: S.film, filmDeletedIds: S.filmDeletedIds});
-  for(const id of ids) deleteMediaCompletely(id);
-  addSystemMessage('🗑 フィルム No.' + no + ' が削除されました');
-  showToast('フィルムを削除したよ');
-}
-async function deleteAlbumFilm(){
-  const no = viewerState.filmNo;
-  const film = S.films.find(f => f.no === no);
-  if(!film) return;
-  if(!confirm('フィルム No.' + no + '（' + film.frames.length + '枚）を削除しますか？\nアルバムから写真がすべて消えます。')) return;
-  if(!confirm('本当に削除しますか？元に戻せません。')) return;
-  const ids = film.frames.map(f => f.id);
-  S.deletedFilmNos = [...new Set([...(S.deletedFilmNos || []), no])].slice(-100);
-  S.films = S.films.filter(f => f.no !== no);
-  saveLocal();
-  await pushFields({films: S.films, deletedFilmNos: S.deletedFilmNos});
-  for(const id of ids) deleteMediaCompletely(id);
-  addSystemMessage('🗑 フィルム No.' + no + ' が削除されました');
-  renderAlbumList();
-  showToast('フィルムを削除したよ');
-}
 
-/* ---------- アルバムの削除 ---------- */
-async function deleteAlbumPhoto(){
-  const film = S.films.find(f => f.no === viewerState.filmNo);
-  if(!film) return;
-  const fr = film.frames[viewerState.idx];
-  if(!fr) return;
-  if(!confirm('この写真をアルバムから削除しますか？\n相手のアルバムからも消えます。元に戻せません。')) return;
-  S.albumDeletedIds = [...new Set([...(S.albumDeletedIds || []), fr.id])].slice(-300);
-  film.frames = film.frames.filter(x => x.id !== fr.id);
-  let filmGone = false;
-  if(film.frames.length === 0){
-    S.deletedFilmNos = [...new Set([...(S.deletedFilmNos || []), film.no])].slice(-100);
-    S.films = S.films.filter(f => f.no !== film.no);
-    filmGone = true;
+/* ---------- 日記 ---------- */
+let currentEntryId = null;
+let editorState = {id: null, photos: []};
+let viewerList = [], viewerIdx = 0;
+const entryById = id => S.entries.find(e => e.id === id);
+
+function renderTimeline(){
+  const el = $('timeline'); if(!el) return;
+  if(!S.entries.length){
+    el.innerHTML = '<div class="card"><p class="muted">まだ日記がないよ。<br>下の＋ボタンから、最初の日記を書いてね。</p></div>';
+    return;
   }
-  saveLocal();
-  await pushFields({films: S.films, albumDeletedIds: S.albumDeletedIds, deletedFilmNos: S.deletedFilmNos});
-  deleteMediaCompletely(fr.id);
-  addSystemMessage('🗑 ' + myName() + ' がアルバムの写真を1枚削除した');
-  $('viewer').classList.add('hidden');
-  if(filmGone) renderAlbumList(); else openAlbumFilm(film.no);
-  showToast('削除したよ');
-}
-async function deleteWholeAlbum(){
-  if(!S.films.length) return;
-  const total = S.films.reduce((a, f) => a + (f.frames || []).length, 0);
-  if(!confirm('アルバムをすべて削除しますか？\nフィルム ' + S.films.length + '本・写真 ' + total + '枚が全部消えます。相手のアルバムからも消えます。')) return;
-  if(!confirm('本当に削除しますか？元に戻せません。')) return;
-  const ids = [];
-  S.films.forEach(f => { (f.frames || []).forEach(fr => ids.push(fr.id)); });
-  S.deletedFilmNos = [...new Set([...(S.deletedFilmNos || []), ...S.films.map(f => f.no)])].slice(-100);
-  S.albumDeletedIds = [...new Set([...(S.albumDeletedIds || []), ...ids])].slice(-300);
-  S.films = [];
-  saveLocal();
-  await pushFields({films: S.films, albumDeletedIds: S.albumDeletedIds, deletedFilmNos: S.deletedFilmNos});
-  for(const id of ids) deleteMediaCompletely(id);
-  addSystemMessage('🗑 アルバムがすべて削除されました');
-  renderAlbumList();
-  showToast('アルバムを削除したよ');
+  el.innerHTML = S.entries.map(e => {
+    const thumbs = (e.photos || []).slice(0, 4).map(pid => '<img class="tl-thumb" data-thumb="' + esc(pid) + '" alt="">').join('');
+    const more = (e.photos || []).length > 4 ? '<span class="tl-more">+' + (e.photos.length - 4) + '</span>' : '';
+    const excerpt = (e.body || '').length > 120 ? (e.body.slice(0, 120) + '…') : (e.body || '');
+    return '<article class="entry-card" data-entry="' + esc(e.id) + '">' +
+      '<div class="entry-date">' + esc(dateLabel(e.date)) + (e.mood ? ' <span class="entry-mood">' + esc(e.mood) + '</span>' : '') + '<span class="entry-author">' + esc(e.authorName || '') + '</span></div>' +
+      (e.title ? '<h3 class="entry-title">' + esc(e.title) + '</h3>' : '') +
+      (excerpt ? '<p class="entry-body">' + esc(excerpt) + '</p>' : '') +
+      (thumbs ? '<div class="tl-photos">' + thumbs + more + '</div>' : '') +
+      '</article>';
+  }).join('');
+  el.querySelectorAll('[data-entry]').forEach(c => c.onclick = () => openEntry(c.dataset.entry));
+  el.querySelectorAll('[data-thumb]').forEach(img => {
+    getMediaMeta(img.dataset.thumb).then(m => { if(m && m.thumb) img.src = m.thumb; }).catch(() => {});
+  });
 }
 
-/* ---------- アルバム ---------- */
-let viewerState = {filmNo: null, idx: 0};
-function renderAlbumList(){
-  const el = $('albumList'); if(!el) return;
-  $('albumDetail').classList.add('hidden'); el.classList.remove('hidden');
-  $('albumWipeBtn').classList.toggle('hidden', !S.films.length);
-  if(!S.films.length){ el.innerHTML = '<div class="card"><p class="muted">まだ現像したフィルムはないよ。フィルムを撮って現像してみてね。</p></div>'; return; }
-  el.innerHTML = '';
-  S.films.slice().sort((a, b) => b.no - a.no).forEach(f => {
-    const btn = document.createElement('button');
-    btn.className = 'album-item';
-    btn.innerHTML = '<img alt="" id="cover-' + f.no + '"><span><span class="ai-t">フィルム No.' + f.no + '</span><br><span class="muted">' + f.frames.length + '枚 ・ ' + fmtDate(f.developedAt) + ' 現像</span></span>';
-    btn.onclick = () => openAlbumFilm(f.no);
-    el.appendChild(btn);
-    if(f.frames.length) getMediaMeta(f.frames[0].id).then(meta => { const img = $('cover-' + f.no); if(img && meta && meta.thumb) img.src = meta.thumb; });
+function openEntry(id){
+  currentEntryId = id;
+  renderEntryDetail();
+  switchPage('entry');
+}
+function renderEntryDetail(){
+  const e = entryById(currentEntryId);
+  const box = $('entryDetail'); if(!box) return;
+  if(!e){ box.innerHTML = '<p class="muted">この日記は見つかりませんでした</p>'; return; }
+  const photos = (e.photos || []).map((pid, i) => '<img class="dt-photo" data-photo="' + i + '" data-thumb="' + esc(pid) + '" alt="">').join('');
+  box.innerHTML =
+    '<div class="entry-date big">' + esc(dateLabel(e.date)) + (e.mood ? ' <span class="entry-mood">' + esc(e.mood) + '</span>' : '') + '</div>' +
+    (e.title ? '<h2 class="dt-title">' + esc(e.title) + '</h2>' : '') +
+    '<p class="muted">' + esc(e.authorName || '') + ' ・ ' + esc(fmtTime(e.updatedAt || e.createdAt)) + ' 更新</p>' +
+    (e.body ? '<p class="dt-body">' + esc(e.body).replace(/\n/g, '<br>') + '</p>' : '') +
+    (photos ? '<div class="dt-photos">' + photos + '</div>' : '') +
+    ((e.tags && e.tags.length) ? '<p class="dt-tags">' + e.tags.map(t => '<span class="tag-chip">#' + esc(t) + '</span>').join(' ') + '</p>' : '');
+  box.querySelectorAll('[data-thumb]').forEach(img => {
+    getMediaMeta(img.dataset.thumb).then(m => { if(m && m.thumb) img.src = m.thumb; }).catch(() => {});
+  });
+  box.querySelectorAll('[data-photo]').forEach(img => {
+    img.onclick = () => openViewer(e.photos || [], +img.dataset.photo);
   });
 }
-async function openAlbumFilm(no){
-  const film = S.films.find(f => f.no === no); if(!film) return;
-  viewerState.filmNo = no;
-  $('albumList').classList.add('hidden');
-  $('albumDetail').classList.remove('hidden');
-  $('albumDetailTitle').textContent = 'フィルム No.' + no + '（' + film.frames.length + '枚）';
-  const grid = $('albumGrid'); grid.innerHTML = '';
-  film.frames.forEach((fr, i) => {
-    const img = document.createElement('img');
-    img.alt = (i + 1) + '枚目';
-    img.onclick = () => openViewer(i);
-    grid.appendChild(img);
-    getMediaMeta(fr.id).then(meta => { if(meta && meta.thumb) img.src = meta.thumb; });
-  });
+
+async function deleteCurrentEntry(){
+  const e = entryById(currentEntryId); if(!e) return;
+  if(!confirm('この日記を削除しますか？\n写真も一緒に消えます。元に戻せません。')) return;
+  const photoIds = (e.photos || []).slice();
+  try{ await entriesRef().doc(e.id).delete(); }catch(err){ showToast('削除できませんでした'); return; }
+  currentEntryId = null;
+  switchPage('home');
+  const usedElsewhere = new Set();
+  S.entries.forEach(x => (x.photos || []).forEach(p => usedElsewhere.add(p)));
+  for(const pid of photoIds){ if(!usedElsewhere.has(pid)) deleteMediaCompletely(pid); }
+  showToast('削除したよ');
 }
-async function openViewer(idx){
-  const film = S.films.find(f => f.no === viewerState.filmNo); if(!film) return;
-  viewerState.idx = Math.max(0, Math.min(idx, film.frames.length - 1));
-  const fr = film.frames[viewerState.idx];
+
+/* ---------- 投稿・編集 ---------- */
+function setMood(m){
+  document.querySelectorAll('#moodRow .mood').forEach(b => b.classList.toggle('sel', (b.dataset.mood || '') === (m || '')));
+}
+function getMood(){
+  const sel = document.querySelector('#moodRow .mood.sel');
+  return sel ? (sel.dataset.mood || '') : '';
+}
+function openEditor(entry){
+  editorState = entry ? {id: entry.id, photos: (entry.photos || []).slice()} : {id: null, photos: []};
+  $('editorTitle').textContent = entry ? '日記を編集' : '日記を書く';
+  $('edDate').value = entry ? entry.date : todayStr();
+  $('edTitle').value = entry ? (entry.title || '') : '';
+  $('edBody').value = entry ? (entry.body || '') : '';
+  $('edTags').value = entry ? (entry.tags || []).join(',') : '';
+  setMood(entry ? (entry.mood || '') : '');
+  $('edMsg').textContent = '';
+  renderEdPhotos();
+  switchPage('editor');
+}
+function renderEdPhotos(){
+  const box = $('edPhotos');
+  box.innerHTML = editorState.photos.map((pid, i) => '<span class="ed-photo"><img data-thumb="' + esc(pid) + '" alt=""><button type="button" class="ed-photo-del" data-del-photo="' + i + '" aria-label="写真を外す">×</button></span>').join('');
+  box.querySelectorAll('[data-thumb]').forEach(img => {
+    getMediaMeta(img.dataset.thumb).then(m => { if(m && m.thumb) img.src = m.thumb; }).catch(() => {});
+  });
+  box.querySelectorAll('[data-del-photo]').forEach(b => b.onclick = () => { editorState.photos.splice(+b.dataset.delPhoto, 1); renderEdPhotos(); });
+}
+async function onEdPhotoFiles(files){
+  const list = [...(files || [])];
+  for(const f of list){
+    if(editorState.photos.length >= CONFIG.maxPhotos){ $('edMsg').textContent = '写真は1つの日記に' + CONFIG.maxPhotos + '枚までだよ'; break; }
+    $('edMsg').textContent = '写真を入れている…';
+    try{
+      const mediaId = await uploadPhoto(f);
+      editorState.photos.push(mediaId);
+      renderEdPhotos();
+      $('edMsg').textContent = '';
+    }catch(e){ console.warn('photo add failed', e); $('edMsg').textContent = '写真を入れられなかった。もう一度試してね'; }
+  }
+  $('edPhotoInput').value = '';
+}
+async function saveEntry(){
+  const date = $('edDate').value || todayStr();
+  const title = $('edTitle').value.trim();
+  const body = $('edBody').value.trim();
+  const tags = [...new Set($('edTags').value.split(/[,、]/).map(t => t.trim()).filter(Boolean))];
+  if(!body && !title && !editorState.photos.length){ $('edMsg').textContent = '本文か写真を入れてね'; return; }
+  const data = {date, title, body, mood: getMood(), tags, photos: editorState.photos.slice(), updatedAt: Date.now(), hidden: false};
+  $('edSave').disabled = true;
+  try{
+    if(editorState.id){
+      await entriesRef().doc(editorState.id).set(data, {merge: true});
+      currentEntryId = editorState.id;
+      showToast('保存したよ');
+      renderEntryDetail();
+      switchPage('entry');
+    }else{
+      data.by = S.uid; data.authorName = myName(); data.createdAt = Date.now();
+      const ref = await entriesRef().add(data);
+      currentEntryId = ref.id;
+      showToast('保存したよ');
+      sendPushToPartner('film', '📖 ' + myName() + ' が日記を書いたよ（' + dateLabel(date) + '）');
+      renderEntryDetail();
+      switchPage('entry');
+    }
+  }catch(e){ console.warn('save failed', e); $('edMsg').textContent = '保存できませんでした（' + ((e && e.code) || 'error') + '）'; }
+  $('edSave').disabled = false;
+}
+
+/* ---------- カレンダー ---------- */
+let calCursor = null, calSelected = '';
+function renderCalendar(){
+  const grid = $('calGrid'); if(!grid) return;
+  if(!calCursor) calCursor = new Date(); calCursor.setDate(1);
+  const y = calCursor.getFullYear(), mo = calCursor.getMonth();
+  $('calTitle').textContent = y + '年' + (mo + 1) + '月';
+  const byDate = new Map();
+  S.entries.forEach(e => { if(!byDate.has(e.date)) byDate.set(e.date, []); byDate.get(e.date).push(e); });
+  const firstDow = new Date(y, mo, 1).getDay();
+  const lastDay = new Date(y, mo + 1, 0).getDate();
+  let html = '';
+  for(let i = 0; i < firstDow; i++) html += '<span class="cal-cell empty"></span>';
+  for(let d = 1; d <= lastDay; d++){
+    const ds = y + '-' + pad2(mo + 1) + '-' + pad2(d);
+    const has = byDate.has(ds);
+    html += '<button class="cal-cell' + (has ? ' has' : '') + (ds === todayStr() ? ' today' : '') + (ds === calSelected ? ' sel' : '') + '" data-cal-day="' + ds + '"><span>' + d + '</span>' + (has ? '<span class="cal-dot"></span>' : '') + '</button>';
+  }
+  grid.innerHTML = html;
+  grid.querySelectorAll('[data-cal-day]').forEach(b => b.onclick = () => { calSelected = b.dataset.calDay; renderCalendar(); renderCalDayList(); });
+  renderCalDayList();
+}
+function renderCalDayList(){
+  const box = $('calDayList'); if(!box) return;
+  if(!calSelected){ box.innerHTML = '<p class="muted center">日付をタップすると、その日の日記が出るよ</p>'; return; }
+  const list = S.entries.filter(e => e.date === calSelected);
+  if(!list.length){ box.innerHTML = '<p class="muted center">' + esc(dateLabel(calSelected)) + ' の日記はないよ</p>'; return; }
+  box.innerHTML = '<h3 class="cal-day-title">' + esc(dateLabel(calSelected)) + '</h3>' + list.map(e =>
+    '<article class="entry-card" data-entry="' + esc(e.id) + '">' +
+    (e.title ? '<h3 class="entry-title">' + esc(e.title) + '</h3>' : '') +
+    (e.body ? '<p class="entry-body">' + esc(e.body.length > 80 ? e.body.slice(0, 80) + '…' : e.body) + '</p>' : '') +
+    '<p class="muted">' + esc(e.authorName || '') + ((e.photos || []).length ? ' ・ 📷 ' + e.photos.length + '枚' : '') + '</p></article>'
+  ).join('');
+  box.querySelectorAll('[data-entry]').forEach(c => c.onclick = () => openEntry(c.dataset.entry));
+}
+
+/* ---------- 写真グリッド ---------- */
+function renderGrid(){
+  const grid = $('photoGrid'); if(!grid) return;
+  const items = [];
+  S.entries.forEach(e => (e.photos || []).forEach(pid => items.push({pid, entryId: e.id})));
+  $('gridEmpty').classList.toggle('hidden', items.length > 0);
+  grid.innerHTML = items.map(it => '<img data-grid-photo="' + esc(it.entryId) + '" data-thumb="' + esc(it.pid) + '" alt="">').join('');
+  grid.querySelectorAll('[data-thumb]').forEach(img => {
+    getMediaMeta(img.dataset.thumb).then(m => { if(m && m.thumb) img.src = m.thumb; }).catch(() => {});
+  });
+  grid.querySelectorAll('[data-grid-photo]').forEach(img => img.onclick = () => openEntry(img.dataset.gridPhoto));
+}
+
+/* ---------- 写真ビューア ---------- */
+function openViewer(photoIds, idx){
+  viewerList = photoIds || []; viewerIdx = Math.max(0, Math.min(idx || 0, viewerList.length - 1));
+  if(!viewerList.length) return;
   $('viewer').classList.remove('hidden');
+  showViewerPhoto();
+}
+async function showViewerPhoto(){
+  const pid = viewerList[viewerIdx];
   $('viewerImg').src = '';
-  $('viewerInfo').textContent = (viewerState.idx + 1) + ' / ' + film.frames.length + ' ・ ' + (fr.name || '') + ' ・ ' + fmtTime(fr.ts);
-  const url = await getMediaFull(fr.id);
-  if(url) $('viewerImg').src = url;
+  $('viewerInfo').textContent = (viewerIdx + 1) + ' / ' + viewerList.length;
+  const url = await getMediaFull(pid);
+  if(url && viewerList[viewerIdx] === pid) $('viewerImg').src = url;
+}
+
+/* ---------- filmからの取り込み ---------- */
+async function importFilm(){
+  const msg = $('importMsg');
+  msg.textContent = '読み込み中…';
+  try{
+    const snap = await db.collection('filmrooms').doc(S.room).get();
+    if(!snap.exists){ msg.textContent = '前の film の部屋が見つかりませんでした（同じコードの部屋がないよ）'; return; }
+    const films = (snap.data() || {}).films || [];
+    if(!films.length){ msg.textContent = '現像済みのフィルムがなかったよ'; return; }
+    const existing = new Set(S.entries.map(e => e.importKey).filter(Boolean));
+    let added = 0;
+    for(const f of films){
+      const key = 'film-' + f.no;
+      if(existing.has(key)) continue;
+      const frames = f.frames || []; if(!frames.length) continue;
+      const d = new Date(f.developedAt || Date.now());
+      await entriesRef().add({
+        date: dateStrOf(d), title: 'フィルム No.' + f.no, body: '', mood: '', tags: ['film'],
+        photos: frames.map(fr => fr.id), by: frames[0].by || S.uid, authorName: frames[0].name || '',
+        createdAt: f.developedAt || Date.now(), updatedAt: Date.now(), importKey: key, hidden: false
+      });
+      added++;
+    }
+    msg.textContent = added ? (added + '本のフィルムを日記に取り込んだよ') : '新しいフィルムはなかったよ（取り込み済み）';
+  }catch(e){ console.warn('import failed', e); msg.textContent = '取り込めませんでした（' + ((e && e.code) || 'error') + '）'; }
 }
 
 /* ---------- 描画まとめ ---------- */
 function renderAll(){
   if(!S.room) return;
-  renderFilm(); renderChat(); renderBadge();
+  renderHeader();
   $('partnerNameText').textContent = partnerName();
   $('myEmailText').textContent = S.email || '—';
   $('shareCode').textContent = S.room.toUpperCase();
   if(document.activeElement !== $('moreName')) $('moreName').value = myName();
   renderPushState();
+  renderTimeline(); renderCalendar(); renderGrid();
 }
 
 /* ---------- 自動更新 ---------- */
@@ -626,8 +603,9 @@ async function checkAppUpdate(){
     if(!res.ok) return;
     const j = await res.json();
     if(!j || !j.version || j.version === APP_VERSION) return;
-    const inp = $('chatInput');
-    if(inp && (document.activeElement === inp || inp.value.trim())) return; // 入力中は邪魔しない
+    const editorActive = $('page-editor') && $('page-editor').classList.contains('active');
+    const ae = document.activeElement;
+    if(editorActive || (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA'))) return; // 書いている途中は邪魔しない
     let attempts = {};
     try{ attempts = JSON.parse(localStorage.getItem('genzo_update_attempts') || '{}'); }catch(e){}
     const att = attempts[j.version] || {n: 0, t: 0};
@@ -660,20 +638,21 @@ function init(){
   document.querySelectorAll('.bottomnav button[data-page]').forEach(b => b.onclick = () => switchPage(b.dataset.page));
   $('gearBtn').onclick = () => switchPage('more');
   $('partnerBtn').onclick = () => switchPage('more');
-  $('chatSend').onclick = sendChat;
-  $('chatInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendChat(); } });
-  $('camBtn').onclick = () => $('shootInput').click();
-  $('filmCard').onclick = () => $('shootInput').click();
-  $('shootInput').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; onShootFile(f); });
-  $('developBtn').onclick = doDevelop;
-  $('deleteFilmBtn').onclick = deleteCurrentFilm;
-  $('albumDeleteBtn').onclick = deleteAlbumFilm;
-  $('viewerDelete').onclick = deleteAlbumPhoto;
-  $('albumWipeBtn').onclick = deleteWholeAlbum;
-  $('albumBack').onclick = renderAlbumList;
+  $('newEntryBtn').onclick = () => openEditor(null);
+  $('calPrev').onclick = () => { if(calCursor){ calCursor.setMonth(calCursor.getMonth() - 1); renderCalendar(); } };
+  $('calNext').onclick = () => { if(calCursor){ calCursor.setMonth(calCursor.getMonth() + 1); renderCalendar(); } };
+  $('entryBack').onclick = () => switchPage('home');
+  $('entryEdit').onclick = () => { const e = entryById(currentEntryId); if(e) openEditor(e); };
+  $('entryDelete').onclick = deleteCurrentEntry;
+  document.querySelectorAll('#moodRow .mood').forEach(b => b.onclick = () => setMood(b.dataset.mood || ''));
+  $('edAddPhoto').onclick = () => $('edPhotoInput').click();
+  $('edPhotoInput').addEventListener('change', e => onEdPhotoFiles(e.target.files));
+  $('edSave').onclick = saveEntry;
+  $('edCancel').onclick = () => { if(editorState.id){ currentEntryId = editorState.id; renderEntryDetail(); switchPage('entry'); } else switchPage('home'); };
+  $('importFilm').onclick = importFilm;
   $('viewerClose').onclick = () => $('viewer').classList.add('hidden');
-  $('viewerPrev').onclick = () => openViewer(viewerState.idx - 1);
-  $('viewerNext').onclick = () => openViewer(viewerState.idx + 1);
+  $('viewerPrev').onclick = () => { if(viewerList.length){ viewerIdx = (viewerIdx - 1 + viewerList.length) % viewerList.length; showViewerPhoto(); } };
+  $('viewerNext').onclick = () => { if(viewerList.length){ viewerIdx = (viewerIdx + 1) % viewerList.length; showViewerPhoto(); } };
   $('saveName').onclick = () => { S.name = $('moreName').value.trim(); saveLocal(); touchMember(true); renderAll(); showToast('名前を保存したよ'); };
   $('copyInvite').onclick = async () => {
     const link = APP_URL + '?invite=' + S.room;

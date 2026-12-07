@@ -139,3 +139,41 @@ button.linklike{color:#9a9a9a}
 .frame-del{background:#1c1c1e;color:#ff6b81;border:1px solid #2c2c2e;border-radius:999px;padding:5px 13px;font-size:12px;cursor:pointer;width:auto;margin:0}
 .danger-link{color:#ff6b81;margin-top:14px}
 .danger-btn{color:#ff6b81!important;border-color:#5a2430!important;margin-top:16px}
+
+/* ===== 日記×アルバム ===== */
+.entry-card{display:block;width:100%;text-align:left;background:#111;border:1px solid #262626;border-radius:18px;padding:14px 16px;margin:12px 0;color:#fff;cursor:pointer;font-family:inherit}
+.entry-date{font-size:13px;color:#9a9a9a;font-weight:700}
+.entry-date.big{font-size:17px;color:#fff}
+.entry-mood{font-size:15px}
+.entry-author{float:right;font-weight:400;font-size:12px}
+.entry-title{font-size:17px;margin:6px 0 2px}
+.entry-body{font-size:14px;line-height:1.65;color:#e8e8e8;margin:4px 0;white-space:pre-wrap;word-break:break-word}
+.tl-photos{display:flex;gap:6px;margin-top:8px;align-items:center}
+.tl-thumb{width:64px;height:64px;object-fit:cover;border-radius:10px;background:#262626}
+.tl-more{color:#9a9a9a;font-size:13px}
+.dt-title{font-size:22px;margin:8px 0 2px}
+.dt-body{font-size:15px;line-height:1.8;margin:12px 0;word-break:break-word}
+.dt-photos{display:flex;flex-direction:column;gap:10px;margin:10px 0}
+.dt-photo{width:100%;border-radius:14px;background:#262626;cursor:pointer}
+.dt-tags{margin:10px 0}
+.tag-chip{background:#262626;border-radius:999px;padding:3px 10px;font-size:12px;color:#e8e8e8}
+.row-btns{display:flex;gap:8px}
+.row-btns button{flex:1}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin:10px 0 6px}
+.cal-head h2{font-size:18px;margin:0}
+.small-btn{width:38px;height:38px;font-size:18px}
+.cal-dow{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;color:#9a9a9a;font-size:12px;margin-bottom:4px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal-cell{position:relative;aspect-ratio:1;background:none;border:none;color:#fff;font-size:14px;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit}
+.cal-cell.empty{cursor:default}
+.cal-cell.today{background:#1c1c1e;font-weight:800}
+.cal-cell.sel{background:#fff;color:#000;font-weight:800}
+.cal-dot{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:5px;height:5px;border-radius:50%;background:#f5a623}
+.cal-day-title{font-size:15px;margin:16px 0 4px}
+.mood-row{display:flex;gap:6px;flex-wrap:wrap}
+.mood{background:#1c1c1e;border:1px solid #2c2c2e;color:#fff;border-radius:999px;padding:8px 13px;font-size:16px;cursor:pointer;width:auto;margin:0}
+.mood.sel{background:#fff;color:#000;font-weight:700}
+.ed-photos{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.ed-photo{position:relative;display:inline-block}
+.ed-photo img{width:76px;height:76px;object-fit:cover;border-radius:10px;background:#262626;display:block}
+.ed-photo-del{position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:50%;background:#fff;color:#000;border:none;font-size:14px;line-height:1;cursor:pointer;padding:0;margin:0}

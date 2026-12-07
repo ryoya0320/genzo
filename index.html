@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>film</title>
-<meta name="description" content="ふたりで撮る、フィルム現像型メッセージアプリ。撮った写真はフィルムが満タンになるまで見られない。">
-<meta name="theme-color" content="#171310">
+<meta name="description" content="ふたりの日記×アルバム。日々のことと写真を、ふたりで残すアプリ。">
+<meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261205i">
+<link rel="stylesheet" href="style.css?v=20261207a">
 </head>
 <body>
 
@@ -18,7 +18,7 @@
   <div class="auth-wrap">
     <div class="logo-film" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
     <h1 class="app-title">film</h1>
-    <p class="muted center">ふたりで撮るフィルム。<br>現像するまで、中身はおたのしみ。</p>
+    <p class="muted center">ふたりの日記×アルバム。<br>日々のことと写真を、ふたりで残そう。</p>
     <div class="card">
       <label class="fld"><span>メールアドレス</span><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com"></label>
       <label class="fld"><span>パスワード</span><input id="authPass" type="password" autocomplete="current-password" placeholder="6文字以上"></label>
@@ -55,45 +55,65 @@
     <button id="gearBtn" class="round-btn" aria-label="設定">⚙</button>
   </header>
   <main>
-    <!-- フィルム -->
-    <section class="page active" id="page-film">
-      <p class="partner-status" id="partnerStatus"></p>
-      <button id="filmCard" class="film-card">
-        <span class="film-card-no">フィルム No.<span id="filmNo">1</span></span>
-        <span class="film-card-plus">＋</span>
-        <span class="film-card-remain">あと <span id="filmRemain">24</span> 枚</span>
-        <span class="film-card-bar"><span id="filmBar"></span></span>
-      </button>
-      <p class="muted center" id="filmHint">現像するまで、中身は誰にも見られないよ。</p>
-      <input id="shootInput" type="file" accept="image/*" capture="environment" class="hidden">
-      <button id="developBtn" class="primary hidden">現像する</button>
-      <p id="filmMsg" class="muted center"></p>
-      <div id="frameListWrap" class="hidden">
-        <h3 class="frame-list-title">撮った写真（現像まで中身は見られません）</h3>
-        <div id="frameList"></div>
-        <button id="deleteFilmBtn" class="linklike danger-link">このフィルムを削除する</button>
+    <!-- タイムライン -->
+    <section class="page active" id="page-home">
+      <div id="timeline"></div>
+    </section>
+
+    <!-- カレンダー -->
+    <section class="page" id="page-cal">
+      <div class="cal-head">
+        <button id="calPrev" class="round-btn small-btn" aria-label="前の月">‹</button>
+        <h2 id="calTitle">—</h2>
+        <button id="calNext" class="round-btn small-btn" aria-label="次の月">›</button>
+      </div>
+      <div class="cal-dow"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div id="calDayList"></div>
+    </section>
+
+    <!-- 写真グリッド -->
+    <section class="page" id="page-grid">
+      <div class="grid" id="photoGrid"></div>
+      <p class="muted center" id="gridEmpty">まだ写真がないよ。日記に写真を付けてね。</p>
+    </section>
+
+    <!-- 日記詳細 -->
+    <section class="page" id="page-entry">
+      <button id="entryBack" class="secondary small">← もどる</button>
+      <div id="entryDetail"></div>
+      <div class="row-btns">
+        <button id="entryEdit" class="secondary">編集する</button>
+        <button id="entryDelete" class="secondary danger-btn">削除する</button>
       </div>
     </section>
 
-    <!-- チャット -->
-    <section class="page" id="page-chat">
-      <div class="chat-box" id="chatBox"></div>
-      <div class="chat-bar">
-        <textarea id="chatInput" rows="1" placeholder="メッセージを入力..."></textarea>
-        <button id="chatSend" class="primary send">送信</button>
+    <!-- 投稿・編集 -->
+    <section class="page" id="page-editor">
+      <h2 id="editorTitle">日記を書く</h2>
+      <label class="fld"><span>日付</span><input id="edDate" type="date"></label>
+      <label class="fld"><span>タイトル（任意）</span><input id="edTitle" type="text" maxlength="60" placeholder="タイトル"></label>
+      <label class="fld"><span>本文</span><textarea id="edBody" rows="7" placeholder="今日のこと、覚えておきたいこと"></textarea></label>
+      <label class="fld"><span>気分（任意）</span>
+        <div class="mood-row" id="moodRow">
+          <button type="button" data-mood="" class="mood sel">なし</button>
+          <button type="button" data-mood="😊" class="mood">😊</button>
+          <button type="button" data-mood="🥰" class="mood">🥰</button>
+          <button type="button" data-mood="😌" class="mood">😌</button>
+          <button type="button" data-mood="😴" class="mood">😴</button>
+          <button type="button" data-mood="😢" class="mood">😢</button>
+          <button type="button" data-mood="😡" class="mood">😡</button>
+        </div>
+      </label>
+      <label class="fld"><span>タグ（任意・カンマ区切り）</span><input id="edTags" type="text" maxlength="80" placeholder="例：おでかけ,ごはん"></label>
+      <div class="fld"><span>写真（最大10枚）</span>
+        <div class="ed-photos" id="edPhotos"></div>
+        <button id="edAddPhoto" class="secondary">📷 写真を追加</button>
+        <input id="edPhotoInput" type="file" accept="image/*" multiple class="hidden">
       </div>
-    </section>
-
-    <!-- アルバム -->
-    <section class="page" id="page-album">
-      <div id="albumList"></div>
-      <button id="albumWipeBtn" class="linklike danger-link hidden">アルバムをすべて削除する</button>
-      <div id="albumDetail" class="hidden">
-        <button id="albumBack" class="secondary small">← アルバム一覧へ</button>
-        <h2 id="albumDetailTitle"></h2>
-        <div class="grid" id="albumGrid"></div>
-        <button id="albumDeleteBtn" class="secondary danger-btn">このフィルムを削除する</button>
-      </div>
+      <button id="edSave" class="primary">保存する</button>
+      <button id="edCancel" class="linklike">キャンセル</button>
+      <p id="edMsg" class="muted"></p>
     </section>
 
     <!-- もっと -->
@@ -112,6 +132,12 @@
         <p id="shareMsg" class="muted"></p>
       </div>
       <div class="card">
+        <h3>🎞 filmからの取り込み</h3>
+        <p class="muted">前の film で現像したアルバムを、日記として取り込めます（同じ部屋コードのもの）。</p>
+        <button id="importFilm" class="secondary">現像済みフィルムを取り込む</button>
+        <p id="importMsg" class="muted"></p>
+      </div>
+      <div class="card">
         <h3>🔔 通知</h3>
         <p class="muted" id="pushStateText">状態を確認中…</p>
         <button id="pushEnable" class="secondary">プッシュ通知を有効にする</button>
@@ -125,27 +151,18 @@
     </section>
   </main>
   <nav class="bottomnav">
-    <button data-page="film" class="active"><span class="tab-ic">⌂</span><span>ホーム</span></button>
-    <button data-page="album"><span class="tab-ic">▦</span><span>アルバム</span></button>
-    <button id="camBtn" class="cam" aria-label="撮る">📷</button>
-    <button data-page="chat"><span class="tab-ic">➤</span><span>チャット</span><span class="badge hidden" id="chatBadge">0</span></button>
+    <button data-page="home" class="active"><span class="tab-ic">⌂</span><span>ホーム</span></button>
+    <button data-page="cal"><span class="tab-ic">📅</span><span>カレンダー</span></button>
+    <button id="newEntryBtn" class="cam" aria-label="日記を書く">＋</button>
+    <button data-page="grid"><span class="tab-ic">▦</span><span>アルバム</span></button>
     <button data-page="more"><span class="tab-ic">⚙</span><span>もっと</span></button>
   </nav>
 </section>
 
-<!-- 現像オーバーレイ -->
-<div id="developOverlay" class="hidden">
-  <div class="dev-inner">
-    <div class="dev-reel">🎞</div>
-    <p id="devText">現像液につけています…</p>
-  </div>
-</div>
-
 <!-- 写真ビューア -->
 <div id="viewer" class="hidden">
   <button id="viewerClose" aria-label="閉じる">×</button>
-  <img id="viewerImg" alt="現像された写真">
-  <button id="viewerDelete" class="secondary small danger-btn">🗑 この写真を削除</button>
+  <img id="viewerImg" alt="写真">
   <div class="viewer-nav">
     <button id="viewerPrev" class="secondary small">← 前</button>
     <span id="viewerInfo" class="muted"></span>
@@ -159,6 +176,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261205i"></script>
+<script src="app.js?v=20261207a"></script>
 </body>
 </html>
