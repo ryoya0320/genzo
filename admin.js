@@ -350,7 +350,7 @@ $('maintOff').onclick = () => setMaint(false);
 const GH_REPO = {owner: 'ryoya0320', repo: 'genzo'};
 const EDITABLE_FILES = ['index.html', 'app.js', 'style.css', 'admin.html', 'admin.js', 'sw.js', 'manifest.webmanifest', 'version.json'];
 let currentFile = '', currentSha = '';
-function ghToken(){ try{ return sessionStorage.getItem('gh_token') || ''; }catch(e){ return ''; } }
+function ghToken(){ try{ return localStorage.getItem('gh_token') || sessionStorage.getItem('gh_token') || ''; }catch(e){ return ''; } }
 function b64encodeUtf8(str){
   const bytes = new TextEncoder().encode(str);
   let bin = '';
@@ -382,7 +382,7 @@ function renderGhTokenState(){ $('ghTokenState').textContent = ghToken() ? 'ト�
 $('ghTokenSave').onclick = () => {
   const v = $('ghToken').value.trim();
   if(!v){ showToast('トークンを入れてね'); return; }
-  try{ sessionStorage.setItem('gh_token', v); }catch(e){}
+  try{ localStorage.setItem('gh_token', v); }catch(e){}
   $('ghToken').value = '';
   renderGhTokenState();
   showToast('トークンを保存しました');
