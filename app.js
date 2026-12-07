@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-07-diary33';
+const APP_VERSION = '2026-12-08-diary34';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -27,9 +27,9 @@ function showToast(msg){
 
 /* ---------- 状態 ---------- */
 const LS_KEY = 'genzo_state_v1';
-let S = {uid:'', email:'', name:'', room:'', entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
+let S = {uid:'', email:'', name:'', avatar:'', room:'', entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
 function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
-function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', room:j.room||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}, reminders:j.reminders||{}, typing:j.typing||{}}; S = Object.assign(S, keep); } }catch(e){} }
+function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', avatar:j.avatar||'', room:j.room||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}, reminders:j.reminders||{}, typing:j.typing||{}}; S = Object.assign(S, keep); } }catch(e){} }
 function myName(){ const m = S.members && S.members[S.uid]; return (m && m.name) || S.name || (S.email ? S.email.split('@')[0] : 'あなた'); }
 function partnerUid(){
   const ms = S.members || {}; let best = '', bestSeen = -1;
@@ -52,7 +52,7 @@ const bootAt = Date.now();
 
 /* ---------- 画面切り替え ---------- */
 function showView(name){
-  ['splash','auth','room','main'].forEach(v => $('view-' + v).classList.toggle('hidden', v !== name));
+  ['splash','auth','profile','room','main'].forEach(v => $('view-' + v).classList.toggle('hidden', v !== name));
 }
 function switchPage(name){
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
@@ -108,6 +108,70 @@ async function restoreRoomByUid(){
   }catch(e){ console.warn('restore room failed', e); return false; }
 }
 
+async function saveUserProfile(){
+  if(!db || !S.uid) return;
+  try{ await db.collection('users').doc(S.uid).set({name: S.name || '', avatar: S.avatar || '', email: S.email || '', updatedAt: Date.now()}, {merge: true}); }catch(e){ /* ルール未反映でもアプリは続行 */ }
+}
+async function loadUserProfile(){
+  if(!db || !S.uid) return;
+  try{
+    const snap = await db.collection('users').doc(S.uid).get();
+    if(snap.exists){ const d = snap.data() || {}; if(d.name) S.name = d.name; if(d.avatar) S.avatar = d.avatar; saveLocal(); }
+  }catch(e){ /* 読めなくても手元の情報で続行 */ }
+}
+function hasProfile(){ return !!(S.name && S.name.trim()); }
+function showProfileView(){
+  const pn = $('profName'); if(pn) pn.value = S.name || '';
+  const pv = $('profAvatarPreview'); if(pv) pv.innerHTML = S.avatar ? '<img src="' + S.avatar + '" alt="">' : esc((S.name || '？').slice(0, 1));
+  showView('profile');
+}
+async function deleteRoomCompletelyClient(code){
+  const ref = db.collection('diaryrooms').doc(code);
+  const ents = await ref.collection('entries').get();
+  const photoIds = new Set();
+  ents.docs.forEach(d => ((d.data().photos || [])).forEach(p => photoIds.add(p)));
+  for(const d of ents.docs) await d.ref.delete();
+  const msgs = await ref.collection('messages').get();
+  for(const d of msgs.docs) await d.ref.delete();
+  for(const pid of photoIds){
+    try{ const mref = ref.collection('media').doc(pid); const ch = await mref.collection('chunks').get(); for(const c of ch.docs) await c.ref.delete(); await mref.delete(); }catch(e){ /* skip */ }
+  }
+  await ref.delete();
+}
+async function createRoomFromSettings(){
+  // 部屋は1人1個まで：前にいた部屋は自動で全部消してから作る
+  try{
+    const existing = new Set();
+    if(S.room) existing.add(S.room);
+    try{
+      const q = await db.collection('diaryrooms').where('members.' + S.uid + '.lastSeen', '>', 0).get();
+      q.docs.forEach(d => existing.add(d.id));
+    }catch(e){ /* ignore */ }
+    for(const code of existing){ try{ await deleteRoomCompletelyClient(code); }catch(e){ /* ignore */ } }
+  }catch(e){ /* ignore */ }
+  stopSync();
+  S.room = ''; S.entries = []; S.members = {}; S.pushSubs = {}; S.lastRead = {}; S.typing = {}; S.reminders = {};
+  for(let tries = 0; tries < 5; tries++){
+    const code = genCode();
+    const ref = db.collection('diaryrooms').doc(code);
+    const snap = await ref.get();
+    if(snap.exists) continue;
+    await ref.set({createdAt: Date.now(), updatedAt: Date.now(), owner: S.uid, members:{}, pushSubs:{}, lastRead:{}});
+    S.room = code; saveLocal();
+    enterMain(); renderRoomSettings();
+    showToast('部屋を作ったよ：' + code.toUpperCase());
+    return;
+  }
+  showToast('作れなかった。もう一度試してね');
+}
+function renderRoomSettings(){
+  const inB = $('roomInBlock'), outB = $('roomOutBlock'); if(!inB || !outB) return;
+  const has = !!S.room;
+  inB.classList.toggle('hidden', !has);
+  outB.classList.toggle('hidden', has);
+  if(has){ const sc = $('shareCode'); if(sc) sc.textContent = S.room.toUpperCase(); }
+}
+
 function genCode(){
   const chars = 'abcdefghjkmnpqrstuvwxyz23456789'; let c = '';
   for(let i = 0; i < 6; i++) c += chars[Math.floor(Math.random() * chars.length)];
@@ -131,15 +195,16 @@ async function joinRoom(code){
   const name = $('myNameInput') ? $('myNameInput').value.trim() : ''; if(name) S.name = name;
   try{
     const snap = await db.collection('diaryrooms').doc(code).get();
-    if(!snap.exists){ $('roomMsg').textContent = 'その部屋は見つかりませんでした'; return false; }
+    if(!snap.exists){ $('roomMsg').textContent = 'その部屋は見つかりませんでした'; showToast('その部屋は見つかりませんでした'); return false; }
     S.room = code; saveLocal(); enterMain(); return true;
-  }catch(e){ $('roomMsg').textContent = '参加できませんでした（' + ((e && e.code) || 'error') + '）'; return false; }
+  }catch(e){ $('roomMsg').textContent = '参加できませんでした（' + ((e && e.code) || 'error') + '）'; showToast('参加できませんでした'); return false; }
 }
 function enterMain(){
   startConfigWatch();
   showView('main');
   startSync();
   renderAll();
+  renderRoomSettings();
 }
 async function leaveRoom(){
   // 退出したら相手側で「相方なし」判定になるよう、自分の記録を部屋から外す
@@ -152,7 +217,7 @@ async function leaveRoom(){
     }
   }catch(e){ /* 記録を外せなくても退出は続行する */ }
   stopSync(); S.room = ''; S.entries = []; S.members = {}; S.pushSubs = {}; saveLocal();
-  showView('room');
+  enterMain();
 }
 
 /* ---------- 同期 ---------- */
@@ -225,11 +290,11 @@ function touchMember(force){
   const cur = (S.members || {})[S.uid] || {};
   if(!force && cur.name === myName() && now - (cur.lastSeen || 0) < 60000 && now - lastTouchAt < 60000) return;
   lastTouchAt = now;
-  S.members[S.uid] = Object.assign({}, cur, {email: S.email, name: myName(), lastSeen: now});
+  S.members[S.uid] = Object.assign({}, cur, {email: S.email, name: myName(), avatar: S.avatar || (cur && cur.avatar) || '', lastSeen: now});
   saveLocal();
   pushFields({members: S.members});
 }
-function avatarOf(uid){ const m = uid && S.members ? S.members[uid] : null; return (m && m.avatar) || ''; }
+function avatarOf(uid){ if(uid && uid === S.uid && S.avatar) return S.avatar; const m = uid && S.members ? S.members[uid] : null; return (m && m.avatar) || ''; }
 function avaInner(uid, name){
   const a = avatarOf(uid);
   if(a) return '<img src="' + a + '" alt="">';
@@ -544,6 +609,7 @@ function getMood(){
   return sel ? (sel.dataset.mood || '') : '';
 }
 function openEditor(entry){
+  if(!S.room){ showToast('まず設定から部屋を作ってね'); return; }
   editorState = entry ? {id: entry.id, photos: (entry.photos || []).slice()} : {id: null, photos: []};
   $('editorTitle').textContent = entry ? '日記を編集' : '日記を書く';
   $('edDate').value = entry ? entry.date : todayStr();
@@ -729,6 +795,7 @@ function fmtChatTime(ts){
   return p(d.getHours()) + ':' + p(d.getMinutes());
 }
 function renderChat(){
+  if(!S.room){ const b0 = $('chatMsgs'); if(b0) b0.innerHTML = '<p class="muted" style="padding:16px">部屋に入るとチャットが使えるよ</p>'; return; }
   const box = $('chatMsgs'); if(!box) return;
   const ava = $('chatPartnerAva'); if(ava) ava.innerHTML = avaInner(partnerUid(), partnerName());
   const nm = $('chatPartnerName'); if(nm) nm.textContent = partnerName();
@@ -919,7 +986,7 @@ function init(){
   $('viewerClose').onclick = () => $('viewer').classList.add('hidden');
   $('viewerPrev').onclick = () => { if(viewerList.length){ viewerIdx = (viewerIdx - 1 + viewerList.length) % viewerList.length; showViewerPhoto(); } };
   $('viewerNext').onclick = () => { if(viewerList.length){ viewerIdx = (viewerIdx + 1) % viewerList.length; showViewerPhoto(); } };
-  $('saveName').onclick = () => { S.name = $('moreName').value.trim(); saveLocal(); touchMember(true); renderAll(); showToast('名前を保存したよ'); };
+  $('saveName').onclick = () => { S.name = $('moreName').value.trim(); saveLocal(); saveUserProfile(); touchMember(true); renderAll(); showToast('名前を保存したよ'); };
   $('copyInvite').onclick = async () => {
     const link = APP_URL + '?invite=' + S.room;
     try{ await navigator.clipboard.writeText(link); $('shareMsg').textContent = '招待リンクをコピーしたよ'; }
@@ -934,6 +1001,33 @@ function init(){
     card.classList.add('acc');
     h.addEventListener('click', () => card.classList.toggle('open'));
   });
+  let pendingProfAvatar = '';
+  const pab = $('profAvatarBtn'); if(pab) pab.onclick = () => { const f = $('profAvatarFile'); if(f) f.click(); };
+  const paf = $('profAvatarFile');
+  if(paf) paf.onchange = async e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if(!f) return;
+    try{
+      const {img, url} = await loadImageFromFile(f);
+      pendingProfAvatar = drawScaled(img, 192, 0.85);
+      try{ URL.revokeObjectURL(url); }catch(e2){}
+      const pv = $('profAvatarPreview'); if(pv) pv.innerHTML = '<img src="' + pendingProfAvatar + '" alt="">';
+    }catch(err){ $('profMsg').textContent = '画像を選べませんでした'; }
+  };
+  const psv = $('profSave');
+  if(psv) psv.onclick = async () => {
+    const nm = ($('profName').value || '').trim();
+    if(!nm){ $('profMsg').textContent = '名前を入れてね'; return; }
+    S.name = nm;
+    if(pendingProfAvatar) S.avatar = pendingProfAvatar;
+    saveLocal();
+    await saveUserProfile();
+    if(S.room) touchMember(true);
+    enterMain();
+  };
+  const crb = $('createRoomBtn'); if(crb) crb.onclick = () => createRoomFromSettings().catch(() => showToast('作れませんでした'));
+  const rrb = $('recreateRoomBtn'); if(rrb) rrb.onclick = () => { if(confirm('新しい部屋を作り直しますか？\n今の部屋の日記・写真・チャットは全部消えます。')) createRoomFromSettings().catch(() => showToast('作れませんでした')); };
+  const jrb = $('joinRoomBtn'); if(jrb) jrb.onclick = async () => { const ok = await joinRoom(($('joinCodeInput').value || '')); if(ok) renderRoomSettings(); else { const m = $('roomSettingsMsg'); if(m) m.textContent = '参加できませんでした。コードを確認してね'; } };
   const cav = $('changeAvatar'); if(cav) cav.onclick = () => { const f = $('avatarFile'); if(f) f.click(); };
   const avf = $('avatarFile');
   if(avf) avf.onchange = async e => {
@@ -943,9 +1037,11 @@ function init(){
       const {img, url} = await loadImageFromFile(f);
       const dataUrl = drawScaled(img, 192, 0.85);
       try{ URL.revokeObjectURL(url); }catch(e2){}
+      S.avatar = dataUrl;
       S.members[S.uid] = Object.assign({}, (S.members || {})[S.uid] || {}, {avatar: dataUrl});
       saveLocal();
-      await pushFields({members: S.members});
+      saveUserProfile();
+      if(S.room) await pushFields({members: S.members});
       refreshAvatars(); renderChat();
       showToast('アイコンを変更したよ');
     }catch(err){ showToast('変更できませんでした'); }
@@ -1042,18 +1138,22 @@ function init(){
       await new Promise(r => setTimeout(r, wait));
       if(user){
         S.uid = user.uid; S.email = user.email || ''; saveLocal();
-        if(S.room){ enterMain(); }
-        else if(pendingInvite){ showView('room'); const ok = await joinRoom(pendingInvite); if(!ok) showView('room'); }
+        await loadUserProfile();
+        if(!hasProfile()){ showProfileView(); }
+        else if(S.room){ enterMain(); }
+        else if(pendingInvite){ const ok = await joinRoom(pendingInvite); if(!ok) enterMain(); }
         else if(await restoreRoomByUid()){ enterMain(); }
-        else showView('room');
+        else enterMain();
       }else{ showView('auth'); }
       return;
     }
     if(user){
       S.uid = user.uid; S.email = user.email || ''; saveLocal();
-      if(S.room){ if(!syncStarted) enterMain(); }
+      await loadUserProfile();
+      if(!hasProfile()){ showProfileView(); }
+      else if(S.room){ if(!syncStarted) enterMain(); }
       else if(pendingInvite){ joinRoom(pendingInvite); }
-      else { const ok = await restoreRoomByUid(); if(ok){ enterMain(); } else showView('room'); }
+      else { const ok = await restoreRoomByUid(); if(ok){ enterMain(); } else enterMain(); }
     }
   });
 }

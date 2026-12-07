@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261208f">
+<link rel="stylesheet" href="style.css?v=20261208g">
 </head>
 <body>
 
@@ -37,7 +37,22 @@
 </section>
 
 <!-- 部屋の作成・参加 -->
-<section id="view-room" class="view hidden">
+<section id="view-profile" class="view hidden">
+    <div class="auth-box">
+      <div class="logo">🎞</div>
+      <h1>film</h1>
+      <p class="muted">プロフィールを作ろう</p>
+      <div class="avatar-row" style="justify-content:center">
+        <div class="chat-ava lg" id="profAvatarPreview">？</div>
+        <button id="profAvatarBtn" class="secondary">アイコンを選ぶ</button>
+        <input id="profAvatarFile" type="file" accept="image/*" class="hidden">
+      </div>
+      <label class="fld"><span>名前</span><input id="profName" type="text" maxlength="20" placeholder="名前を入れてね"></label>
+      <button id="profSave" class="primary">これで始める</button>
+      <p id="profMsg" class="muted"></p>
+    </div>
+  </section>
+  <section id="view-room" class="view hidden">
   <div class="auth-wrap">
     <h1 class="app-title">🎞 ふたりの部屋</h1>
     <p class="muted center">部屋を作るか、相手のコードで参加してね。</p>
@@ -160,10 +175,21 @@
         <p class="muted hidden" id="googleAccountNote">Googleでログイン中です。メールアドレスとパスワードの変更はGoogle側で行ってください。</p>
       </div>
       <div class="card">
-        <h3>🔗 部屋の共有</h3>
-        <p class="muted">部屋コード：<b id="shareCode">—</b></p>
-        <button id="copyInvite" class="secondary">招待リンクをコピー</button>
-        <p id="shareMsg" class="muted"></p>
+        <h3>🏠 部屋</h3>
+        <div id="roomInBlock">
+          <p class="muted">部屋コード：<b id="shareCode">—</b></p>
+          <button id="copyInvite" class="secondary">招待リンクをコピー</button>
+          <p id="shareMsg" class="muted"></p>
+          <button id="recreateRoomBtn" class="secondary">新しい部屋を作り直す</button>
+          <p class="muted">作り直すと今の部屋（日記・写真・チャット）は全部消えます。部屋は1人1個までです。</p>
+        </div>
+        <div id="roomOutBlock" class="hidden">
+          <p class="muted">まだ部屋がありません。</p>
+          <button id="createRoomBtn" class="secondary">部屋を作成</button>
+          <label class="fld"><span>部屋コードで参加</span><input id="joinCodeInput" type="text" maxlength="10" placeholder="部屋コード"></label>
+          <button id="joinRoomBtn" class="secondary">部屋コードで参加</button>
+          <p id="roomSettingsMsg" class="muted"></p>
+        </div>
       </div>
       <div class="card">
         <h3>🔔 通知</h3>
@@ -218,6 +244,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261208f"></script>
+<script src="app.js?v=20261208g"></script>
 </body>
 </html>
