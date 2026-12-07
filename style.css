@@ -190,3 +190,6 @@ main{overflow-x:hidden}
 .cal-cell{padding:0;min-width:0}
 input,textarea,select{max-width:100%}
 img{max-width:100%}
+
+.cal-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+.cal-dow{grid-template-columns:repeat(7,minmax(0,1fr))}
