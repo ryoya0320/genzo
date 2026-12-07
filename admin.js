@@ -34,18 +34,6 @@ auth.onAuthStateChanged(async user => {
 });
 $('loginBtn').onclick = async () => { try{ await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }catch(e){ $('loginMsg').textContent = 'ログインできませんでした（' + ((e && e.code) || 'error') + '）'; } };
 $('logoutBtn').onclick = () => auth.signOut();
-document.querySelectorAll('#mainView .card').forEach((card, i, all) => {
-  const h = card.querySelector('h2'); if(!h) return;
-  const body = document.createElement('div'); body.className = 'acc-body';
-  [...card.childNodes].forEach(n => { if(n !== h) body.appendChild(n); });
-  card.appendChild(body);
-  card.classList.add('acc');
-  const sec = card.closest('.admin-sec');
-  const firstInSec = sec ? sec.querySelector('.card') === card : i === 0;
-  if(firstInSec) card.classList.add('open');
-  h.addEventListener('click', () => card.classList.toggle('open'));
-});
-
 document.querySelectorAll('.nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.nav button').forEach(x => x.classList.toggle('active', x === b));
   document.querySelectorAll('.admin-sec').forEach(s => s.classList.toggle('hidden', s.id !== 'sec-' + b.dataset.sec));
@@ -132,7 +120,7 @@ async function openRoom(code){
   currentRoom = code;
   $('detailCode').textContent = code.toUpperCase();
   $('roomSummary').innerHTML = '<p class="muted">読み込み中…</p>';
-  $('roomDetailCard').classList.remove('hidden'); $('roomDetailCard').classList.add('open');
+  $('roomDetailCard').classList.remove('hidden');
   const r = roomsData.find(x => x.code === code);
   if(!r){ $('roomSummary').innerHTML = '<p class="muted">この部屋はもうありません</p>'; return; }
   const d = r.data;
