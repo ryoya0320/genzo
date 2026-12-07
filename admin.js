@@ -153,10 +153,12 @@ async function kickMemberAdmin(code, uid, name){
   try{
     const r = roomsData.find(x => x.code === code); if(!r) return;
     const d = r.data || {};
+    const del = firebase.firestore.FieldValue.delete();
+    const upd = {updatedAt: Date.now()};
+    ['members', 'pushSubs', 'lastRead', 'typing', 'reminders'].forEach(k => { upd[k + '.' + uid] = del; });
+    await db.collection('diaryrooms').doc(code).update(upd);
     const prune = obj => { const o = Object.assign({}, obj || {}); delete o[uid]; return o; };
-    const fields = {members: prune(d.members), pushSubs: prune(d.pushSubs), lastRead: prune(d.lastRead), typing: prune(d.typing), reminders: prune(d.reminders), updatedAt: Date.now()};
-    await db.collection('diaryrooms').doc(code).set(fields, {merge: true});
-    r.data = Object.assign({}, d, fields);
+    r.data = Object.assign({}, d, {members: prune(d.members), pushSubs: prune(d.pushSubs), lastRead: prune(d.lastRead), typing: prune(d.typing), reminders: prune(d.reminders)});
     openRoom(code); renderRooms();
     showToast(label + 'を追放しました');
   }catch(e){ showToast('追放できませんでした（' + ((e && e.code) || 'error') + '）'); }
