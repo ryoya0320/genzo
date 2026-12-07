@@ -363,7 +363,7 @@ async function deleteUserRecord(uid, name){
 
 /* ---------- お知らせ送信 ---------- */
 $('noticeSend').onclick = async () => {
-  const title = $('noticeTitle').value.trim() || 'film';
+  const title = '管理者からのお知らせ';
   const body = $('noticeBody').value.trim();
   if(!body){ $('noticeMsg').textContent = '本文を入れてね'; return; }
   const byEndpoint = new Map();
