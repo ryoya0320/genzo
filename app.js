@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-07-diary22';
+const APP_VERSION = '2026-12-07-diary23';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -61,8 +61,8 @@ function switchPage(name){
   if(name === 'home') renderTimeline();
   if(name === 'cal') renderCalendar();
   document.body.classList.toggle('chat-full', name === 'chat');
-  if(name === 'chat'){ renderChat(); scrollChatBottom(); markChatRead(); fitChat(); }
-  else { const pc = $('page-chat'); if(pc){ pc.style.top = ''; pc.style.height = ''; } }
+  if(name === 'chat'){ renderChat(); scrollChatBottom(); markChatRead(); setOtherInputsDisabled(true); }
+  else setOtherInputsDisabled(false);
 }
 
 /* ---------- 認証 ---------- */
@@ -688,15 +688,10 @@ function renderChat(){
       '<div class="chat-meta"><span>' + fmtChatTime(m.ts) + '</span></div></div>';
   }).join('');
 }
-function fitChat(){
-  const p = $('page-chat'); if(!p || !p.classList.contains('active')) return;
-  const vv = window.visualViewport;
-  if(vv){ p.style.top = vv.offsetTop + 'px'; p.style.height = vv.height + 'px'; }
-  scrollChatBottom();
-}
-if(window.visualViewport){
-  window.visualViewport.addEventListener('resize', fitChat);
-  window.visualViewport.addEventListener('scroll', fitChat);
+function setOtherInputsDisabled(dis){
+  document.querySelectorAll('input, textarea, select').forEach(el => {
+    if(!$('page-chat') || !$('page-chat').contains(el)) el.disabled = dis;
+  });
 }
 let lastReadPushed = 0;
 function markChatRead(){
@@ -811,7 +806,6 @@ function init(){
   document.addEventListener('focusin', e => {
     if(e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable)){
       document.body.classList.add('kb-open');
-      if(e.target.id === 'chatInput') setTimeout(fitChat, 300);
     }
   });
   document.addEventListener('focusout', () => { setTimeout(() => {

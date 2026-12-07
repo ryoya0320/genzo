@@ -289,3 +289,6 @@ body.chat-full main{overflow:hidden}
 .chat-msgs{padding-bottom:10px}
 .chat-input{flex:1;background:#1c1c1e;border:1px solid #2c2c2e;border-radius:22px;padding:11px 16px;max-height:110px;overflow-y:auto;color:#fff;font-size:15px;line-height:1.4;outline:none;-webkit-user-modify:read-write}
 .chat-input:empty::before{content:attr(data-ph);color:#8a8a8e;pointer-events:none}
+
+/* チャットは inset:0 固定のみ（diary23） */
+#page-chat.active{top:0;bottom:0;height:auto}
