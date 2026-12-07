@@ -182,3 +182,11 @@ button.linklike{color:#9a9a9a}
 
 html,body{touch-action:manipulation}
 button,a,input,textarea,select,label{touch-action:manipulation}
+
+/* 横ずれ・横スクロール防止 */
+html,body{overflow-x:hidden;max-width:100%}
+main{overflow-x:hidden}
+.cal-grid,.cal-dow{width:100%}
+.cal-cell{padding:0;min-width:0}
+input,textarea,select{max-width:100%}
+img{max-width:100%}
