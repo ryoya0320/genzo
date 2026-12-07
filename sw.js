@@ -1,5 +1,5 @@
 // film — Web Push service worker
-const APP_URL = 'https://filmapp.us.ci/';
+const APP_URL = 'https://myfilm.us.ci/';
 
 self.addEventListener('install', function (event) {
   self.skipWaiting();
@@ -36,7 +36,7 @@ self.addEventListener('notificationclick', function (event) {
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {
       for (let i = 0; i < clientList.length; i++) {
         const client = clientList[i];
-        if ((client.url.indexOf('filmapp.us.ci') !== -1 || client.url.indexOf('ryoya0320.github.io/genzo') !== -1) && 'focus' in client) {
+        if ((client.url.indexOf('myfilm.us.ci') !== -1 || client.url.indexOf('filmapp.us.ci') !== -1 || client.url.indexOf('ryoya0320.github.io/genzo') !== -1) && 'focus' in client) {
           return client.focus();
         }
       }
