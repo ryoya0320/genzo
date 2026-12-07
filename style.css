@@ -199,3 +199,9 @@ html,body{overflow-x:clip}
 main{overflow-x:clip}
 #page-editor{overflow-x:clip}
 input[type="date"]{display:block;width:100%;min-width:0;max-width:100%}
+
+/* 日付欄の見切れ・スクロールの行き過ぎ対策 */
+#edDate{width:100%;min-width:0;max-width:100%;-webkit-appearance:none;appearance:none;text-align:center}
+html,body{overscroll-behavior:none}
+body{overflow:hidden}
+main{overscroll-behavior:none}
