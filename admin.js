@@ -67,6 +67,10 @@ async function loadAll(){
   }catch(e){ console.warn('maint load failed', e); }
   renderDash(); renderRooms(); renderUsers(); renderBans(); renderMaint(); renderEvents();
 }
+document.querySelectorAll('[data-atheme]').forEach(b => b.onclick = () => {
+  document.documentElement.dataset.theme = b.dataset.atheme;
+  try{ localStorage.setItem('admin_theme', b.dataset.atheme); }catch(e){}
+});
 $('reloadBtn').onclick = loadAll;
 
 function memberNames(d){

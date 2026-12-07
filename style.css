@@ -424,3 +424,8 @@ html[data-bgimg="1"] #page-chat,html[data-bgimg="1"] #page-chat.active,html[data
 .round-btn{background:var(--surface2);color:var(--text);border-color:var(--border)}
 html[data-theme="light"] .chat-row.partner .bubble,html[data-theme="pink"] .chat-row.partner .bubble,html[data-theme="blue"] .chat-row.partner .bubble{background:#ffffff;color:#101014}
 html[data-theme="light"] .bubble-reactions,html[data-theme="pink"] .bubble-reactions,html[data-theme="blue"] .bubble-reactions{background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+
+/* メンテナンス・利用停止画面もテーマに合わせる */
+#blockScreen{background:var(--bg);color:var(--text)}
+#blockTitle{color:var(--text)}
+#blockScreen .muted{color:var(--muted)}
