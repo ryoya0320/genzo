@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-08-diary40';
+const APP_VERSION = '2026-12-08-diary41';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -27,9 +27,9 @@ function showToast(msg){
 
 /* ---------- 状態 ---------- */
 const LS_KEY = 'genzo_state_v1';
-let S = {uid:'', email:'', name:'', avatar:'', room:'', entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
+let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'dark', room:'', entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
 function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
-function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', avatar:j.avatar||'', room:j.room||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}, reminders:j.reminders||{}, typing:j.typing||{}}; S = Object.assign(S, keep); } }catch(e){} }
+function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', avatar:j.avatar||'', birth:j.birth||'', theme:j.theme||'dark', room:j.room||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}, reminders:j.reminders||{}, typing:j.typing||{}}; S = Object.assign(S, keep); } }catch(e){} }
 function myName(){ const m = S.members && S.members[S.uid]; return (m && m.name) || S.name || (S.email ? S.email.split('@')[0] : 'あなた'); }
 function partnerUid(){
   const ms = S.members || {}; let best = '', bestSeen = -1;
@@ -110,13 +110,13 @@ async function restoreRoomByUid(){
 
 async function saveUserProfile(){
   if(!db || !S.uid) return;
-  try{ await db.collection('users').doc(S.uid).set({name: S.name || '', avatar: S.avatar || '', email: S.email || '', updatedAt: Date.now()}, {merge: true}); }catch(e){ /* ルール未反映でもアプリは続行 */ }
+  try{ await db.collection('users').doc(S.uid).set({name: S.name || '', avatar: S.avatar || '', birth: S.birth || '', theme: S.theme || 'dark', email: S.email || '', updatedAt: Date.now()}, {merge: true}); }catch(e){ /* ルール未反映でもアプリは続行 */ }
 }
 async function loadUserProfile(){
   if(!db || !S.uid) return;
   try{
     const snap = await db.collection('users').doc(S.uid).get();
-    if(snap.exists){ const d = snap.data() || {}; if(d.name) S.name = d.name; if(d.avatar) S.avatar = d.avatar; saveLocal(); }
+    if(snap.exists){ const d = snap.data() || {}; if(d.name) S.name = d.name; if(d.avatar) S.avatar = d.avatar; if(d.birth) S.birth = d.birth; if(d.theme) S.theme = d.theme; saveLocal(); }
   }catch(e){ /* 読めなくても手元の情報で続行 */ }
 }
 function hasProfile(){ return !!(S.name && S.name.trim()); }
@@ -317,7 +317,7 @@ function touchMember(force){
   const cur = (S.members || {})[S.uid] || {};
   if(!force && cur.name === myName() && now - (cur.lastSeen || 0) < 60000 && now - lastTouchAt < 60000) return;
   lastTouchAt = now;
-  S.members[S.uid] = Object.assign({}, cur, {email: S.email, name: myName(), avatar: S.avatar || (cur && cur.avatar) || '', lastSeen: now});
+  S.members[S.uid] = Object.assign({}, cur, {email: S.email, name: myName(), avatar: S.avatar || (cur && cur.avatar) || '', birth: S.birth || (cur && cur.birth) || '', lastSeen: now});
   saveLocal();
   pushFields({members: S.members});
 }
@@ -713,6 +713,17 @@ async function saveEntry(){
   saveBtn.disabled = false;
 }
 
+function birthdaysOn(ds){
+  const md = (ds || '').slice(5);
+  if(!md) return [];
+  const out = [];
+  if(S.birth && S.birth.slice(5) === md) out.push({name: myName()});
+  const pid = partnerUid();
+  const pm = pid && S.members ? S.members[pid] : null;
+  if(pm && pm.birth && pm.birth.slice(5) === md) out.push({name: pm.name || 'パートナー'});
+  return out;
+}
+
 /* ---------- カレンダー ---------- */
 let calCursor = null, calSelected = '';
 function renderCalendar(){
@@ -729,7 +740,9 @@ function renderCalendar(){
   for(let d = 1; d <= lastDay; d++){
     const ds = y + '-' + pad2(mo + 1) + '-' + pad2(d);
     const has = byDate.has(ds);
-    html += '<button class="cal-cell' + (has ? ' has' : '') + (ds === todayStr() ? ' today' : '') + (ds === calSelected ? ' sel' : '') + '" data-cal-day="' + ds + '"><span>' + d + '</span>' + (has ? '<span class="cal-dot"></span>' : '') + '</button>';
+    const bd = birthdaysOn(ds);
+    const marks = (has || bd.length) ? '<span class="cal-marks">' + (has ? '<span class="cal-dot"></span>' : '') + (bd.length ? '<span class="cal-bday">🎂</span>' : '') + '</span>' : '';
+    html += '<button class="cal-cell' + (has ? ' has' : '') + (bd.length ? ' bday' : '') + (ds === todayStr() ? ' today' : '') + (ds === calSelected ? ' sel' : '') + '" data-cal-day="' + ds + '"><span>' + d + '</span>' + marks + '</button>';
   }
   grid.innerHTML = html;
   grid.querySelectorAll('[data-cal-day]').forEach(b => b.onclick = () => { calSelected = b.dataset.calDay; renderCalendar(); renderCalDayList(); });
@@ -739,8 +752,9 @@ function renderCalDayList(){
   const box = $('calDayList'); if(!box) return;
   if(!calSelected){ box.innerHTML = '<p class="muted center">日付をタップすると、その日の日記が出るよ</p>'; return; }
   const list = S.entries.filter(e => e.date === calSelected);
-  if(!list.length){ box.innerHTML = '<p class="muted center">' + esc(dateLabel(calSelected)) + ' の日記はないよ</p>'; return; }
-  box.innerHTML = '<h3 class="cal-day-title">' + esc(dateLabel(calSelected)) + '</h3>' + list.map(e =>
+  const bdHtml = birthdaysOn(calSelected).map(b => '<div class="card bday-card">🎂 ' + esc(b.name) + ' の誕生日</div>').join('');
+  if(!list.length){ box.innerHTML = bdHtml + '<p class="muted center">' + esc(dateLabel(calSelected)) + ' の日記はないよ</p>'; return; }
+  box.innerHTML = bdHtml + '<h3 class="cal-day-title">' + esc(dateLabel(calSelected)) + '</h3>' + list.map(e =>
     '<article class="entry-card" data-entry="' + esc(e.id) + '">' +
     (e.title ? '<h3 class="entry-title">' + esc(e.title) + '</h3>' : '') +
     (e.body ? '<p class="entry-body">' + esc(e.body.length > 80 ? e.body.slice(0, 80) + '…' : e.body) + '</p>' : '') +
@@ -812,6 +826,7 @@ function renderAll(){
   $('myEmailText').textContent = S.email || '—';
   $('shareCode').textContent = S.room.toUpperCase();
   if(document.activeElement !== $('moreName')) $('moreName').value = myName();
+  const mb2 = $('moreBirth'); if(mb2 && document.activeElement !== mb2) mb2.value = S.birth || '';
   renderPushState();
   renderTimeline(); renderCalendar(); renderGrid();
 }
@@ -1017,7 +1032,7 @@ function init(){
   $('viewerClose').onclick = () => $('viewer').classList.add('hidden');
   $('viewerPrev').onclick = () => { if(viewerList.length){ viewerIdx = (viewerIdx - 1 + viewerList.length) % viewerList.length; showViewerPhoto(); } };
   $('viewerNext').onclick = () => { if(viewerList.length){ viewerIdx = (viewerIdx + 1) % viewerList.length; showViewerPhoto(); } };
-  $('saveName').onclick = () => { S.name = $('moreName').value.trim(); saveLocal(); saveUserProfile(); touchMember(true); renderAll(); showToast('名前を保存したよ'); };
+  $('saveName').onclick = () => { S.name = $('moreName').value.trim(); const mb = $('moreBirth'); if(mb) S.birth = mb.value || ''; saveLocal(); saveUserProfile(); touchMember(true); renderAll(); showToast('保存したよ'); };
   $('copyInvite').onclick = async () => {
     const link = APP_URL + '?invite=' + S.room;
     try{ await navigator.clipboard.writeText(link); $('shareMsg').textContent = '招待リンクをコピーしたよ'; }
@@ -1051,6 +1066,7 @@ function init(){
     if(!nm){ $('profMsg').textContent = '名前を入れてね'; return; }
     S.name = nm;
     if(pendingProfAvatar) S.avatar = pendingProfAvatar;
+    const pb = $('profBirth'); if(pb && pb.value) S.birth = pb.value;
     saveLocal();
     await saveUserProfile();
     if(S.room) touchMember(true);
