@@ -58,6 +58,7 @@
     <button data-sec="users">👥 ユーザー</button>
     <button data-sec="notice">📢 お知らせ</button>
     <button data-sec="maint">🔧 メンテナンス</button>
+    <button data-sec="files">📝 ファイル編集</button>
   </nav>
 
   <div class="admin-sec" id="sec-dash">
@@ -99,6 +100,24 @@
     </div>
   </div>
 
+  <div class="admin-sec hidden" id="sec-files">
+    <div class="card"><h2>📝 ファイル編集</h2>
+      <p class="muted">アプリのコードを直接編集してGitHubに保存します。保存すると公開中のアプリに反映されます。<b>書き方を間違えるとアプリが動かなくなることがあるので注意してください。</b></p>
+      <p class="muted">GitHubトークン（対象リポジトリ genzo の Contents 読み書き権限つき）が必要です。トークンはこの端末のブラウザ内（sessionStorage）にだけ保存されます。</p>
+      <div class="row"><input id="ghToken" type="password" placeholder="GitHubトークン" style="flex:1"><button id="ghTokenSave" class="secondary small">トークンを保存</button></div>
+      <p id="ghTokenState" class="muted"></p>
+      <div class="row" id="fileButtons"></div>
+      <p class="muted">編集中：<b id="currentFileName">（未選択）</b></p>
+      <textarea id="fileEditor" rows="22" style="font-family:ui-monospace,Menlo,monospace;font-size:12px" placeholder="ファイルを選ぶと内容が読み込まれます"></textarea>
+      <div class="row">
+        <button id="fileLoad" class="secondary">読み直す</button>
+        <button id="fileSave">保存する</button>
+      </div>
+      <p class="muted">アプリ側のファイル（index.html / app.js / style.css）を保存すると、版（バージョン）も自動で上げて、開いているアプリに行き渡るようにします。</p>
+      <p id="fileMsg" class="muted"></p>
+    </div>
+  </div>
+
   <div class="admin-sec hidden" id="sec-maint">
     <div class="card"><h2>🔧 メンテナンス</h2>
       <p class="muted">状態：<b id="maintState">読み込み中…</b></p>
@@ -118,6 +137,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="admin.js?v=20261207a"></script>
+<script src="admin.js?v=20261207b"></script>
 </body>
 </html>

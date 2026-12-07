@@ -345,3 +345,99 @@ async function setMaint(on){
 }
 $('maintOn').onclick = () => { if(confirm('メンテナンスを開始しますか？\n管理者以外のユーザーはアプリを使えなくなります。')) setMaint(true); };
 $('maintOff').onclick = () => setMaint(false);
+
+/* ---------- ファイル編集（GitHub） ---------- */
+const GH_REPO = {owner: 'ryoya0320', repo: 'genzo'};
+const EDITABLE_FILES = ['index.html', 'app.js', 'style.css', 'admin.html', 'admin.js', 'sw.js', 'manifest.webmanifest', 'version.json'];
+let currentFile = '', currentSha = '';
+function ghToken(){ try{ return sessionStorage.getItem('gh_token') || ''; }catch(e){ return ''; } }
+function b64encodeUtf8(str){
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  bytes.forEach(b => { bin += String.fromCharCode(b); });
+  return btoa(bin);
+}
+function b64decodeUtf8(b64){
+  const bin = atob(String(b64 || '').replace(/\n/g, ''));
+  const bytes = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+async function ghApi(path, opts){
+  const tok = ghToken();
+  if(!tok) throw new Error('トークン未設定');
+  const res = await fetch('https://api.github.com/repos/' + GH_REPO.owner + '/' + GH_REPO.repo + '/contents/' + path, Object.assign({headers: {Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json'}}, opts || {}));
+  if(!res.ok) throw new Error('GitHub API ' + res.status);
+  return res.json();
+}
+async function ghGetFile(path){
+  const j = await ghApi(path);
+  return {content: b64decodeUtf8(j.content || ''), sha: j.sha};
+}
+async function ghPutFile(path, content, sha, message){
+  const j = await ghApi(path, {method: 'PUT', headers: {Authorization: 'Bearer ' + ghToken(), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json'}, body: JSON.stringify({message, content: b64encodeUtf8(content), sha})});
+  return j.content && j.content.sha;
+}
+function renderGhTokenState(){ $('ghTokenState').textContent = ghToken() ? 'トークン設定済み' : 'トークン未設定'; }
+$('ghTokenSave').onclick = () => {
+  const v = $('ghToken').value.trim();
+  if(!v){ showToast('トークンを入れてね'); return; }
+  try{ sessionStorage.setItem('gh_token', v); }catch(e){}
+  $('ghToken').value = '';
+  renderGhTokenState();
+  showToast('トークンを保存しました');
+};
+async function loadFileIntoEditor(path){
+  currentFile = path;
+  $('currentFileName').textContent = path;
+  $('fileMsg').textContent = '読み込み中…';
+  try{
+    const f = await ghGetFile(path);
+    currentSha = f.sha;
+    $('fileEditor').value = f.content;
+    $('fileMsg').textContent = '読み込んだよ';
+  }catch(e){ $('fileMsg').textContent = '読み込めませんでした（' + e.message + '）。トークンと権限を確認してね'; }
+}
+$('fileButtons').innerHTML = EDITABLE_FILES.map(f => '<button class="small secondary" data-file="' + f + '">' + f + '</button>').join('');
+$('fileButtons').querySelectorAll('[data-file]').forEach(b => b.onclick = () => loadFileIntoEditor(b.dataset.file));
+$('fileLoad').onclick = () => { if(currentFile) loadFileIntoEditor(currentFile); };
+function bumpVersionString(v){
+  const m = String(v || '').match(/^(.*?)(\d+)$/);
+  if(!m) return v + 'x';
+  return m[1] + (parseInt(m[2], 10) + 1);
+}
+$('fileSave').onclick = async () => {
+  if(!currentFile){ showToast('ファイルを選んでね'); return; }
+  if(!confirm(currentFile + ' を保存しますか？\n公開中のアプリに反映されます。')) return;
+  const msgEl = $('fileMsg');
+  msgEl.textContent = '保存中…';
+  try{
+    let content = $('fileEditor').value;
+    const appFiles = ['index.html', 'app.js', 'style.css'];
+    let newVer = '';
+    if(appFiles.includes(currentFile)){
+      const vj = await ghGetFile('version.json');
+      const cur = JSON.parse(vj.content);
+      newVer = bumpVersionString(cur.version);
+      if(currentFile === 'app.js'){
+        content = content.replace(/const APP_VERSION = '[^']*';/, "const APP_VERSION = '" + newVer + "';");
+        $('fileEditor').value = content;
+      }
+    }
+    currentSha = await ghPutFile(currentFile, content, currentSha, '管理画面から ' + currentFile + ' を編集');
+    if(newVer){
+      if(currentFile !== 'app.js'){
+        const aj = await ghGetFile('app.js');
+        const newApp = aj.content.replace(/const APP_VERSION = '[^']*';/, "const APP_VERSION = '" + newVer + "';");
+        if(newApp !== aj.content) await ghPutFile('app.js', newApp, aj.sha, '版を ' + newVer + ' に更新');
+      }
+      const vj2 = await ghGetFile('version.json');
+      await ghPutFile('version.json', JSON.stringify({version: newVer}) + '\n', vj2.sha, '版を ' + newVer + ' に更新');
+      msgEl.textContent = '保存したよ（版は ' + newVer + ' になったよ）。アプリ側に行き渡るまで少し待ってね';
+    }else{
+      msgEl.textContent = '保存したよ';
+    }
+    showToast('保存しました');
+  }catch(e){ msgEl.textContent = '保存できませんでした（' + e.message + '）'; }
+};
+renderGhTokenState();
