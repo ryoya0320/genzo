@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-08-diary41';
+const APP_VERSION = '2026-12-08-diary42';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -118,6 +118,14 @@ async function loadUserProfile(){
     const snap = await db.collection('users').doc(S.uid).get();
     if(snap.exists){ const d = snap.data() || {}; if(d.name) S.name = d.name; if(d.avatar) S.avatar = d.avatar; if(d.birth) S.birth = d.birth; if(d.theme) S.theme = d.theme; saveLocal(); }
   }catch(e){ /* 読めなくても手元の情報で続行 */ }
+}
+const THEME_COLORS = {dark: '#000000', light: '#f2f2f7', pink: '#fff5f8', blue: '#edf3fa'};
+function applyTheme(){
+  const t = S.theme || 'dark';
+  document.documentElement.setAttribute('data-theme', t);
+  const mc = document.querySelector('meta[name="theme-color"]');
+  if(mc) mc.setAttribute('content', THEME_COLORS[t] || '#000000');
+  document.querySelectorAll('.theme-btn').forEach(b => b.classList.toggle('sel', b.dataset.themeValue === t));
 }
 function hasProfile(){ return !!(S.name && S.name.trim()); }
 function showProfileView(){
@@ -1075,6 +1083,12 @@ function init(){
   const crb = $('createRoomBtn'); if(crb) crb.onclick = () => createRoomFromSettings().catch(() => showToast('作れませんでした'));
   const rrb = $('recreateRoomBtn'); if(rrb) rrb.onclick = () => { if(confirm('新しい部屋を作り直しますか？\n今の部屋の日記・写真・チャットは全部消えます。')) createRoomFromSettings().catch(() => showToast('作れませんでした')); };
   const jrb = $('joinRoomBtn'); if(jrb) jrb.onclick = async () => { const ok = await joinRoom(($('joinCodeInput').value || '')); if(ok) renderRoomSettings(); else { const m = $('roomSettingsMsg'); if(m) m.textContent = '参加できませんでした。コードを確認してね'; } };
+  applyTheme();
+  document.querySelectorAll('.theme-btn').forEach(b => b.addEventListener('click', () => {
+    S.theme = b.dataset.themeValue || 'dark';
+    saveLocal(); saveUserProfile(); applyTheme();
+    showToast('テーマを変更したよ');
+  }));
   const cav = $('changeAvatar'); if(cav) cav.onclick = () => { const f = $('avatarFile'); if(f) f.click(); };
   const avf = $('avatarFile');
   if(avf) avf.onchange = async e => {
@@ -1185,7 +1199,7 @@ function init(){
       await new Promise(r => setTimeout(r, wait));
       if(user){
         S.uid = user.uid; S.email = user.email || ''; saveLocal();
-        await loadUserProfile();
+        await loadUserProfile(); applyTheme();
         if(!hasProfile()){ showProfileView(); }
         else if(S.room){ enterMain(); }
         else if(pendingInvite){ const ok = await joinRoom(pendingInvite); if(!ok) enterMain(); }
@@ -1196,7 +1210,7 @@ function init(){
     }
     if(user){
       S.uid = user.uid; S.email = user.email || ''; saveLocal();
-      await loadUserProfile();
+      await loadUserProfile(); applyTheme();
       if(!hasProfile()){ showProfileView(); }
       else if(S.room){ if(!syncStarted) enterMain(); }
       else if(pendingInvite){ joinRoom(pendingInvite); }

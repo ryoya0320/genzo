@@ -352,3 +352,35 @@ input[type="time"]{display:block;width:100%;min-width:0;max-width:100%;-webkit-a
 .cal-marks .cal-dot{position:static;transform:none}
 .cal-bday{font-size:10px;line-height:1}
 .bday-card{padding:12px 16px;text-align:center;font-weight:700}
+
+/* カラーテーマ */
+:root{--bg:#000;--surface:#111;--surface2:#1c1c1e;--surface3:#262626;--text:#fff;--muted:#9a9a9a;--border:#262626;--navbg:rgba(28,28,30,.85);--ava:#262626}
+html[data-theme="light"]{--bg:#f2f2f7;--surface:#fff;--surface2:#ececf1;--surface3:#e1e1e8;--text:#141416;--muted:#6e6e73;--border:#d7d7de;--navbg:rgba(255,255,255,.92);--ava:#e1e1e8}
+html[data-theme="pink"]{--bg:#fff5f8;--surface:#fff;--surface2:#ffe9f1;--surface3:#ffd9e7;--text:#33101f;--muted:#a05a76;--border:#f3c3d5;--navbg:rgba(255,255,255,.92);--ava:#ffd9e7}
+html[data-theme="blue"]{--bg:#edf3fa;--surface:#fff;--surface2:#e2ecf8;--surface3:#cfdff2;--text:#0e2233;--muted:#5b7a94;--border:#bfd4e8;--navbg:rgba(255,255,255,.92);--ava:#cfdff2}
+body{background:var(--bg);color:var(--text)}
+#view-main{background:var(--bg)}
+.card{background:var(--surface);border-color:var(--border);color:var(--text)}
+.entry-card{background:var(--surface);border-color:var(--border);color:var(--text)}
+.topbar{background:var(--bg)}
+.topbar-title{color:var(--text)}
+.bottomnav{background:var(--navbg);border-color:var(--border)}
+.bottomnav button{color:var(--muted)}
+.bottomnav button.active{color:var(--text);background:var(--surface3)}
+input,textarea,select{background:var(--surface2);border-color:var(--border);color:var(--text)}
+.muted{color:var(--muted)}
+.fld span{color:var(--muted)}
+button.secondary{background:var(--surface2);color:var(--text);border-color:var(--border)}
+.tag-chip{background:var(--surface3);color:var(--text)}
+.chat-ava{background:var(--ava);color:var(--text)}
+.chat-row.partner .bubble{background:var(--surface3);color:var(--text)}
+.chat-input{background:var(--surface3);color:var(--text)}
+.typing-bubble{background:var(--surface3)}
+.cm-panel{background:var(--surface2)}
+.cm-item{background:var(--surface3);color:var(--text)}
+.reply-bar{background:var(--surface2);color:var(--text)}
+.cal-cell{color:var(--text)}
+.cal-cell.today{background:var(--surface3)}
+.theme-row{display:flex;gap:8px;flex-wrap:wrap}
+.theme-btn{flex:1;min-width:70px;background:var(--surface2);color:var(--text);border:2px solid var(--border);border-radius:12px;padding:12px 6px;font-size:14px;cursor:pointer}
+.theme-btn.sel{border-color:#c86bff;font-weight:700}
