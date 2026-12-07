@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-07-diary17';
+const APP_VERSION = '2026-12-07-diary18';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -768,6 +768,16 @@ function init(){
   };
   $('pushEnable').onclick = enablePush;
   const cs = $('chatSend'); if(cs) cs.onclick = sendChat;
+  document.addEventListener('focusin', e => {
+    if(e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')){
+      document.body.classList.add('kb-open');
+      if(e.target.id === 'chatInput') setTimeout(() => { const m = document.querySelector('main'); if(m) m.scrollTop = 0; scrollChatBottom(); }, 300);
+    }
+  });
+  document.addEventListener('focusout', () => { setTimeout(() => {
+    const ae = document.activeElement;
+    if(!ae || (ae.tagName !== 'INPUT' && ae.tagName !== 'TEXTAREA')) document.body.classList.remove('kb-open');
+  }, 50); });
   const ci = $('chatInput');
   if(ci) ci.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); sendChat(); } });
   const cm = $('chatMsgs');

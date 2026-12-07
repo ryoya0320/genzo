@@ -240,3 +240,9 @@ input:focus,textarea:focus{outline:none;border-color:#8a8a8e}
 .chat-bar textarea{flex:1;border-radius:22px;padding:11px 16px;max-height:110px}
 .chat-send{width:44px;height:44px;flex:none;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#db2777);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
 .chat-send svg{width:20px;height:20px}
+
+/* チャット入力バーを固定し、キーボード表示中はタブバーを隠す */
+.chat-bar{position:fixed;left:50%;transform:translateX(-50%);width:min(560px,100%);bottom:calc(92px + env(safe-area-inset-bottom,0px));padding:8px 16px;background:#000;z-index:40}
+.chat-msgs{padding-bottom:84px}
+body.kb-open .bottomnav{display:none}
+body.kb-open .chat-bar{bottom:0}
