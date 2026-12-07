@@ -38,6 +38,11 @@
   .stat b{font-size:20px;color:#f5a623}
   #toast{position:fixed;top:12px;right:12px;background:#2e2620;color:#f5ead9;border:1px solid #57493a;border-radius:12px;padding:10px 14px;font-size:14px;z-index:99;max-width:78vw}
   pre.data{white-space:pre-wrap;word-break:break-all;background:#14100d;border-radius:10px;padding:10px;font-size:11px;max-height:300px;overflow:auto}
+  .card.acc h2{cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+  .card.acc h2::after{content:'▸';color:#b8a88f;transition:transform .2s}
+  .card.acc.open h2::after{transform:rotate(90deg)}
+  .acc-body{display:none}
+  .card.acc.open .acc-body{display:block}
 </style>
 </head>
 <body>
@@ -147,6 +152,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="admin.js?v=20261207c"></script>
+<script src="admin.js?v=20261208a"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-08-diary34';
+const APP_VERSION = '2026-12-08-diary35';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -157,7 +157,7 @@ async function createRoomFromSettings(){
     const snap = await ref.get();
     if(snap.exists) continue;
     await ref.set({createdAt: Date.now(), updatedAt: Date.now(), owner: S.uid, members:{}, pushSubs:{}, lastRead:{}});
-    S.room = code; saveLocal();
+    S.room = code; skipKickCheckUntil = Date.now() + 20000; saveLocal();
     enterMain(); renderRoomSettings();
     showToast('部屋を作ったよ：' + code.toUpperCase());
     return;
@@ -185,7 +185,7 @@ async function createRoom(){
     const snap = await ref.get();
     if(snap.exists) continue;
     await ref.set({createdAt: Date.now(), updatedAt: Date.now(), members:{}, pushSubs:{}, lastRead:{}});
-    S.room = code; saveLocal(); enterMain(); return;
+    S.room = code; skipKickCheckUntil = Date.now() + 20000; saveLocal(); enterMain(); return;
   }
   $('roomMsg').textContent = 'コードを作れなかった。もう一度試してね';
 }
@@ -196,10 +196,11 @@ async function joinRoom(code){
   try{
     const snap = await db.collection('diaryrooms').doc(code).get();
     if(!snap.exists){ $('roomMsg').textContent = 'その部屋は見つかりませんでした'; showToast('その部屋は見つかりませんでした'); return false; }
-    S.room = code; saveLocal(); enterMain(); return true;
+    S.room = code; skipKickCheckUntil = Date.now() + 20000; saveLocal(); enterMain(); return true;
   }catch(e){ $('roomMsg').textContent = '参加できませんでした（' + ((e && e.code) || 'error') + '）'; showToast('参加できませんでした'); return false; }
 }
 function enterMain(){
+  memberSeenInRoom = false;
   startConfigWatch();
   showView('main');
   startSync();
@@ -222,10 +223,30 @@ async function leaveRoom(){
 
 /* ---------- 同期 ---------- */
 let unsub = null, entriesUnsub = null, syncStarted = false, lastTouchAt = 0;
+let memberSeenInRoom = false;
+let skipKickCheckUntil = 0;
+function handleKicked(){
+  memberSeenInRoom = false;
+  stopSync();
+  S.room = ''; S.entries = []; S.members = {}; S.pushSubs = {}; S.lastRead = {}; S.typing = {}; S.reminders = {};
+  saveLocal();
+  showToast('この部屋から追放されました');
+  enterMain();
+}
 function startSync(){
   if(!firebaseReady || !auth || !auth.currentUser || !S.room || syncStarted) return;
   syncStarted = true;
-  touchMember(true);
+  (async () => {
+    let kicked = false;
+    try{
+      if(Date.now() > skipKickCheckUntil){
+        const snap0 = await roomRef().get();
+        if(snap0.exists){ const ms0 = (snap0.data() || {}).members || {}; if(Object.keys(ms0).length > 0 && !ms0[S.uid]) kicked = true; }
+      }
+    }catch(e){ /* ignore */ }
+    if(kicked){ handleKicked(); return; }
+    touchMember(true);
+  })();
   ensurePushRegistration();
   unsub = roomRef().onSnapshot(snap => {
     if(!snap.exists){ roomRef().set({createdAt: Date.now(), updatedAt: Date.now(), members:{}, pushSubs:{}, lastRead:{}}, {merge: true}).catch(() => {}); return; }
@@ -265,6 +286,10 @@ function syncMapAuthoritative(local, remote){
   return next;
 }
 function applyRemoteRoom(d){
+  if(d.members && typeof d.members === 'object'){
+    if(d.members[S.uid]) memberSeenInRoom = true;
+    else if(memberSeenInRoom && Object.keys(d.members).length > 0 && S.room){ handleKicked(); return; }
+  }
   if(d.members && typeof d.members === 'object'){
     const next = {};
     Object.keys(d.members).forEach(k => { const r = d.members[k] || {}; const l = (S.members || {})[k] || {}; next[k] = (l.lastSeen && (r.lastSeen || 0) < (l.lastSeen || 0)) ? l : r; });

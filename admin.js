@@ -34,6 +34,18 @@ auth.onAuthStateChanged(async user => {
 });
 $('loginBtn').onclick = async () => { try{ await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }catch(e){ $('loginMsg').textContent = 'ログインできませんでした（' + ((e && e.code) || 'error') + '）'; } };
 $('logoutBtn').onclick = () => auth.signOut();
+document.querySelectorAll('#mainView .card').forEach((card, i, all) => {
+  const h = card.querySelector('h2'); if(!h) return;
+  const body = document.createElement('div'); body.className = 'acc-body';
+  [...card.childNodes].forEach(n => { if(n !== h) body.appendChild(n); });
+  card.appendChild(body);
+  card.classList.add('acc');
+  const sec = card.closest('.admin-sec');
+  const firstInSec = sec ? sec.querySelector('.card') === card : i === 0;
+  if(firstInSec) card.classList.add('open');
+  h.addEventListener('click', () => card.classList.toggle('open'));
+});
+
 document.querySelectorAll('.nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.nav button').forEach(x => x.classList.toggle('active', x === b));
   document.querySelectorAll('.admin-sec').forEach(s => s.classList.toggle('hidden', s.id !== 'sec-' + b.dataset.sec));
@@ -120,18 +132,21 @@ async function openRoom(code){
   currentRoom = code;
   $('detailCode').textContent = code.toUpperCase();
   $('roomSummary').innerHTML = '<p class="muted">読み込み中…</p>';
-  $('roomDetailCard').classList.remove('hidden');
+  $('roomDetailCard').classList.remove('hidden'); $('roomDetailCard').classList.add('open');
   const r = roomsData.find(x => x.code === code);
   if(!r){ $('roomSummary').innerHTML = '<p class="muted">この部屋はもうありません</p>'; return; }
   const d = r.data;
   const members = (d.members && typeof d.members === 'object') ? d.members : {};
+  const memberNames = Object.keys(members).map(k => (members[k] || {}).name || '（名前なし）');
   const memberList = Object.keys(members).map(k => {
     const m = members[k] || {};
-    return '<div class="item">👤 ' + esc(m.name || '（名前なし）') + '　' + esc(m.email || '（メール不明）') + accessBadge(m.lastSeen) + '（最終アクセス：' + esc(fmtRel(m.lastSeen)) + '）' + tempBanButtonsHtml(k, m.name) + '</div>';
+    return '<div class="item">👤 ' + esc(m.name || '（名前なし）') + '　' + esc(m.email || '（メール不明）') + accessBadge(m.lastSeen) + '（最終アクセス：' + esc(fmtRel(m.lastSeen)) + '）' + tempBanButtonsHtml(k, m.name) +
+      '<br><button class="small danger" data-kick="' + esc(k) + '" data-name="' + esc(m.name || '') + '">この部屋から' + esc(m.name || 'この人') + 'を追放</button></div>';
   });
-  $('roomSummary').innerHTML = (memberList.length ? memberList.join('') : '<p class="muted">メンバー情報なし</p>') +
+  $('roomSummary').innerHTML = (memberList.length ? '<div class="item"><b>' + memberNames.map(esc).join(' & ') + '</b></div>' + memberList.join('') : '<p class="muted">メンバー情報なし</p>') +
     '<p class="muted">最終更新：' + esc(fmtTime(d.updatedAt)) + '</p>';
   wireTempBanButtons($('roomSummary'));
+  $('roomSummary').querySelectorAll('[data-kick]').forEach(b => b.onclick = () => kickMemberAdmin(code, b.dataset.kick, b.dataset.name));
   // 日記一覧
   const ents = roomEntries[code] || [];
   const mv = $('roomMessages');
@@ -143,6 +158,22 @@ async function openRoom(code){
   mv.querySelectorAll('[data-entry-hide]').forEach(b => b.onclick = () => toggleEntryHidden(code, b.dataset.entryHide, !!b.dataset.entryHidden));
   mv.querySelectorAll('[data-entry-del]').forEach(b => b.onclick = () => deleteEntryAdmin(code, b.dataset.entryDel));
 }
+async function kickMemberAdmin(code, uid, name){
+  const label = name || 'この人';
+  if(!confirm(label + ' をこの部屋から追放しますか？\n追放すると、この部屋のメンバーではなくなります。')) return;
+  if(!confirm('本当に追放しますか？')) return;
+  try{
+    const r = roomsData.find(x => x.code === code); if(!r) return;
+    const d = r.data || {};
+    const prune = obj => { const o = Object.assign({}, obj || {}); delete o[uid]; return o; };
+    const fields = {members: prune(d.members), pushSubs: prune(d.pushSubs), lastRead: prune(d.lastRead), typing: prune(d.typing), reminders: prune(d.reminders), updatedAt: Date.now()};
+    await db.collection('diaryrooms').doc(code).set(fields, {merge: true});
+    r.data = Object.assign({}, d, fields);
+    openRoom(code); renderRooms();
+    showToast(label + 'を追放しました');
+  }catch(e){ showToast('追放できませんでした（' + ((e && e.code) || 'error') + '）'); }
+}
+
 async function toggleEntryHidden(code, entryId, currentlyHidden){
   try{
     await db.collection('diaryrooms').doc(code).collection('entries').doc(entryId).set({hidden: !currentlyHidden}, {merge: true});
