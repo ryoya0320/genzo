@@ -209,3 +209,15 @@ main{overscroll-behavior:none}
 /* フォーカス時の青枠を消し、編集画面の左右に余裕を持たせる */
 input:focus,textarea:focus{outline:none;border-color:#8a8a8e}
 #page-editor{padding-left:8px;padding-right:8px}
+
+/* スプラッシュ＋ホームの日記をコンパクトに */
+#view-splash{display:flex;align-items:center;justify-content:center;height:100dvh;background:#000}
+#view-splash.hidden{display:none}
+.splash-inner{text-align:center}
+.splash-icon{width:96px;height:96px;border-radius:24px}
+.splash-logo{font-size:34px;font-weight:800;color:#fff;margin-top:14px;letter-spacing:.5px}
+.entry-card{padding:10px 12px;margin:8px 0;border-radius:14px}
+.entry-title{font-size:15px}
+.entry-body{font-size:13px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tl-thumb{width:48px;height:48px;border-radius:8px}
+.tag-chip{font-size:11px;padding:2px 8px}

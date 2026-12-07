@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-07-diary15';
+const APP_VERSION = '2026-12-07-diary16';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -27,9 +27,9 @@ function showToast(msg){
 
 /* ---------- 状態 ---------- */
 const LS_KEY = 'genzo_state_v1';
-let S = {uid:'', email:'', name:'', room:'', entries:[], members:{}, pushSubs:{}, lastRead:{}};
+let S = {uid:'', email:'', name:'', room:'', entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}};
 function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
-function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', room:j.room||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}}; S = Object.assign(S, keep); } }catch(e){} }
+function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', room:j.room||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}, reminders:j.reminders||{}}; S = Object.assign(S, keep); } }catch(e){} }
 function myName(){ const m = S.members && S.members[S.uid]; return (m && m.name) || S.name || (S.email ? S.email.split('@')[0] : 'あなた'); }
 function partnerUid(){
   const ms = S.members || {}; let best = '', bestSeen = -1;
@@ -47,9 +47,11 @@ try{
 const roomRef = () => db.collection('diaryrooms').doc(S.room);
 const entriesRef = () => roomRef().collection('entries');
 
+const bootAt = Date.now();
+
 /* ---------- 画面切り替え ---------- */
 function showView(name){
-  ['auth','room','main'].forEach(v => $('view-' + v).classList.toggle('hidden', v !== name));
+  ['splash','auth','room','main'].forEach(v => $('view-' + v).classList.toggle('hidden', v !== name));
 }
 function switchPage(name){
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
@@ -166,6 +168,7 @@ function applyRemoteRoom(d){
     Object.keys(d.members).forEach(k => { const r = d.members[k] || {}; const l = (S.members || {})[k] || {}; if(!l.lastSeen || (r.lastSeen || 0) >= (l.lastSeen || 0)) S.members[k] = r; });
   }
   if(d.pushSubs && typeof d.pushSubs === 'object'){ S.pushSubs = Object.assign({}, S.pushSubs, d.pushSubs); }
+    if(d.reminders && typeof d.reminders === 'object'){ S.reminders = Object.assign({}, S.reminders, d.reminders); }
   if(d.lastRead && typeof d.lastRead === 'object'){ S.lastRead = Object.assign({}, S.lastRead, d.lastRead); }
   saveLocal();
   renderHeader();
@@ -232,7 +235,26 @@ async function enablePush(){
 }
 function renderPushState(){
   const el = $('pushStateText'); if(!el) return;
-  el.textContent = 'プッシュ通知：' + (pushActive() ? '有効' : (myPushState || '未設定')) + '（iPhoneはホーム画面に追加したアイコンから開いたときだけ届きます）';
+  const on = pushActive();
+  el.textContent = on ? 'プッシュ通知：有効化済み ✓' : 'プッシュ通知：未設定（iPhoneはホーム画面に追加したアイコンから開いたときだけ届きます）';
+  const btn = $('pushEnable'); if(btn) btn.style.display = on ? 'none' : '';
+  renderReminder();
+}
+function myReminder(){ return (S.reminders && S.reminders[S.uid]) || {enabled:false, time:'21:00', lastSent:''}; }
+function renderReminder(){
+  const st = $('reminderState'); if(!st) return;
+  const r = myReminder();
+  st.textContent = r.enabled ? ('オン（毎日 ' + (r.time || '21:00') + '）') : 'オフ';
+  const t = $('reminderTime'); if(t && document.activeElement !== t) t.value = r.time || '21:00';
+  const b = $('reminderToggle'); if(b) b.textContent = r.enabled ? 'リマインダーをオフにする' : 'リマインダーをオンにする';
+}
+async function saveReminder(patch){
+  if(!S.uid) return;
+  const r = Object.assign({}, myReminder(), patch);
+  S.reminders = Object.assign({}, S.reminders, {[S.uid]: r});
+  saveLocal();
+  await pushFields({reminders: S.reminders});
+  renderReminder();
 }
 function partnerPushSubscription(){
   const pid = partnerUid(); if(!pid) return null;
@@ -691,10 +713,21 @@ function init(){
     catch(e){ $('shareMsg').textContent = link; }
   };
   $('pushEnable').onclick = enablePush;
+  const rt = $('reminderToggle');
+  if(rt) rt.onclick = () => {
+    const r = myReminder();
+    if(!r.enabled && !pushActive()){ showToast('先に「通知を有効化」を押してね'); return; }
+    saveReminder({enabled: !r.enabled, time: ($('reminderTime') && $('reminderTime').value) || r.time || '21:00'});
+    showToast(!r.enabled ? 'リマインダーをオンにしたよ' : 'リマインダーをオフにしたよ');
+  };
+  const rtm = $('reminderTime');
+  if(rtm) rtm.onchange = () => { if(myReminder().enabled) saveReminder({time: rtm.value || '21:00'}); };
   if(!firebaseReady || !auth){ $('authMsg').textContent = 'Firebaseに接続できませんでした'; return; }
   auth.onAuthStateChanged(async user => {
     if(!authReady){
       authReady = true;
+      const wait = Math.max(0, 900 - (Date.now() - bootAt));
+      await new Promise(r => setTimeout(r, wait));
       if(user){
         S.uid = user.uid; S.email = user.email || ''; saveLocal();
         if(S.room){ enterMain(); }

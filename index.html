@@ -9,12 +9,18 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261207n">
+<link rel="stylesheet" href="style.css?v=20261207o">
 </head>
 <body>
 
 <!-- ログイン画面 -->
-<section id="view-auth" class="view">
+<section id="view-splash" class="view">
+    <div class="splash-inner">
+      <img src="icon-192.png" class="splash-icon" alt="">
+      <div class="splash-logo">film</div>
+    </div>
+  </section>
+  <section id="view-auth" class="view hidden">
   <div class="auth-wrap">
     <div class="logo-film" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
     <h1 class="app-title">film</h1>
@@ -140,7 +146,10 @@
       <div class="card">
         <h3>🔔 通知</h3>
         <p class="muted" id="pushStateText">状態を確認中…</p>
-        <button id="pushEnable" class="secondary">プッシュ通知を有効にする</button>
+        <button id="pushEnable" class="secondary">通知を有効化</button>
+        <p class="muted" style="margin-top:14px">日記リマインダー：<span id="reminderState">オフ</span></p>
+        <label class="fld"><span>通知する時間（毎日）</span><input id="reminderTime" type="time" value="21:00"></label>
+        <button id="reminderToggle" class="secondary">リマインダーをオンにする</button>
       </div>
       <div class="card">
         <h3>⚙️ その他</h3>
@@ -177,6 +186,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261207n"></script>
+<script src="app.js?v=20261207o"></script>
 </body>
 </html>
