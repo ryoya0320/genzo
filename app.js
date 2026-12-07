@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-08-diary39';
+const APP_VERSION = '2026-12-08-diary40';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -706,7 +706,7 @@ async function saveEntry(){
   S.entries.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
   currentEntryId = savedId;
   showToast('保存したよ');
-  if(!editorState.id){ try{ sendPushToPartner('film', '📖 ' + myName() + ' が日記を書いたよ（' + dateLabel(date) + '）'); }catch(e){} }
+  if(!editorState.id){ try{ sendPushToPartner(myName(), '📖 日記を書いたよ（' + dateLabel(date) + '）'); }catch(e){} }
   try{ renderEntryDetail(); }catch(e){}
   switchPage('entry');
   $('edSave').disabled = false;  saveBtn.textContent = saveBtnLabel;
