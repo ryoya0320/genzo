@@ -384,3 +384,17 @@ button.secondary{background:var(--surface2);color:var(--text);border-color:var(-
 .theme-row{display:flex;gap:8px;flex-wrap:wrap}
 .theme-btn{flex:1;min-width:70px;background:var(--surface2);color:var(--text);border:2px solid var(--border);border-radius:12px;padding:12px 6px;font-size:14px;cursor:pointer}
 .theme-btn.sel{border-color:#c86bff;font-weight:700}
+
+/* 明るいテーマの文字コントラスト改善 */
+html[data-theme="light"]{--text:#0b0b0e;--muted:#4c4c55}
+html[data-theme="pink"]{--text:#2a0716;--muted:#7e3355}
+html[data-theme="blue"]{--text:#071a2c;--muted:#33566e}
+.entry-body{color:var(--text)}
+.topbar-room{color:var(--muted)}
+.cal-dow{color:var(--muted)}
+.chat-meta{color:var(--muted)}
+/* 背景写真 */
+#bgLayer{position:fixed;inset:0;z-index:-1;background-size:cover;background-position:center;background-repeat:no-repeat;display:none}
+html[data-bgimg="1"] body{background:transparent}
+html[data-bgimg="1"] #view-main{background:transparent}
+html[data-bgimg="1"] .topbar{background:transparent}

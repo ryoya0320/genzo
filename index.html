@@ -9,9 +9,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261208o">
+<link rel="stylesheet" href="style.css?v=20261208p">
 </head>
 <body>
+<div id="bgLayer"></div>
 
 <!-- ログイン画面 -->
 <section id="view-splash" class="view">
@@ -210,6 +211,10 @@
           <button class="theme-btn" data-theme-value="blue">💧 ブルー</button>
         </div>
         <p class="muted">アプリの色合いを選べます。</p>
+        <p class="muted" id="bgPhotoState">背景：写真なし</p>
+        <button id="bgPhotoBtn" class="secondary">背景に写真を設定</button>
+        <input id="bgPhotoFile" type="file" accept="image/*" class="hidden">
+        <button id="bgPhotoClear" class="secondary">背景の写真をやめる</button>
       </div>
       <div class="card">
         <h3>⚙️ その他</h3>
@@ -256,6 +261,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261208o"></script>
+<script src="app.js?v=20261208p"></script>
 </body>
 </html>

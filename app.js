@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-08-diary42';
+const APP_VERSION = '2026-12-08-diary43';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -27,9 +27,9 @@ function showToast(msg){
 
 /* ---------- 状態 ---------- */
 const LS_KEY = 'genzo_state_v1';
-let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'dark', room:'', entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
+let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'dark', bgImage:'', room:'', entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
 function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
-function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', avatar:j.avatar||'', birth:j.birth||'', theme:j.theme||'dark', room:j.room||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}, reminders:j.reminders||{}, typing:j.typing||{}}; S = Object.assign(S, keep); } }catch(e){} }
+function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', avatar:j.avatar||'', birth:j.birth||'', theme:j.theme||'dark', bgImage:j.bgImage||'', room:j.room||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}, reminders:j.reminders||{}, typing:j.typing||{}}; S = Object.assign(S, keep); } }catch(e){} }
 function myName(){ const m = S.members && S.members[S.uid]; return (m && m.name) || S.name || (S.email ? S.email.split('@')[0] : 'あなた'); }
 function partnerUid(){
   const ms = S.members || {}; let best = '', bestSeen = -1;
@@ -110,13 +110,13 @@ async function restoreRoomByUid(){
 
 async function saveUserProfile(){
   if(!db || !S.uid) return;
-  try{ await db.collection('users').doc(S.uid).set({name: S.name || '', avatar: S.avatar || '', birth: S.birth || '', theme: S.theme || 'dark', email: S.email || '', updatedAt: Date.now()}, {merge: true}); }catch(e){ /* ルール未反映でもアプリは続行 */ }
+  try{ await db.collection('users').doc(S.uid).set({name: S.name || '', avatar: S.avatar || '', birth: S.birth || '', theme: S.theme || 'dark', bgImage: S.bgImage || '', email: S.email || '', updatedAt: Date.now()}, {merge: true}); }catch(e){ /* ルール未反映でもアプリは続行 */ }
 }
 async function loadUserProfile(){
   if(!db || !S.uid) return;
   try{
     const snap = await db.collection('users').doc(S.uid).get();
-    if(snap.exists){ const d = snap.data() || {}; if(d.name) S.name = d.name; if(d.avatar) S.avatar = d.avatar; if(d.birth) S.birth = d.birth; if(d.theme) S.theme = d.theme; saveLocal(); }
+    if(snap.exists){ const d = snap.data() || {}; if(d.name) S.name = d.name; if(d.avatar) S.avatar = d.avatar; if(d.birth) S.birth = d.birth; if(d.theme) S.theme = d.theme; if(d.bgImage) S.bgImage = d.bgImage; saveLocal(); }
   }catch(e){ /* 読めなくても手元の情報で続行 */ }
 }
 const THEME_COLORS = {dark: '#000000', light: '#f2f2f7', pink: '#fff5f8', blue: '#edf3fa'};
@@ -126,6 +126,19 @@ function applyTheme(){
   const mc = document.querySelector('meta[name="theme-color"]');
   if(mc) mc.setAttribute('content', THEME_COLORS[t] || '#000000');
   document.querySelectorAll('.theme-btn').forEach(b => b.classList.toggle('sel', b.dataset.themeValue === t));
+}
+function applyBg(){
+  const layer = $('bgLayer'); if(!layer) return;
+  if(S.bgImage){
+    layer.style.backgroundImage = 'url(' + S.bgImage + ')';
+    layer.style.display = 'block';
+    document.documentElement.setAttribute('data-bgimg', '1');
+  }else{
+    layer.style.backgroundImage = '';
+    layer.style.display = 'none';
+    document.documentElement.removeAttribute('data-bgimg');
+  }
+  const st = $('bgPhotoState'); if(st) st.textContent = S.bgImage ? '背景：写真を設定中' : '背景：写真なし';
 }
 function hasProfile(){ return !!(S.name && S.name.trim()); }
 function showProfileView(){
@@ -1083,7 +1096,21 @@ function init(){
   const crb = $('createRoomBtn'); if(crb) crb.onclick = () => createRoomFromSettings().catch(() => showToast('作れませんでした'));
   const rrb = $('recreateRoomBtn'); if(rrb) rrb.onclick = () => { if(confirm('新しい部屋を作り直しますか？\n今の部屋の日記・写真・チャットは全部消えます。')) createRoomFromSettings().catch(() => showToast('作れませんでした')); };
   const jrb = $('joinRoomBtn'); if(jrb) jrb.onclick = async () => { const ok = await joinRoom(($('joinCodeInput').value || '')); if(ok) renderRoomSettings(); else { const m = $('roomSettingsMsg'); if(m) m.textContent = '参加できませんでした。コードを確認してね'; } };
-  applyTheme();
+  applyTheme(); applyBg();
+  const bpb = $('bgPhotoBtn'); if(bpb) bpb.onclick = () => { const f = $('bgPhotoFile'); if(f) f.click(); };
+  const bpf = $('bgPhotoFile');
+  if(bpf) bpf.onchange = async e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if(!f) return;
+    try{
+      const {img, url} = await loadImageFromFile(f);
+      S.bgImage = drawScaled(img, 1080, 0.8);
+      try{ URL.revokeObjectURL(url); }catch(e2){}
+      saveLocal(); saveUserProfile(); applyBg();
+      showToast('背景を設定したよ');
+    }catch(err){ showToast('設定できませんでした'); }
+  };
+  const bpc = $('bgPhotoClear'); if(bpc) bpc.onclick = () => { S.bgImage = ''; saveLocal(); saveUserProfile(); applyBg(); showToast('背景をやめたよ'); };
   document.querySelectorAll('.theme-btn').forEach(b => b.addEventListener('click', () => {
     S.theme = b.dataset.themeValue || 'dark';
     saveLocal(); saveUserProfile(); applyTheme();
@@ -1199,7 +1226,7 @@ function init(){
       await new Promise(r => setTimeout(r, wait));
       if(user){
         S.uid = user.uid; S.email = user.email || ''; saveLocal();
-        await loadUserProfile(); applyTheme();
+        await loadUserProfile(); applyTheme(); applyBg(); applyBg();
         if(!hasProfile()){ showProfileView(); }
         else if(S.room){ enterMain(); }
         else if(pendingInvite){ const ok = await joinRoom(pendingInvite); if(!ok) enterMain(); }
