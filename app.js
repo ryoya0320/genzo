@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-07-diary24';
+const APP_VERSION = '2026-12-07-diary25';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -158,6 +158,7 @@ function startSync(){
     applyRemoteRoom(snap.data() || {});
   }, err => { console.warn('sync error', err); });
   entriesUnsub = entriesRef().orderBy('date', 'desc').onSnapshot(snap => {
+    entriesLoaded = true;
     S.entries = snap.docs.map(d => Object.assign({id: d.id}, d.data())).filter(e => !e.hidden);
     S.entries.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
     renderTimeline(); renderCalendar(); renderGrid();
@@ -302,6 +303,7 @@ function sendPushToPartner(title, body){
 const OWNER_EMAIL = 'r3815027@gmail.com';
 let appConfig = {maintenance: false, message: ''};
 let banConfig = {uids: [], rooms: [], uidUntil: {}};
+let configLoaded = false, bansLoaded = false;
 let configWatchStarted = false;
 function isOwner(){ return (S.email || '').toLowerCase() === OWNER_EMAIL; }
 function isBanned(){
@@ -313,6 +315,7 @@ function isBanned(){
 }
 function applyAccessState(){
   const el = $('blockScreen'); if(!el) return;
+  if(!configLoaded || !bansLoaded){ el.classList.add('hidden'); return; }
   const banned = isBanned();
   const maintOn = !!appConfig.maintenance && !isOwner();
   if(banned){
@@ -333,11 +336,13 @@ function startConfigWatch(){
   db.collection('config').doc('diary').onSnapshot(snap => {
     const d = snap.exists ? (snap.data() || {}) : {};
     appConfig = {maintenance: !!d.maintenance, message: d.message || ''};
+    configLoaded = true;
     applyAccessState();
   }, () => {});
   db.collection('config').doc('diaryBans').onSnapshot(snap => {
     const d = snap.exists ? (snap.data() || {}) : {};
     banConfig = {uids: Array.isArray(d.uids) ? d.uids : [], rooms: Array.isArray(d.rooms) ? d.rooms : [], uidUntil: (d.uidUntil && typeof d.uidUntil === 'object' && !Array.isArray(d.uidUntil)) ? d.uidUntil : {}};
+    bansLoaded = true;
     applyAccessState();
   }, () => {});
 }
@@ -416,7 +421,9 @@ const entryById = id => S.entries.find(e => e.id === id);
 function renderTimeline(){
   const el = $('timeline'); if(!el) return;
   if(!S.entries.length){
-    el.innerHTML = '<div class="card"><p class="muted">まだ日記がないよ。<br>下の＋ボタンから、最初の日記を書いてね。</p></div>';
+    el.innerHTML = entriesLoaded
+      ? '<div class="card"><p class="muted">まだ日記がないよ。<br>下の＋ボタンから、最初の日記を書いてね。</p></div>'
+      : '<div class="card"><p class="muted">読み込み中…</p></div>';
     return;
   }
   el.innerHTML = S.entries.map(e => {
@@ -523,7 +530,10 @@ async function saveEntry(){
   const tags = [...new Set($('edTags').value.split(/[,、]/).map(t => t.trim()).filter(Boolean))];
   if(!body && !title && !editorState.photos.length){ $('edMsg').textContent = '本文か写真を入れてね'; return; }
   const data = {date, title, body, mood: getMood(), tags, photos: editorState.photos.slice(), updatedAt: Date.now(), hidden: false};
-  $('edSave').disabled = true;
+  const saveBtn = $('edSave');
+  saveBtn.disabled = true;
+  const saveBtnLabel = saveBtn.textContent;
+  saveBtn.textContent = '保存中…';
   let savedId = null;
   try{
     // 部屋ドキュメントが無い状態だと保存に失敗することがあるので、先に確保する
@@ -548,7 +558,8 @@ async function saveEntry(){
   if(!editorState.id){ try{ sendPushToPartner('film', '📖 ' + myName() + ' が日記を書いたよ（' + dateLabel(date) + '）'); }catch(e){} }
   try{ renderEntryDetail(); }catch(e){}
   switchPage('entry');
-  $('edSave').disabled = false;
+  $('edSave').disabled = false;  saveBtn.textContent = saveBtnLabel;
+  saveBtn.disabled = false;
 }
 
 /* ---------- カレンダー ---------- */
@@ -656,6 +667,7 @@ function renderAll(){
 
 
 /* ---------- チャット ---------- */
+let entriesLoaded = false;
 let chatMessages = [];
 let chatUnsub = null;
 function fmtChatTime(ts){
