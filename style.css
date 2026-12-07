@@ -418,3 +418,9 @@ html[data-bgimg="1"] #page-chat,html[data-bgimg="1"] #page-chat.active,html[data
 .bgcrop-zoom{margin-top:14px}
 .bgcrop-zoom span{color:#ccc}
 #bgCrop input[type="range"]{width:100%}
+
+/* 見やすさ追加修正：スプラッシュ文字・丸ボタン・相手の吹き出し */
+.splash-logo{color:var(--text)}
+.round-btn{background:var(--surface2);color:var(--text);border-color:var(--border)}
+html[data-theme="light"] .chat-row.partner .bubble,html[data-theme="pink"] .chat-row.partner .bubble,html[data-theme="blue"] .chat-row.partner .bubble{background:#ffffff;color:#101014}
+html[data-theme="light"] .bubble-reactions,html[data-theme="pink"] .bubble-reactions,html[data-theme="blue"] .bubble-reactions{background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
