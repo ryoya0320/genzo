@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-07-diary1';
+const APP_VERSION = '2026-12-07-diary2';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -177,7 +177,7 @@ function touchMember(force){
   pushFields({members: S.members});
 }
 function renderHeader(){
-  const el = $('partnerInitial'); if(el) el.textContent = (partnerName() || '？').slice(0, 1);
+  const el = $('partnerInitial'); if(el) el.textContent = partnerUid() ? (partnerName() || '？').slice(0, 1) : '🎞';
   const pn = $('partnerNameText'); if(pn) pn.textContent = partnerName();
 }
 
@@ -473,23 +473,24 @@ async function saveEntry(){
   if(!body && !title && !editorState.photos.length){ $('edMsg').textContent = '本文か写真を入れてね'; return; }
   const data = {date, title, body, mood: getMood(), tags, photos: editorState.photos.slice(), updatedAt: Date.now(), hidden: false};
   $('edSave').disabled = true;
+  let savedId = null;
   try{
+    // 部屋ドキュメントが無い状態だと保存に失敗することがあるので、先に確保する
+    await roomRef().set({updatedAt: Date.now()}, {merge: true});
     if(editorState.id){
       await entriesRef().doc(editorState.id).set(data, {merge: true});
-      currentEntryId = editorState.id;
-      showToast('保存したよ');
-      renderEntryDetail();
-      switchPage('entry');
+      savedId = editorState.id;
     }else{
       data.by = S.uid; data.authorName = myName(); data.createdAt = Date.now();
       const ref = await entriesRef().add(data);
-      currentEntryId = ref.id;
-      showToast('保存したよ');
-      sendPushToPartner('film', '📖 ' + myName() + ' が日記を書いたよ（' + dateLabel(date) + '）');
-      renderEntryDetail();
-      switchPage('entry');
+      savedId = ref.id;
     }
-  }catch(e){ console.warn('save failed', e); $('edMsg').textContent = '保存できませんでした（' + ((e && e.code) || 'error') + '）'; }
+  }catch(e){ console.warn('save failed', e); $('edMsg').textContent = '保存できませんでした（' + ((e && e.code) || 'error') + '）'; $('edSave').disabled = false; return; }
+  currentEntryId = savedId;
+  showToast('保存したよ');
+  if(!editorState.id){ try{ sendPushToPartner('film', '📖 ' + myName() + ' が日記を書いたよ（' + dateLabel(date) + '）'); }catch(e){} }
+  try{ renderEntryDetail(); }catch(e){}
+  switchPage('entry');
   $('edSave').disabled = false;
 }
 
