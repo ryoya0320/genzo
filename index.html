@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261208c">
+<link rel="stylesheet" href="style.css?v=20261208d">
 </head>
 <body>
 
@@ -136,22 +136,34 @@
     <section class="page" id="page-more">
       <div class="card">
         <h3>👤 プロフィール</h3>
+        <div class="avatar-row">
+          <div class="chat-ava lg" id="myAvatarPreview">？</div>
+          <button id="changeAvatar" class="secondary">アイコンを変更</button>
+          <input id="avatarFile" type="file" accept="image/*" class="hidden">
+        </div>
         <label class="fld"><span>あなたの名前</span><input id="moreName" type="text" maxlength="20"></label>
         <button id="saveName" class="secondary">名前を保存</button>
         <p class="muted">相手：<span id="partnerNameText">—</span></p>
         <p class="muted">ログイン中：<span id="myEmailText">—</span></p>
       </div>
       <div class="card">
+        <h3>🔐 個人情報</h3>
+        <div id="accountForms">
+          <label class="fld"><span>新しいメールアドレス</span><input id="newEmail" type="email" autocomplete="email"></label>
+          <button id="changeEmail" class="secondary">メールアドレスを変更</button>
+          <p class="muted">確認メールが届くので、そのリンクを開くと変更が完了します。</p>
+          <label class="fld"><span>今のパスワード</span><input id="curPass" type="password" autocomplete="current-password"></label>
+          <label class="fld"><span>新しいパスワード（6文字以上）</span><input id="newPass" type="password" autocomplete="new-password"></label>
+          <button id="changePass" class="secondary">パスワードを変更</button>
+          <p id="accountMsg" class="muted"></p>
+        </div>
+        <p class="muted hidden" id="googleAccountNote">Googleでログイン中です。メールアドレスとパスワードの変更はGoogle側で行ってください。</p>
+      </div>
+      <div class="card">
         <h3>🔗 部屋の共有</h3>
         <p class="muted">部屋コード：<b id="shareCode">—</b></p>
         <button id="copyInvite" class="secondary">招待リンクをコピー</button>
         <p id="shareMsg" class="muted"></p>
-      </div>
-      <div class="card">
-        <h3>🎞 filmからの取り込み</h3>
-        <p class="muted">前の film で現像したアルバムを、日記として取り込めます（同じ部屋コードのもの）。</p>
-        <button id="importFilm" class="secondary">現像済みフィルムを取り込む</button>
-        <p id="importMsg" class="muted"></p>
       </div>
       <div class="card">
         <h3>🔔 通知</h3>
@@ -206,6 +218,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261208c"></script>
+<script src="app.js?v=20261208d"></script>
 </body>
 </html>

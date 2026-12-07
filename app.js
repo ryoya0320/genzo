@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-07-diary30';
+const APP_VERSION = '2026-12-07-diary31';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -206,12 +206,23 @@ function touchMember(force){
   const cur = (S.members || {})[S.uid] || {};
   if(!force && cur.name === myName() && now - (cur.lastSeen || 0) < 60000 && now - lastTouchAt < 60000) return;
   lastTouchAt = now;
-  S.members[S.uid] = {email: S.email, name: myName(), lastSeen: now};
+  S.members[S.uid] = Object.assign({}, cur, {email: S.email, name: myName(), lastSeen: now});
   saveLocal();
   pushFields({members: S.members});
 }
+function avatarOf(uid){ const m = uid && S.members ? S.members[uid] : null; return (m && m.avatar) || ''; }
+function avaInner(uid, name){
+  const a = avatarOf(uid);
+  if(a) return '<img src="' + a + '" alt="">';
+  return esc(uid ? (name || '？').slice(0, 1) : '🎞');
+}
+function refreshAvatars(){
+  const el = $('partnerInitial'); if(el) el.innerHTML = avaInner(partnerUid(), partnerName());
+  const mp = $('myAvatarPreview'); if(mp) mp.innerHTML = avaInner(S.uid, myName());
+  const ca = $('chatPartnerAva'); if(ca) ca.innerHTML = avaInner(partnerUid(), partnerName());
+}
 function renderHeader(){
-  const el = $('partnerInitial'); if(el) el.textContent = partnerUid() ? (partnerName() || '？').slice(0, 1) : '🎞';
+  refreshAvatars();
   const pn = $('partnerNameText'); if(pn) pn.textContent = partnerName();
 }
 
@@ -298,6 +309,25 @@ async function postPush(subscription, title, body){
 function sendPushToPartner(title, body){
   const sub = partnerPushSubscription(); if(!sub) return;
   postPush(sub, title, body).catch(() => {});
+}
+
+function isGoogleUser(){
+  const u = auth && auth.currentUser;
+  return !!u && (u.providerData || []).some(p => p.providerId === 'google.com');
+}
+async function reauthWithPassword(pass){
+  const u = auth.currentUser;
+  const cred = firebase.auth.EmailAuthProvider.credential(u.email, pass);
+  await u.reauthenticateWithCredential(cred);
+}
+function authErrText(err){
+  const c = err && err.code ? err.code : '';
+  if(c === 'auth/wrong-password' || c === 'auth/invalid-credential') return '今のパスワードが違うみたい';
+  if(c === 'auth/invalid-email') return 'メールアドレスの形式が違うみたい';
+  if(c === 'auth/email-already-in-use') return 'そのメールアドレスは既に使われています';
+  if(c === 'auth/weak-password') return 'パスワードが弱いみたい。もっと長くしてね';
+  if(c === 'auth/requires-recent-login') return '「今のパスワード」を入れてから、もう一度押してね';
+  return 'できませんでした（' + (c || 'エラー') + '）';
 }
 
 /* ---------- 管理設定（メンテナンス・BAN） ---------- */
@@ -681,7 +711,7 @@ function fmtChatTime(ts){
 }
 function renderChat(){
   const box = $('chatMsgs'); if(!box) return;
-  const ava = $('chatPartnerAva'); if(ava) ava.textContent = partnerUid() ? partnerName().slice(0, 1) : '🎞';
+  const ava = $('chatPartnerAva'); if(ava) ava.innerHTML = avaInner(partnerUid(), partnerName());
   const nm = $('chatPartnerName'); if(nm) nm.textContent = partnerName();
   if(!chatMessages.length){
     box.innerHTML = '<p class="muted center" style="margin-top:24px">まだメッセージがないよ。最初のメッセージを送ってみてね。</p>';
@@ -698,7 +728,7 @@ function renderChat(){
     if(mine){
       return '<div class="chat-row me"><div class="chat-meta">' + (pRead >= (m.ts || 0) ? '<span>既読</span>' : '') + '<span>' + fmtChatTime(m.ts) + '</span></div>' + bub + '</div>';
     }
-    return '<div class="chat-row partner"><div class="chat-ava sm">' + esc(partnerUid() ? partnerName().slice(0, 1) : '🎞') + '</div>' + bub +
+    return '<div class="chat-row partner"><div class="chat-ava sm">' + avaInner(partnerUid(), partnerName()) + '</div>' + bub +
       '<div class="chat-meta"><span>' + fmtChatTime(m.ts) + '</span></div></div>';
   }).join('');
 }
@@ -722,7 +752,7 @@ function renderTyping(){
   const fresh = !!ts && (Date.now() - ts < 4500);
   el.classList.toggle('hidden', !fresh);
   if(fresh){
-    const ava = $('chatTypingAva'); if(ava) ava.textContent = partnerName().slice(0, 1);
+    const ava = $('chatTypingAva'); if(ava) ava.innerHTML = avaInner(partnerUid(), partnerName());
     if($('page-chat') && $('page-chat').classList.contains('active')) scrollChatBottom();
   }
 }
@@ -867,7 +897,6 @@ function init(){
   $('edPhotoInput').addEventListener('change', e => onEdPhotoFiles(e.target.files));
   $('edSave').onclick = saveEntry;
   $('edCancel').onclick = () => { if(editorState.id){ currentEntryId = editorState.id; renderEntryDetail(); switchPage('entry'); } else switchPage('home'); };
-  $('importFilm').onclick = importFilm;
   $('viewerClose').onclick = () => $('viewer').classList.add('hidden');
   $('viewerPrev').onclick = () => { if(viewerList.length){ viewerIdx = (viewerIdx - 1 + viewerList.length) % viewerList.length; showViewerPhoto(); } };
   $('viewerNext').onclick = () => { if(viewerList.length){ viewerIdx = (viewerIdx + 1) % viewerList.length; showViewerPhoto(); } };
@@ -886,6 +915,57 @@ function init(){
     card.classList.add('acc');
     h.addEventListener('click', () => card.classList.toggle('open'));
   });
+  const cav = $('changeAvatar'); if(cav) cav.onclick = () => { const f = $('avatarFile'); if(f) f.click(); };
+  const avf = $('avatarFile');
+  if(avf) avf.onchange = async e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if(!f) return;
+    try{
+      const {img, url} = await loadImageFromFile(f);
+      const dataUrl = drawScaled(img, 192, 0.85);
+      try{ URL.revokeObjectURL(url); }catch(e2){}
+      S.members[S.uid] = Object.assign({}, (S.members || {})[S.uid] || {}, {avatar: dataUrl});
+      saveLocal();
+      await pushFields({members: S.members});
+      refreshAvatars(); renderChat();
+      showToast('アイコンを変更したよ');
+    }catch(err){ showToast('変更できませんでした'); }
+  };
+  const gNote = $('googleAccountNote'), aForms = $('accountForms');
+  if(gNote && aForms && isGoogleUser()){ aForms.classList.add('hidden'); gNote.classList.remove('hidden'); }
+  const cem = $('changeEmail');
+  if(cem) cem.onclick = async () => {
+    const ne = ($('newEmail').value || '').trim();
+    const msg = $('accountMsg');
+    if(!ne){ msg.textContent = '新しいメールアドレスを入れてね'; return; }
+    try{
+      await auth.currentUser.verifyBeforeUpdateEmail(ne);
+      msg.textContent = '確認メールを送ったよ。メール内のリンクを開くと変更が完了します。';
+    }catch(err){
+      if(err && err.code === 'auth/requires-recent-login'){
+        const cp = ($('curPass').value || '');
+        if(!cp){ msg.textContent = '「今のパスワード」を入れてから、もう一度押してね'; return; }
+        try{
+          await reauthWithPassword(cp);
+          await auth.currentUser.verifyBeforeUpdateEmail(ne);
+          msg.textContent = '確認メールを送ったよ。メール内のリンクを開くと変更が完了します。';
+        }catch(e2){ msg.textContent = authErrText(e2); }
+      } else msg.textContent = authErrText(err);
+    }
+  };
+  const cps = $('changePass');
+  if(cps) cps.onclick = async () => {
+    const cp = ($('curPass').value || ''), np = ($('newPass').value || '');
+    const msg = $('accountMsg');
+    if(!cp){ msg.textContent = '今のパスワードを入れてね'; return; }
+    if(np.length < 6){ msg.textContent = '新しいパスワードは6文字以上にしてね'; return; }
+    try{
+      await reauthWithPassword(cp);
+      await auth.currentUser.updatePassword(np);
+      $('curPass').value = ''; $('newPass').value = '';
+      msg.textContent = 'パスワードを変更したよ';
+    }catch(err){ msg.textContent = authErrText(err); }
+  };
   const cbk = $('chatBack'); if(cbk) cbk.onclick = () => switchPage('home');
   const cmb = $('cmBackdrop'); if(cmb) cmb.onclick = closeChatMenu;
   const cmc = $('cmCancel'); if(cmc) cmc.onclick = closeChatMenu;
