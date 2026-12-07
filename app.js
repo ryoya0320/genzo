@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-07-diary16';
+const APP_VERSION = '2026-12-07-diary17';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -46,6 +46,7 @@ try{
 }catch(e){ console.warn('firebase init failed', e); }
 const roomRef = () => db.collection('diaryrooms').doc(S.room);
 const entriesRef = () => roomRef().collection('entries');
+const messagesRef = () => roomRef().collection('messages');
 
 const bootAt = Date.now();
 
@@ -59,7 +60,7 @@ function switchPage(name){
   document.querySelector('main').scrollTop = 0;
   if(name === 'home') renderTimeline();
   if(name === 'cal') renderCalendar();
-  if(name === 'grid') renderGrid();
+  if(name === 'chat'){ renderChat(); scrollChatBottom(); }
 }
 
 /* ---------- 認証 ---------- */
@@ -157,10 +158,16 @@ function startSync(){
       if(currentEntryId) renderEntryDetail();
     }catch(e2){ console.warn('entries fetch failed', e2); }
   });
+  chatUnsub = messagesRef().orderBy('ts', 'asc').limitToLast(300).onSnapshot(snap => {
+    chatMessages = snap.docs.map(d => Object.assign({id: d.id}, d.data()));
+    renderChat();
+    if($('page-chat') && $('page-chat').classList.contains('active')) scrollChatBottom();
+  }, err => { console.warn('chat sync error', err); });
 }
 function stopSync(){
   if(unsub){ try{ unsub(); }catch(e){} unsub = null; }
   if(entriesUnsub){ try{ entriesUnsub(); }catch(e){} entriesUnsub = null; }
+  if(chatUnsub){ try{ chatUnsub(); }catch(e){} chatUnsub = null; }
   syncStarted = false;
 }
 function applyRemoteRoom(d){
@@ -634,6 +641,53 @@ function renderAll(){
   renderTimeline(); renderCalendar(); renderGrid();
 }
 
+
+/* ---------- チャット ---------- */
+let chatMessages = [];
+let chatUnsub = null;
+function partnerName(){
+  const pid = partnerUid();
+  const m = pid && S.members ? S.members[pid] : null;
+  return (m && m.name) || 'パートナー';
+}
+function fmtChatTime(ts){
+  const d = new Date(ts || 0); const p = n => String(n).padStart(2, '0');
+  return p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function renderChat(){
+  const box = $('chatMsgs'); if(!box) return;
+  const ava = $('chatPartnerAva'); if(ava) ava.textContent = partnerUid() ? partnerName().slice(0, 1) : '🎞';
+  const nm = $('chatPartnerName'); if(nm) nm.textContent = partnerName();
+  if(!chatMessages.length){
+    box.innerHTML = '<p class="muted center" style="margin-top:24px">まだメッセージがないよ。最初のメッセージを送ってみてね。</p>';
+    return;
+  }
+  box.innerHTML = chatMessages.map(m => {
+    const mine = m.by === S.uid;
+    const avaHtml = mine ? '' : '<div class="chat-ava sm">' + esc(partnerUid() ? partnerName().slice(0, 1) : '🎞') + '</div>';
+    return '<div class="chat-row ' + (mine ? 'me' : 'partner') + '">' + avaHtml +
+      '<div class="bubble" data-mid="' + esc(m.id) + '" data-mine="' + (mine ? '1' : '0') + '">' + esc(m.text || '') + '</div>' +
+      '<div class="chat-time">' + fmtChatTime(m.ts) + '</div></div>';
+  }).join('');
+}
+function scrollChatBottom(){
+  const box = $('chatMsgs'); if(!box) return;
+  requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
+}
+async function sendChat(){
+  const inp = $('chatInput'); if(!inp) return;
+  const text = inp.value.trim(); if(!text || !S.room) return;
+  inp.value = '';
+  try{
+    await messagesRef().add({text: text, by: S.uid, name: myName(), ts: Date.now()});
+    const sub = partnerPushSubscription();
+    if(sub) postPush(sub, 'film', '💬 ' + myName() + '：' + text.slice(0, 80));
+  }catch(e){ showToast('送れませんでした'); inp.value = text; }
+}
+async function deleteChatMessage(id){
+  try{ await messagesRef().doc(id).delete(); }catch(e){ showToast('削除できませんでした'); }
+}
+
 /* ---------- 自動更新 ---------- */
 async function checkAppUpdate(){
   try{
@@ -713,6 +767,19 @@ function init(){
     catch(e){ $('shareMsg').textContent = link; }
   };
   $('pushEnable').onclick = enablePush;
+  const cs = $('chatSend'); if(cs) cs.onclick = sendChat;
+  const ci = $('chatInput');
+  if(ci) ci.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); sendChat(); } });
+  const cm = $('chatMsgs');
+  if(cm){
+    cm.addEventListener('contextmenu', e => { e.preventDefault(); });
+    let pressTimer = null;
+    cm.addEventListener('pointerdown', e => {
+      const b = e.target.closest('.bubble'); if(!b || b.dataset.mine !== '1') return;
+      pressTimer = setTimeout(() => { if(confirm('このメッセージを削除する？')) deleteChatMessage(b.dataset.mid); }, 550);
+    });
+    ['pointerup','pointerleave','pointercancel'].forEach(ev => cm.addEventListener(ev, () => { if(pressTimer){ clearTimeout(pressTimer); pressTimer = null; } }));
+  }
   const rt = $('reminderToggle');
   if(rt) rt.onclick = () => {
     const r = myReminder();
