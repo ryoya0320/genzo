@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-07-diary29';
+const APP_VERSION = '2026-12-07-diary30';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -452,6 +452,9 @@ function openEntry(id){
 function renderEntryDetail(){
   const e = entryById(currentEntryId);
   const box = $('entryDetail'); if(!box) return;
+  const mineEntry = !!e && e.by === S.uid;
+  const eb = $('entryEdit'); if(eb) eb.classList.toggle('hidden', !mineEntry);
+  const db = $('entryDelete'); if(db) db.classList.toggle('hidden', !mineEntry);
   if(!e){ box.innerHTML = '<p class="muted">この日記は見つかりませんでした</p>'; return; }
   const photos = (e.photos || []).map((pid, i) => '<img class="dt-photo" data-photo="' + i + '" data-thumb="' + esc(pid) + '" alt="">').join('');
   box.innerHTML =
@@ -471,6 +474,7 @@ function renderEntryDetail(){
 
 async function deleteCurrentEntry(){
   const e = entryById(currentEntryId); if(!e) return;
+  if(e.by !== S.uid){ showToast('相手の日記は消せないよ'); return; }
   if(!confirm('この日記を削除しますか？\n写真も一緒に消えます。元に戻せません。')) return;
   const photoIds = (e.photos || []).slice();
   try{ await entriesRef().doc(e.id).delete(); }catch(err){ showToast('削除できませんでした'); return; }
@@ -856,7 +860,7 @@ function init(){
   $('calPrev').onclick = () => { if(calCursor){ calCursor.setMonth(calCursor.getMonth() - 1); renderCalendar(); } };
   $('calNext').onclick = () => { if(calCursor){ calCursor.setMonth(calCursor.getMonth() + 1); renderCalendar(); } };
   $('entryBack').onclick = () => switchPage('home');
-  $('entryEdit').onclick = () => { const e = entryById(currentEntryId); if(e) openEditor(e); };
+  $('entryEdit').onclick = () => { const e = entryById(currentEntryId); if(e && e.by === S.uid) openEditor(e); };
   $('entryDelete').onclick = deleteCurrentEntry;
   document.querySelectorAll('#moodRow .mood').forEach(b => b.onclick = () => setMood(b.dataset.mood || ''));
   $('edAddPhoto').onclick = () => $('edPhotoInput').click();
@@ -874,6 +878,14 @@ function init(){
     catch(e){ $('shareMsg').textContent = link; }
   };
   $('pushEnable').onclick = enablePush;
+  document.querySelectorAll('#page-more .card').forEach(card => {
+    const h = card.querySelector('h3'); if(!h) return;
+    const body = document.createElement('div'); body.className = 'acc-body';
+    [...card.childNodes].forEach(n => { if(n !== h) body.appendChild(n); });
+    card.appendChild(body);
+    card.classList.add('acc');
+    h.addEventListener('click', () => card.classList.toggle('open'));
+  });
   const cbk = $('chatBack'); if(cbk) cbk.onclick = () => switchPage('home');
   const cmb = $('cmBackdrop'); if(cmb) cmb.onclick = closeChatMenu;
   const cmc = $('cmCancel'); if(cmc) cmc.onclick = closeChatMenu;
