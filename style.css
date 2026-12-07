@@ -398,3 +398,23 @@ html[data-theme="blue"]{--text:#071a2c;--muted:#33566e}
 html[data-bgimg="1"] body{background:transparent}
 html[data-bgimg="1"] #view-main{background:transparent}
 html[data-bgimg="1"] .topbar{background:transparent}
+
+/* チャット欄もテーマに合わせる＋スプラッシュの透け対策 */
+html{background:var(--bg)}
+#view-splash{background:var(--bg)}
+#page-chat{background:var(--bg)}
+#page-chat.active{background:var(--bg)}
+.chat-bar{background:var(--bg)}
+.chat-back{color:var(--text)}
+html[data-bgimg="1"] #page-chat,html[data-bgimg="1"] #page-chat.active,html[data-bgimg="1"] .chat-bar{background:transparent}
+/* 背景の範囲選択 */
+#bgCrop{position:fixed;inset:0;z-index:130;background:rgba(0,0,0,.94);display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom))}
+#bgCrop.hidden{display:none}
+.bgcrop-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.bgcrop-bar button{width:auto;margin:0}
+.bgcrop-title{color:#fff;font-weight:700;font-size:15px}
+#bgCropFrame{position:relative;width:100%;overflow:hidden;border-radius:16px;background:#111;touch-action:none;flex:none}
+#bgCropImg{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none}
+.bgcrop-zoom{margin-top:14px}
+.bgcrop-zoom span{color:#ccc}
+#bgCrop input[type="range"]{width:100%}

@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261208p">
+<link rel="stylesheet" href="style.css?v=20261208q">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -255,12 +255,22 @@
     <button class="cm-item" id="cmCancel">キャンセル</button>
   </div>
 </div>
+<div id="bgCrop" class="hidden">
+  <div class="bgcrop-bar">
+    <button id="bgCropCancel" class="secondary">キャンセル</button>
+    <span class="bgcrop-title">背景の範囲を選んでね</span>
+    <button id="bgCropOk" class="primary">決定</button>
+  </div>
+  <div id="bgCropFrame"><img id="bgCropImg" alt=""></div>
+  <label class="fld bgcrop-zoom"><span>拡大・縮小</span><input id="bgCropZoom" type="range" min="1" max="3" step="0.01" value="1"></label>
+  <p class="muted center">写真はドラッグで動かせます</p>
+</div>
 <div id="blockScreen" class="hidden"><div class="block-inner"><div style="font-size:52px">🎞</div><h2 id="blockTitle">メンテナンス中</h2><p id="blockMessage" class="muted"></p></div></div>
 <div id="toast" class="hidden"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261208p"></script>
+<script src="app.js?v=20261208q"></script>
 </body>
 </html>

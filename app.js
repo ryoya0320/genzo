@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-08-diary43';
+const APP_VERSION = '2026-12-08-diary44';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -126,6 +126,55 @@ function applyTheme(){
   const mc = document.querySelector('meta[name="theme-color"]');
   if(mc) mc.setAttribute('content', THEME_COLORS[t] || '#000000');
   document.querySelectorAll('.theme-btn').forEach(b => b.classList.toggle('sel', b.dataset.themeValue === t));
+}
+let bgCropState = null;
+function openBgCrop(img, url){
+  bgCropState = {img: img, url: url, zoom: 1, x: 0, y: 0, base: 1, fw: 0, fh: 0};
+  $('bgCrop').classList.remove('hidden');
+  $('bgCropImg').src = url;
+  $('bgCropZoom').value = '1';
+  requestAnimationFrame(() => {
+    const frame = $('bgCropFrame'); if(!frame || !bgCropState) return;
+    frame.style.width = ''; frame.style.margin = '';
+    let fw = frame.clientWidth;
+    let fh = Math.round(fw * window.innerHeight / Math.max(1, window.innerWidth));
+    const maxH = Math.round(window.innerHeight * 0.64);
+    if(fh > maxH){ fh = maxH; frame.style.width = Math.round(fh * window.innerWidth / Math.max(1, window.innerHeight)) + 'px'; frame.style.margin = '0 auto'; fw = frame.clientWidth; }
+    frame.style.height = fh + 'px';
+    bgCropState.fw = frame.clientWidth; bgCropState.fh = fh;
+    bgCropState.base = Math.max(bgCropState.fw / img.naturalWidth, fh / img.naturalHeight);
+    const sc = bgCropState.base;
+    bgCropState.x = (bgCropState.fw - img.naturalWidth * sc) / 2;
+    bgCropState.y = (fh - img.naturalHeight * sc) / 2;
+    applyBgCropPos();
+  });
+}
+function applyBgCropPos(){
+  const st = bgCropState; if(!st) return;
+  const sc = st.base * st.zoom;
+  const w = st.img.naturalWidth * sc, h = st.img.naturalHeight * sc;
+  st.x = Math.min(0, Math.max(st.fw - w, st.x));
+  st.y = Math.min(0, Math.max(st.fh - h, st.y));
+  const im = $('bgCropImg');
+  im.style.width = w + 'px'; im.style.height = h + 'px';
+  im.style.left = st.x + 'px'; im.style.top = st.y + 'px';
+}
+function closeBgCrop(){
+  const ov = $('bgCrop'); if(ov) ov.classList.add('hidden');
+  if(bgCropState && bgCropState.url){ try{ URL.revokeObjectURL(bgCropState.url); }catch(e){} }
+  bgCropState = null;
+}
+function confirmBgCrop(){
+  const st = bgCropState; if(!st) return;
+  const sc = st.base * st.zoom;
+  const sx = -st.x / sc, sy = -st.y / sc, sw = st.fw / sc, sh = st.fh / sc;
+  const outW = 1080, outH = Math.round(1080 * st.fh / Math.max(1, st.fw));
+  const cv = document.createElement('canvas'); cv.width = outW; cv.height = outH;
+  cv.getContext('2d').drawImage(st.img, sx, sy, sw, sh, 0, 0, outW, outH);
+  S.bgImage = cv.toDataURL('image/jpeg', 0.82);
+  saveLocal(); saveUserProfile(); applyBg();
+  closeBgCrop();
+  showToast('背景を設定したよ');
 }
 function applyBg(){
   const layer = $('bgLayer'); if(!layer) return;
@@ -1104,12 +1153,29 @@ function init(){
     if(!f) return;
     try{
       const {img, url} = await loadImageFromFile(f);
-      S.bgImage = drawScaled(img, 1080, 0.8);
-      try{ URL.revokeObjectURL(url); }catch(e2){}
-      saveLocal(); saveUserProfile(); applyBg();
-      showToast('背景を設定したよ');
-    }catch(err){ showToast('設定できませんでした'); }
+      openBgCrop(img, url);
+    }catch(err){ showToast('画像を選べませんでした'); }
   };
+  const bco = $('bgCropOk'); if(bco) bco.onclick = confirmBgCrop;
+  const bcc = $('bgCropCancel'); if(bcc) bcc.onclick = closeBgCrop;
+  const bcz = $('bgCropZoom');
+  if(bcz) bcz.addEventListener('input', () => {
+    const st = bgCropState; if(!st) return;
+    const old = st.base * st.zoom;
+    const cx = (st.fw / 2 - st.x) / old, cy = (st.fh / 2 - st.y) / old;
+    st.zoom = parseFloat(bcz.value) || 1;
+    const sc = st.base * st.zoom;
+    st.x = st.fw / 2 - cx * sc; st.y = st.fh / 2 - cy * sc;
+    applyBgCropPos();
+  });
+  const bfr = $('bgCropFrame');
+  if(bfr){
+    let drag = null;
+    bfr.addEventListener('pointerdown', e => { if(!bgCropState) return; drag = {x: e.clientX, y: e.clientY, ox: bgCropState.x, oy: bgCropState.y}; try{ bfr.setPointerCapture(e.pointerId); }catch(err){} });
+    bfr.addEventListener('pointermove', e => { if(!drag || !bgCropState) return; bgCropState.x = drag.ox + (e.clientX - drag.x); bgCropState.y = drag.oy + (e.clientY - drag.y); applyBgCropPos(); });
+    bfr.addEventListener('pointerup', () => { drag = null; });
+    bfr.addEventListener('pointercancel', () => { drag = null; });
+  }
   const bpc = $('bgPhotoClear'); if(bpc) bpc.onclick = () => { S.bgImage = ''; saveLocal(); saveUserProfile(); applyBg(); showToast('背景をやめたよ'); };
   document.querySelectorAll('.theme-btn').forEach(b => b.addEventListener('click', () => {
     S.theme = b.dataset.themeValue || 'dark';
