@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-08-diary46';
+const APP_VERSION = '2026-12-08-diary47';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -548,6 +548,9 @@ function startConfigWatch(){
   db.collection('config').doc('diary').onSnapshot(snap => {
     const d = snap.exists ? (snap.data() || {}) : {};
     appConfig = {maintenance: !!d.maintenance, message: d.message || ''};
+    eventConfig = {events: Array.isArray(d.events) ? d.events : [], hidden: Array.isArray(d.hiddenEvents) ? d.hiddenEvents : []};
+    calEventsCache = {year: 0, map: null};
+    try{ renderCalendar(); }catch(e){}
     configLoaded = true;
     applyAccessState();
   }, () => {});
@@ -783,6 +786,7 @@ async function saveEntry(){
   saveBtn.disabled = false;
 }
 
+let eventConfig = {events: [], hidden: []};
 let calEventsCache = {year: 0, map: null};
 function calendarEvents(y){
   if(calEventsCache.year === y && calEventsCache.map) return calEventsCache.map;
@@ -817,6 +821,19 @@ function calendarEvents(y){
   add('03-' + pad2(sf), '🌸', '春分の日');
   const af = Math.floor(23.2488 + 0.242194 * (y - 1980)) - Math.floor((y - 1980) / 4);
   add('09-' + pad2(af), '🍂', '秋分の日');
+  if(eventConfig.hidden && eventConfig.hidden.length){
+    map.forEach((arr, ds) => {
+      const f = arr.filter(ev => eventConfig.hidden.indexOf(ev.label) < 0);
+      if(f.length) map.set(ds, f); else map.delete(ds);
+    });
+  }
+  (eventConfig.events || []).forEach(ev => {
+    if(ev && /^\d{2}-\d{2}$/.test(ev.date || '') && ev.label){
+      const ds = y + '-' + ev.date;
+      if(!map.has(ds)) map.set(ds, []);
+      map.get(ds).push({icon: ev.icon || '📌', label: ev.label});
+    }
+  });
   calEventsCache = {year: y, map: map};
   return map;
 }

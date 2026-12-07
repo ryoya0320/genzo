@@ -18,6 +18,7 @@ let roomsData = []; // [{code, data}]
 let roomEntries = {}; // code -> entries[]
 let bans = {uids: [], rooms: [], uidUntil: {}};
 let maint = {maintenance: false, message: ''};
+let evCfg = {events: [], hiddenEvents: []};
 let currentRoom = null;
 
 auth.onAuthStateChanged(async user => {
@@ -61,8 +62,10 @@ async function loadAll(){
   try{
     const ms = await db.collection('config').doc('diary').get();
     maint = ms.exists ? (ms.data() || {maintenance: false, message: ''}) : {maintenance: false, message: ''};
+    const md = ms.exists ? (ms.data() || {}) : {};
+    evCfg = {events: Array.isArray(md.events) ? md.events : [], hiddenEvents: Array.isArray(md.hiddenEvents) ? md.hiddenEvents : []};
   }catch(e){ console.warn('maint load failed', e); }
-  renderDash(); renderRooms(); renderUsers(); renderBans(); renderMaint();
+  renderDash(); renderRooms(); renderUsers(); renderBans(); renderMaint(); renderEvents();
 }
 $('reloadBtn').onclick = loadAll;
 
@@ -386,6 +389,46 @@ $('noticeSend').onclick = async () => {
   showToast('お知らせを送信しました');
 };
 
+/* ---------- カレンダーイベント ---------- */
+const BUILTIN_EVENTS = [
+  ['01-01','🎍','元旦'],['02-03','👹','節分'],['02-11','🇯🇵','建国記念の日'],['02-14','🍫','バレンタインデー'],
+  ['02-23','🇯🇵','天皇誕生日'],['03-03','🎎','ひなまつり'],['03-14','🤍','ホワイトデー'],['','🌸','春分の日'],
+  ['04-29','🇯🇵','昭和の日'],['05-03','🇯🇵','憲法記念日'],['05-04','🌿','みどりの日'],['05-05','🎏','こどもの日'],
+  ['','🇯🇵','成人の日'],['','🇯🇵','海の日'],['07-07','🎋','七夕'],['08-11','⛰','山の日'],
+  ['','🇯🇵','敬老の日'],['','🍂','秋分の日'],['','🇯🇵','スポーツの日'],['10-31','🎃','ハロウィン'],
+  ['11-03','🇯🇵','文化の日'],['11-15','👘','七五三'],['11-23','🇯🇵','勤労感謝の日'],
+  ['12-24','🎄','クリスマスイブ'],['12-25','🎅','クリスマス'],['12-31','🔔','大晦日']
+];
+async function saveEvCfg(){
+  await db.collection('config').doc('diary').set({events: evCfg.events, hiddenEvents: evCfg.hiddenEvents}, {merge: true});
+}
+function renderEvents(){
+  const cl = $('evCustomList'); if(!cl) return;
+  if(!evCfg.events.length){ cl.innerHTML = '<p class="muted">独自イベントはまだありません</p>'; }
+  else{
+    cl.innerHTML = evCfg.events.map(ev =>
+      '<div class="room-row"><span>' + esc(ev.icon || '📌') + ' ' + esc(ev.date || '') + ' ' + esc(ev.label || '') + '</span>' +
+      '<button class="secondary small" data-ev-del="' + esc(ev.id || '') + '">削除</button></div>'
+    ).join('');
+    cl.querySelectorAll('[data-ev-del]').forEach(b => b.onclick = async () => {
+      if(!confirm('このイベントを削除しますか？')) return;
+      evCfg.events = evCfg.events.filter(ev => ev.id !== b.dataset.evDel);
+      await saveEvCfg(); renderEvents(); showToast('削除しました');
+    });
+  }
+  const dl = $('evDefaultList'); if(!dl) return;
+  dl.innerHTML = BUILTIN_EVENTS.map(b =>
+    '<label class="fld" style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-ev-toggle="' + esc(b[2]) + '"' +
+    (evCfg.hiddenEvents.indexOf(b[2]) < 0 ? ' checked' : '') + ' style="width:auto"> <span>' + esc(b[1]) + ' ' + esc(b[2]) + (b[0] ? '（' + esc(b[0]) + '）' : '') + '</span></label>'
+  ).join('');
+  dl.querySelectorAll('[data-ev-toggle]').forEach(cb => cb.onchange = async () => {
+    const label = cb.dataset.evToggle;
+    if(cb.checked) evCfg.hiddenEvents = evCfg.hiddenEvents.filter(x => x !== label);
+    else if(evCfg.hiddenEvents.indexOf(label) < 0) evCfg.hiddenEvents.push(label);
+    await saveEvCfg(); showToast('保存しました');
+  });
+}
+
 /* ---------- メンテナンス ---------- */
 function renderMaint(){
   $('maintState').textContent = maint.maintenance ? 'メンテナンス中' : '通常運用中';
@@ -394,12 +437,26 @@ function renderMaint(){
 async function setMaint(on){
   try{
     maint = {maintenance: on, message: $('maintMessage').value.trim()};
-    await db.collection('config').doc('diary').set(maint);
+    await db.collection('config').doc('diary').set(maint, {merge: true});
     renderMaint();
     $('maintMsg').textContent = on ? 'メンテナンスを開始しました' : 'メンテナンスを終了しました';
     showToast($('maintMsg').textContent);
   }catch(e){ $('maintMsg').textContent = '保存できませんでした（' + ((e && e.code) || 'error') + '）'; }
 }
+$('evAdd').onclick = async () => {
+  const date = $('evDate').value.trim();
+  const icon = $('evIcon').value.trim() || '📌';
+  const label = $('evLabel').value.trim();
+  if(!/^\d{2}-\d{2}$/.test(date)){ $('evMsg').textContent = '日付は「12-25」の形式で入れてね'; return; }
+  const mm = parseInt(date.slice(0, 2), 10), dd = parseInt(date.slice(3, 5), 10);
+  if(mm < 1 || mm > 12 || dd < 1 || dd > 31){ $('evMsg').textContent = '日付が正しくありません'; return; }
+  if(!label){ $('evMsg').textContent = '名前を入れてね'; return; }
+  evCfg.events.push({id: 'ev' + Date.now(), date: date, icon: icon, label: label});
+  await saveEvCfg();
+  $('evDate').value = ''; $('evIcon').value = ''; $('evLabel').value = '';
+  $('evMsg').textContent = '追加しました';
+  renderEvents(); showToast('イベントを追加しました');
+};
 $('maintOn').onclick = () => { if(confirm('メンテナンスを開始しますか？\n管理者以外のユーザーはアプリを使えなくなります。')) setMaint(true); };
 $('maintOff').onclick = () => setMaint(false);
 
