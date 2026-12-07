@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-07-diary31';
+const APP_VERSION = '2026-12-07-diary32';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -141,7 +141,16 @@ function enterMain(){
   startSync();
   renderAll();
 }
-function leaveRoom(){
+async function leaveRoom(){
+  // 退出したら相手側で「相方なし」判定になるよう、自分の記録を部屋から外す
+  try{
+    if(S.room && S.uid && roomRef()){
+      const prune = obj => { const o = Object.assign({}, obj || {}); delete o[S.uid]; return o; };
+      const fields = {members: prune(S.members), pushSubs: prune(S.pushSubs), lastRead: prune(S.lastRead), typing: prune(S.typing), reminders: prune(S.reminders)};
+      S.members = fields.members; S.pushSubs = fields.pushSubs; S.lastRead = fields.lastRead; S.typing = fields.typing; S.reminders = fields.reminders;
+      await roomRef().set(fields, {merge: true});
+    }
+  }catch(e){ /* 記録を外せなくても退出は続行する */ }
   stopSync(); S.room = ''; S.entries = []; S.members = {}; S.pushSubs = {}; saveLocal();
   showView('room');
 }
@@ -881,7 +890,7 @@ function init(){
   $('roomJoin').onclick = () => joinRoom($('roomCodeInput').value);
   $('logoutBtn1').onclick = doLogout;
   $('logoutBtn2').onclick = doLogout;
-  $('leaveRoom').onclick = () => { if(confirm('部屋を出ますか？（データは消えません）')) leaveRoom(); };
+  $('leaveRoom').onclick = () => { if(confirm('部屋を出ますか？（データは消えません）\n相手の画面では「相方なし」の表示になります。')) leaveRoom(); };
   const mu = $('manualUpdate'); if(mu) mu.onclick = manualUpdate;
   document.querySelectorAll('.bottomnav button[data-page]').forEach(b => b.onclick = () => switchPage(b.dataset.page));
   $('gearBtn').onclick = () => switchPage('more');
