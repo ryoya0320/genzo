@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-07-diary32';
+const APP_VERSION = '2026-12-07-diary33';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -193,16 +193,26 @@ function stopSync(){
   if(chatUnsub){ try{ chatUnsub(); }catch(e){} chatUnsub = null; }
   syncStarted = false;
 }
+function syncMapAuthoritative(local, remote){
+  // リモートに無いキーは「消えた」ものとして扱う（退出した相手を残さない）。ただし自分の分だけは手元を保持する
+  const next = Object.assign({}, remote);
+  if(S.uid && local && local[S.uid] !== undefined && next[S.uid] === undefined) next[S.uid] = local[S.uid];
+  return next;
+}
 function applyRemoteRoom(d){
   if(d.members && typeof d.members === 'object'){
-    Object.keys(d.members).forEach(k => { const r = d.members[k] || {}; const l = (S.members || {})[k] || {}; if(!l.lastSeen || (r.lastSeen || 0) >= (l.lastSeen || 0)) S.members[k] = r; });
+    const next = {};
+    Object.keys(d.members).forEach(k => { const r = d.members[k] || {}; const l = (S.members || {})[k] || {}; next[k] = (l.lastSeen && (r.lastSeen || 0) < (l.lastSeen || 0)) ? l : r; });
+    if(S.uid && !next[S.uid] && (S.members || {})[S.uid]) next[S.uid] = S.members[S.uid];
+    S.members = next;
   }
-  if(d.pushSubs && typeof d.pushSubs === 'object'){ S.pushSubs = Object.assign({}, S.pushSubs, d.pushSubs); }
-    if(d.reminders && typeof d.reminders === 'object'){ S.reminders = Object.assign({}, S.reminders, d.reminders); }
-  if(d.lastRead && typeof d.lastRead === 'object'){ S.lastRead = Object.assign({}, S.lastRead, d.lastRead); }
-  if(d.typing && typeof d.typing === 'object'){ S.typing = Object.assign({}, S.typing, d.typing); renderTyping(); }
+  if(d.pushSubs && typeof d.pushSubs === 'object'){ S.pushSubs = syncMapAuthoritative(S.pushSubs, d.pushSubs); }
+  if(d.reminders && typeof d.reminders === 'object'){ S.reminders = syncMapAuthoritative(S.reminders, d.reminders); }
+  if(d.lastRead && typeof d.lastRead === 'object'){ S.lastRead = syncMapAuthoritative(S.lastRead, d.lastRead); }
+  if(d.typing && typeof d.typing === 'object'){ S.typing = syncMapAuthoritative(S.typing, d.typing); renderTyping(); }
   saveLocal();
   renderHeader();
+  refreshAvatars();
 }
 async function pushFields(obj){
   if(!firebaseReady || !S.room) return;
