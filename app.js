@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-07-diary18';
+const APP_VERSION = '2026-12-07-diary19';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -95,6 +95,17 @@ async function doLogout(){
 }
 
 /* ---------- 部屋 ---------- */
+async function restoreRoomByUid(){
+  try{
+    const q = await db.collection('diaryrooms').where('members.' + S.uid + '.lastSeen', '>', 0).get();
+    if(q.empty) return false;
+    let best = '', bestUpd = -1;
+    q.docs.forEach(d => { const u = (d.data() || {}).updatedAt || 0; if(u > bestUpd){ bestUpd = u; best = d.id; } });
+    if(!best) return false;
+    S.room = best; saveLocal(); return true;
+  }catch(e){ console.warn('restore room failed', e); return false; }
+}
+
 function genCode(){
   const chars = 'abcdefghjkmnpqrstuvwxyz23456789'; let c = '';
   for(let i = 0; i < 6; i++) c += chars[Math.floor(Math.random() * chars.length)];
@@ -809,6 +820,7 @@ function init(){
         S.uid = user.uid; S.email = user.email || ''; saveLocal();
         if(S.room){ enterMain(); }
         else if(pendingInvite){ showView('room'); const ok = await joinRoom(pendingInvite); if(!ok) showView('room'); }
+        else if(await restoreRoomByUid()){ enterMain(); }
         else showView('room');
       }else{ showView('auth'); }
       return;
@@ -817,7 +829,7 @@ function init(){
       S.uid = user.uid; S.email = user.email || ''; saveLocal();
       if(S.room){ if(!syncStarted) enterMain(); }
       else if(pendingInvite){ joinRoom(pendingInvite); }
-      else showView('room');
+      else { const ok = await restoreRoomByUid(); if(ok){ enterMain(); } else showView('room'); }
     }
   });
 }
