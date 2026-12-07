@@ -292,3 +292,8 @@ body.chat-full main{overflow:hidden}
 
 /* チャットは inset:0 固定のみ（diary23） */
 #page-chat.active{top:0;bottom:0;height:auto}
+
+/* チャット表示中は画面全体のスクロールを止める（diary26） */
+body.chat-full{position:fixed;inset:0;width:100%}
+.chat-msgs{overscroll-behavior:contain}
+#page-chat{overscroll-behavior:none}
