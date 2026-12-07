@@ -266,3 +266,18 @@ body.chat-full .chat-bar{bottom:0}
 .chat-row.me .chat-meta{text-align:right}
 .chat-bar{background:#fff}
 .chat-bar textarea{background:#f2f2f4;color:#111;border-color:#d8d8dc}
+
+/* チャット配色は元のダークテーマ（diary21） */
+#page-chat.active{background:#000}
+#page-chat .muted{color:#8a8a8e}
+.chat-back{color:#fff}
+.chat-pname{color:#fff}
+.chat-ava{background:#262626;color:#fff;box-shadow:none}
+.bubble{color:#fff;box-shadow:none}
+.chat-row.partner .bubble{background:#262626}
+.chat-row.partner .bubble::before{display:none}
+.chat-row.me .bubble{background:linear-gradient(135deg,#7c3aed,#db2777)}
+.chat-row.me .bubble::before{display:none}
+.chat-meta{color:#8a8a8e}
+.chat-bar{background:#000}
+.chat-bar textarea{background:#1c1c1e;color:#fff;border-color:#2c2c2e}
