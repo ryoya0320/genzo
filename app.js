@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-09-diary54';
+const APP_VERSION = '2026-12-09-diary55';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -711,6 +711,9 @@ function openEntry(id){
 function renderEntryDetail(){
   const e = entryById(currentEntryId);
   const box = $('entryDetail'); if(!box) return;
+  const prevCmt = $('cmtInput');
+  const prevCmtVal = prevCmt ? prevCmt.value : '';
+  const prevCmtFocus = !!prevCmt && document.activeElement === prevCmt;
   const mineEntry = !!e && e.by === S.uid;
   const eb = $('entryEdit'); if(eb) eb.classList.toggle('hidden', !mineEntry);
   const db = $('entryDelete'); if(db) db.classList.toggle('hidden', !mineEntry);
@@ -723,7 +726,7 @@ function renderEntryDetail(){
     (e.body ? '<p class="dt-body">' + esc(e.body).replace(/\n/g, '<br>') + '</p>' : '') +
     (photos ? '<div class="dt-photos">' + photos + '</div>' : '') +
     ((e.tags && e.tags.length) ? '<p class="dt-tags">' + e.tags.map(t => '<span class="tag-chip">#' + esc(t) + '</span>').join(' ') + '</p>' : '') +
-    '<div class="dt-actions"><button id="favBtn" class="secondary small">' + ((e.favBy && e.favBy[S.uid]) ? '⭐ お気に入り済み' : '☆ お気に入りにする') + '</button></div>';
+    '<div class="dt-actions"><button id="favBtn" class="secondary small">' + ((e.favBy && e.favBy[S.uid]) ? '⭐ お気に入り済み' : '☆ お気に入りにする') + '</button></div>' + reactCommentHtml(e);
   box.querySelectorAll('[data-thumb]').forEach(img => {
     getMediaMeta(img.dataset.thumb).then(m => { if(m && m.thumb) img.src = m.thumb; }).catch(() => {});
   });
@@ -732,6 +735,62 @@ function renderEntryDetail(){
   });
   const fb = box.querySelector('#favBtn'); if(fb) fb.onclick = toggleFav;
   box.querySelectorAll('.tag-chip').forEach((ch, i) => ch.onclick = () => { tlTag = (e.tags || [])[i]; tlFavOnly = false; switchPage('home'); renderTimeline(); window.scrollTo(0, 0); });
+  box.querySelectorAll('[data-react]').forEach(b => b.onclick = () => toggleEntryReaction(b.dataset.react));
+  const csb = box.querySelector('#cmtSend'); if(csb) csb.onclick = postComment;
+  const cin = box.querySelector('#cmtInput'); if(cin) cin.addEventListener('keydown', ev => { if(ev.key === 'Enter'){ ev.preventDefault(); postComment(); } });
+  box.querySelectorAll('[data-cmt-del]').forEach(b => b.onclick = () => deleteComment(+b.dataset.cmtDel));
+  if(prevCmtVal){ const nci = $('cmtInput'); if(nci){ nci.value = prevCmtVal; if(prevCmtFocus) nci.focus(); } }
+}
+
+const REACT_EMOJIS = ['❤️', '😂', '😮', '😢', '😡', '👍'];
+function reactCommentHtml(e){
+  const reacts = e.reactions || {};
+  const mine = reacts[S.uid] || '';
+  const counts = {};
+  Object.values(reacts).forEach(em => { counts[em] = (counts[em] || 0) + 1; });
+  const btns = REACT_EMOJIS.map(em => '<button class="react-btn' + (mine === em ? ' sel' : '') + '" data-react="' + em + '">' + em + (counts[em] ? ' <span>' + counts[em] + '</span>' : '') + '</button>').join('');
+  const who = Object.keys(reacts).map(uid => { const nm = uid === S.uid ? myName() : ((S.members[uid] || {}).name || '相手'); return '<span>' + esc(reacts[uid]) + ' ' + esc(nm) + '</span>'; }).join('　');
+  const cmts = (e.comments || []).map((cm, i) => '<div class="cmt-item"><span class="cmt-name">' + esc(cm.name || '') + '</span> <span class="cmt-time">' + esc(fmtTime(cm.ts)) + '</span>' + (cm.by === S.uid ? '<button class="cmt-del" data-cmt-del="' + i + '">✕</button>' : '') + '<p class="cmt-text">' + esc(cm.text || '').replace(/\n/g, '<br>') + '</p></div>').join('');
+  return '<div class="dt-react-row">' + btns + '</div>' +
+    (who ? '<p class="react-whos">' + who + '</p>' : '') +
+    '<div class="dt-comments"><h4 class="cmt-head">コメント</h4>' + (cmts || '<p class="muted">まだコメントはないよ</p>') +
+    '<div class="cmt-form"><input id="cmtInput" type="text" placeholder="コメントを書く" maxlength="300"><button id="cmtSend" class="primary small">送る</button></div></div>';
+}
+async function toggleEntryReaction(em){
+  const e = entryById(currentEntryId); if(!e) return;
+  const cur = e.reactions && e.reactions[S.uid];
+  try{
+    const upd = {};
+    if(cur === em) upd['reactions.' + S.uid] = firebase.firestore.FieldValue.delete();
+    else upd['reactions.' + S.uid] = em;
+    await entriesRef().doc(e.id).update(upd);
+    if(!e.reactions) e.reactions = {};
+    if(cur === em) delete e.reactions[S.uid]; else e.reactions[S.uid] = em;
+    renderEntryDetail();
+  }catch(err){ showToast('できませんでした'); }
+}
+async function postComment(){
+  const inp = $('cmtInput'); const text = inp ? (inp.value || '').trim() : '';
+  if(!text) return;
+  const e = entryById(currentEntryId); if(!e) return;
+  const cm = {by: S.uid, name: myName(), text, ts: Date.now()};
+  try{
+    await entriesRef().doc(e.id).update({comments: firebase.firestore.FieldValue.arrayUnion(cm)});
+    if(!e.comments) e.comments = [];
+    e.comments.push(cm);
+    renderEntryDetail();
+    if(e.by !== S.uid){ try{ sendPushToPartner(myName(), '💬 日記にコメント：' + text); }catch(err){} }
+  }catch(err){ showToast('送れませんでした'); }
+}
+async function deleteComment(idx){
+  const e = entryById(currentEntryId); if(!e || !e.comments) return;
+  const cm = e.comments[idx]; if(!cm || cm.by !== S.uid) return;
+  if(!confirm('このコメントを削除する？')) return;
+  try{
+    await entriesRef().doc(e.id).update({comments: firebase.firestore.FieldValue.arrayRemove(cm)});
+    e.comments.splice(idx, 1);
+    renderEntryDetail();
+  }catch(err){ showToast('削除できませんでした'); }
 }
 
 async function toggleFav(){

@@ -438,3 +438,18 @@ html[data-theme="light"] .bubble-reactions,html[data-theme="pink"] .bubble-react
 .fchip.sel{background:#ff8fb5;color:#fff;border-color:transparent}
 .tag-chip{cursor:pointer}
 .dt-actions{margin-top:14px}
+
+/* 日記のリアクション・コメント */
+.dt-react-row{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
+.react-btn{padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface);font-size:15px;color:var(--text)}
+.react-btn.sel{background:#ff8fb5;border-color:transparent}
+.react-whos{margin-top:6px;font-size:12px;color:var(--muted)}
+.dt-comments{margin-top:18px;border-top:1px solid var(--border);padding-top:12px}
+.cmt-head{margin:0 0 8px;font-size:14px}
+.cmt-item{margin:10px 0}
+.cmt-name{font-weight:600;font-size:13px}
+.cmt-time{font-size:11px;color:var(--muted)}
+.cmt-text{margin:2px 0 0;font-size:14px}
+.cmt-del{float:right;background:none;border:none;color:var(--muted);font-size:12px}
+.cmt-form{display:flex;gap:8px;margin-top:12px}
+.cmt-form input{flex:1;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:14px;min-width:0}
