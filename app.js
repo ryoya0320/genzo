@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-08-diary49';
+const APP_VERSION = '2026-12-09-diary50';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -517,6 +517,8 @@ function authErrText(err){
   if(c === 'auth/email-already-in-use') return 'そのメールアドレスは既に使われています';
   if(c === 'auth/weak-password') return 'パスワードが弱いみたい。もっと長くしてね';
   if(c === 'auth/requires-recent-login') return '「今のパスワード」を入れてから、もう一度押してね';
+  if(c === 'auth/user-token-expired') return 'ログインの有効期限が切れています。一度ログアウトして、ログインし直してから試してね';
+  if(c === 'auth/user-disabled') return 'このアカウントは停止されています';
   return 'できませんでした（' + (c || 'エラー') + '）';
 }
 
