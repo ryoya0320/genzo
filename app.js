@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-09-diary51';
+const APP_VERSION = '2026-12-09-diary52';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -80,11 +80,28 @@ async function doLogin(){
   try{ await auth.signInWithEmailAndPassword(email, pass); }
   catch(e){ $('authMsg').textContent = authErrorText(e); }
 }
+let pendingSignup = null;
 async function doSignup(){
-  const email = $('authEmail').value.trim(), pass = $('authPass').value;
-  if(!email || !pass){ $('authMsg').textContent = 'メールアドレスとパスワードを入れてね'; return; }
+  const name = ($('suName').value || '').trim();
+  const email = ($('suEmail').value || '').trim();
+  const pass = $('suPass').value, pass2 = $('suPass2').value;
+  const msg = $('suMsg');
+  if(!name){ msg.textContent = '名前を入れてね'; return; }
+  if(!email || !pass){ msg.textContent = 'メールアドレスとパスワードを入れてね'; return; }
+  if(pass.length < 6){ msg.textContent = 'パスワードは6文字以上にしてね'; return; }
+  if(pass !== pass2){ msg.textContent = 'パスワードが一致しません。もう一度確認してね'; return; }
+  pendingSignup = {name, birth: ($('suBirth').value || ''), avatar: pendingSuAvatar || ''};
   try{ await auth.createUserWithEmailAndPassword(email, pass); showToast('登録できたよ'); }
-  catch(e){ $('authMsg').textContent = authErrorText(e); }
+  catch(e){ pendingSignup = null; msg.textContent = authErrorText(e); }
+}
+function applyPendingSignup(){
+  if(!pendingSignup) return;
+  S.name = pendingSignup.name;
+  if(pendingSignup.avatar) S.avatar = pendingSignup.avatar;
+  if(pendingSignup.birth) S.birth = pendingSignup.birth;
+  pendingSignup = null;
+  saveLocal();
+  saveUserProfile();
 }
 async function doGoogle(){
   try{ await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }
@@ -1149,7 +1166,13 @@ function init(){
   $('versionText').textContent = APP_VERSION;
   registerSW();
   $('authLogin').onclick = doLogin;
-  $('authSignup').onclick = doSignup;
+  const _tl = $('tabLogin'), _ts = $('tabSignup');
+  if(_tl && _ts){
+    const showLogin = () => { $('cardLogin').classList.remove('hidden'); $('cardSignup').classList.add('hidden'); _tl.className = 'primary'; _ts.className = 'secondary'; };
+    const showSignup = () => { $('cardSignup').classList.remove('hidden'); $('cardLogin').classList.add('hidden'); _ts.className = 'primary'; _tl.className = 'secondary'; };
+    _tl.onclick = showLogin; _ts.onclick = showSignup;
+  }
+  const _ss = $('suSubmit'); if(_ss) _ss.onclick = doSignup;
   $('authGoogle').onclick = doGoogle;
   $('roomCreate').onclick = () => createRoom().catch(e => { $('roomMsg').textContent = '作れませんでした（' + ((e && e.code) || 'error') + '）'; });
   $('roomJoin').onclick = () => joinRoom($('roomCodeInput').value);
@@ -1190,6 +1213,7 @@ function init(){
     h.addEventListener('click', () => card.classList.toggle('open'));
   });
   let pendingProfAvatar = '';
+  let pendingSuAvatar = '';
   const pab = $('profAvatarBtn'); if(pab) pab.onclick = () => { const f = $('profAvatarFile'); if(f) f.click(); };
   const paf = $('profAvatarFile');
   if(paf) paf.onchange = async e => {
@@ -1201,6 +1225,18 @@ function init(){
       try{ URL.revokeObjectURL(url); }catch(e2){}
       const pv = $('profAvatarPreview'); if(pv) pv.innerHTML = '<img src="' + pendingProfAvatar + '" alt="">';
     }catch(err){ $('profMsg').textContent = '画像を選べませんでした'; }
+  };
+  const sab = $('suAvatarBtn'); if(sab) sab.onclick = () => { const f = $('suAvatarFile'); if(f) f.click(); };
+  const saf = $('suAvatarFile');
+  if(saf) saf.onchange = async e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if(!f) return;
+    try{
+      const {img, url} = await loadImageFromFile(f);
+      pendingSuAvatar = drawScaled(img, 192, 0.85);
+      try{ URL.revokeObjectURL(url); }catch(e2){}
+      const pv = $('suAvatarPreview'); if(pv) pv.innerHTML = '<img src="' + pendingSuAvatar + '" alt="">';
+    }catch(err){ $('suMsg').textContent = '画像を選べませんでした'; }
   };
   const psv = $('profSave');
   if(psv) psv.onclick = async () => {
@@ -1364,7 +1400,7 @@ function init(){
       await new Promise(r => setTimeout(r, wait));
       if(user){
         S.uid = user.uid; S.email = user.email || ''; saveLocal();
-        await loadUserProfile(); applyTheme(); applyBg(); applyBg();
+        await loadUserProfile(); applyPendingSignup(); applyTheme(); applyBg(); applyBg();
         if(!hasProfile()){ showProfileView(); }
         else if(S.room){ enterMain(); }
         else if(pendingInvite){ const ok = await joinRoom(pendingInvite); if(!ok) enterMain(); }
@@ -1375,7 +1411,7 @@ function init(){
     }
     if(user){
       S.uid = user.uid; S.email = user.email || ''; saveLocal();
-      await loadUserProfile(); applyTheme();
+      await loadUserProfile(); applyPendingSignup(); applyTheme();
       if(!hasProfile()){ showProfileView(); }
       else if(S.room){ if(!syncStarted) enterMain(); }
       else if(pendingInvite){ joinRoom(pendingInvite); }

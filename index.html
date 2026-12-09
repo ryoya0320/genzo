@@ -16,7 +16,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261209b">
+<link rel="stylesheet" href="style.css?v=20261209c">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -33,13 +33,30 @@
     <div class="logo-film" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
     <h1 class="app-title">film</h1>
     <p class="muted center">ふたりの日記×アルバム。<br>日々のことと写真を、ふたりで残そう。</p>
-    <div class="card">
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <button id="tabLogin" class="primary" style="flex:1">ログイン</button>
+      <button id="tabSignup" class="secondary" style="flex:1">新規登録</button>
+    </div>
+    <div class="card" id="cardLogin">
       <label class="fld"><span>メールアドレス</span><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com"></label>
       <label class="fld"><span>パスワード</span><input id="authPass" type="password" autocomplete="current-password" placeholder="6文字以上"></label>
       <button id="authLogin" class="primary">ログイン</button>
-      <button id="authSignup" class="secondary">新規登録</button>
       <button id="authGoogle" class="secondary">Googleでログイン</button>
       <p id="authMsg" class="muted"></p>
+    </div>
+    <div class="card hidden" id="cardSignup">
+      <label class="fld"><span>名前</span><input id="suName" type="text" maxlength="20" placeholder="名前を入れてね"></label>
+      <label class="fld"><span>メールアドレス</span><input id="suEmail" type="email" autocomplete="email" placeholder="you@example.com"></label>
+      <label class="fld"><span>パスワード</span><input id="suPass" type="password" autocomplete="new-password" placeholder="6文字以上"></label>
+      <label class="fld"><span>パスワード（再確認）</span><input id="suPass2" type="password" autocomplete="new-password" placeholder="もう一度入れてね"></label>
+      <label class="fld"><span>誕生日（任意）</span><input id="suBirth" type="date"></label>
+      <div class="avatar-row">
+        <div class="chat-ava lg" id="suAvatarPreview">？</div>
+        <button id="suAvatarBtn" class="secondary">アイコンを選ぶ（任意）</button>
+        <input id="suAvatarFile" type="file" accept="image/*" class="hidden">
+      </div>
+      <button id="suSubmit" class="primary">登録する</button>
+      <p id="suMsg" class="muted"></p>
     </div>
   </div>
 </section>
@@ -278,6 +295,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261209b"></script>
+<script src="app.js?v=20261209c"></script>
 </body>
 </html>
