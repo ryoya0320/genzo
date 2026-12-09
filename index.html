@@ -16,7 +16,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261209g">
+<link rel="stylesheet" href="style.css?v=20261209h">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -183,9 +183,11 @@
         <div class="ed-photos" id="edPhotos"></div>
         <button id="edAddPhoto" class="secondary">📷 写真を追加</button>
         <input id="edPhotoInput" type="file" accept="image/*" multiple class="hidden">
+        <div class="stamp-toggle"><input type="checkbox" id="edStamp"><label for="edStamp">🎞 フィルム風スタンプ（枠＋日付）を付ける ※写真を追加した時に焼き込まれます</label></div>
       </div>
       <button id="edSave" class="primary">保存する</button>
       <button id="edCancel" class="linklike">キャンセル</button>
+      <button id="edDraftClear" class="linklike hidden">下書きを消す</button>
       <p id="edMsg" class="muted"></p>
     </section>
 
@@ -311,6 +313,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261209g"></script>
+<script src="app.js?v=20261209h"></script>
 </body>
 </html>

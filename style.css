@@ -464,3 +464,7 @@ html[data-theme="light"] .bubble-reactions,html[data-theme="pink"] .bubble-react
 .sum-photo{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
 .sum-entry{padding:8px 0;border-bottom:1px solid var(--border);cursor:pointer}
 .sum-entry:last-child{border-bottom:none}
+
+/* フィルム風スタンプ・下書き */
+.stamp-toggle{display:flex;align-items:flex-start;gap:8px;margin-top:10px;font-size:13px;color:var(--muted)}
+.stamp-toggle input{width:20px;height:20px;flex:none;margin:0}

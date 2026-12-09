@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-09-diary56';
+const APP_VERSION = '2026-12-09-diary57';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -609,10 +609,60 @@ function drawScaled(img, maxDim, quality){
   cv.getContext('2d').drawImage(img, 0, 0, w, h);
   return cv.toDataURL('image/jpeg', quality);
 }
-async function uploadPhoto(file){
+function drawScaledCanvas(img, maxDim){
+  const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(1, Math.round(img.naturalWidth * scale)), h = Math.max(1, Math.round(img.naturalHeight * scale));
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  cv.getContext('2d').drawImage(img, 0, 0, w, h);
+  return cv;
+}
+function canvasThumb(cv, maxDim, q){
+  const scale = Math.min(1, maxDim / Math.max(cv.width, cv.height));
+  const w = Math.max(1, Math.round(cv.width * scale)), h = Math.max(1, Math.round(cv.height * scale));
+  const t = document.createElement('canvas'); t.width = w; t.height = h;
+  t.getContext('2d').drawImage(cv, 0, 0, w, h);
+  return t.toDataURL('image/jpeg', q);
+}
+function applyFilmStamp(cv, dateStr){
+  const w = cv.width, h = cv.height;
+  const bar = Math.max(16, Math.round(h * 0.075));
+  const out = document.createElement('canvas');
+  out.width = w; out.height = h + bar * 2;
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = '#101010'; ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(cv, 0, bar);
+  const holeW = Math.round(w * 0.042), holeH = Math.round(bar * 0.5), gap = Math.round(w * 0.03);
+  const hy = Math.round((bar - holeH) / 2);
+  ctx.fillStyle = '#dcdcdc';
+  for(let x = gap; x + holeW <= w - gap; x += holeW + gap){
+    ctx.beginPath(); ctx.roundRect(x, hy, holeW, holeH, Math.round(holeH * 0.3)); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x, bar + h + hy, holeW, holeH, Math.round(holeH * 0.3)); ctx.fill();
+  }
+  const d = new Date(dateStr + 'T00:00:00');
+  if(!isNaN(d)){
+    const label = "'" + String(d.getFullYear()).slice(2) + ' ' + (d.getMonth() + 1) + ' ' + d.getDate();
+    ctx.font = 'bold ' + Math.round(bar * 0.66) + 'px "Courier New", monospace';
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.shadowColor = '#ff7b00'; ctx.shadowBlur = Math.round(bar * 0.22);
+    ctx.fillStyle = '#ffa53c';
+    const tx = w - Math.round(w * 0.035), ty = bar + h - Math.round(bar * 0.62);
+    ctx.fillText(label, tx, ty); ctx.fillText(label, tx, ty);
+  }
+  return out;
+}
+async function uploadPhoto(file, stampDate){
   const {img, url} = await loadImageFromFile(file);
-  const full = drawScaled(img, 1280, 0.82);
-  const thumb = drawScaled(img, 320, 0.7);
+  let full, thumb;
+  if(stampDate){
+    try{
+      const stamped = applyFilmStamp(drawScaledCanvas(img, 1280), stampDate);
+      full = stamped.toDataURL('image/jpeg', 0.82);
+      thumb = canvasThumb(stamped, 320, 0.7);
+    }catch(e){ console.warn('stamp failed, fallback', e); full = drawScaled(img, 1280, 0.82); thumb = drawScaled(img, 320, 0.7); }
+  }else{
+    full = drawScaled(img, 1280, 0.82);
+    thumb = drawScaled(img, 320, 0.7);
+  }
   URL.revokeObjectURL(url);
   const b64 = full.split(',')[1];
   const CHUNK = 700000;
@@ -873,6 +923,19 @@ async function deleteCurrentEntry(){
 }
 
 /* ---------- 投稿・編集 ---------- */
+const DRAFT_KEY = 'film_draft_v1';
+function saveDraft(){
+  if(editorState.id) return;
+  try{
+    const d = {date: $('edDate').value, title: $('edTitle').value, body: $('edBody').value, tags: $('edTags').value, mood: getMood(), photos: editorState.photos.slice(), stamp: !!($('edStamp') && $('edStamp').checked), ts: Date.now()};
+    if(!d.title && !d.body && !d.photos.length){ localStorage.removeItem(DRAFT_KEY); return; }
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+  }catch(e){}
+}
+function loadDraft(){
+  try{ const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); return (d && (d.title || d.body || (d.photos || []).length)) ? d : null; }catch(e){ return null; }
+}
+function clearDraft(){ try{ localStorage.removeItem(DRAFT_KEY); }catch(e){} }
 function setMood(m){
   document.querySelectorAll('#moodRow .mood').forEach(b => b.classList.toggle('sel', (b.dataset.mood || '') === (m || '')));
 }
@@ -890,6 +953,21 @@ function openEditor(entry){
   $('edTags').value = entry ? (entry.tags || []).join(',') : '';
   setMood(entry ? (entry.mood || '') : '');
   $('edMsg').textContent = '';
+  const dc0 = $('edDraftClear'); if(dc0) dc0.classList.add('hidden');
+  if(!entry){
+    const d = loadDraft();
+    if(d){
+      editorState.photos = (d.photos || []).slice();
+      if(d.date) $('edDate').value = d.date;
+      $('edTitle').value = d.title || '';
+      $('edBody').value = d.body || '';
+      $('edTags').value = d.tags || '';
+      setMood(d.mood || '');
+      const stc = $('edStamp'); if(stc) stc.checked = !!d.stamp;
+      $('edMsg').textContent = '下書きを復元したよ';
+      if(dc0) dc0.classList.remove('hidden');
+    }
+  }
   renderEdPhotos();
   switchPage('editor');
 }
@@ -899,7 +977,7 @@ function renderEdPhotos(){
   box.querySelectorAll('[data-thumb]').forEach(img => {
     getMediaMeta(img.dataset.thumb).then(m => { if(m && m.thumb) img.src = m.thumb; }).catch(() => {});
   });
-  box.querySelectorAll('[data-del-photo]').forEach(b => b.onclick = () => { editorState.photos.splice(+b.dataset.delPhoto, 1); renderEdPhotos(); });
+  box.querySelectorAll('[data-del-photo]').forEach(b => b.onclick = () => { editorState.photos.splice(+b.dataset.delPhoto, 1); renderEdPhotos(); saveDraft(); });
 }
 async function onEdPhotoFiles(files){
   const list = [...(files || [])];
@@ -907,9 +985,11 @@ async function onEdPhotoFiles(files){
     if(editorState.photos.length >= CONFIG.maxPhotos){ $('edMsg').textContent = '写真は1つの日記に' + CONFIG.maxPhotos + '枚までだよ'; break; }
     $('edMsg').textContent = '写真を入れている…';
     try{
-      const mediaId = await uploadPhoto(f);
+      const stampOn = $('edStamp') && $('edStamp').checked;
+      const mediaId = await uploadPhoto(f, stampOn ? ($('edDate').value || todayStr()) : null);
       editorState.photos.push(mediaId);
       renderEdPhotos();
+      saveDraft();
       $('edMsg').textContent = '';
     }catch(e){ console.warn('photo add failed', e); $('edMsg').textContent = '写真を入れられなかった。もう一度試してね'; }
   }
@@ -946,6 +1026,7 @@ async function saveEntry(){
   else S.entries.unshift(localEntry);
   S.entries.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
   currentEntryId = savedId;
+  if(!editorState.id) clearDraft();
   showToast('保存したよ');
   if(!editorState.id){ try{ sendPushToPartner(myName(), '📖 日記を書いたよ（' + dateLabel(date) + '）'); }catch(e){} }
   try{ renderEntryDetail(); }catch(e){}
@@ -1336,11 +1417,14 @@ function init(){
   $('entryBack').onclick = () => switchPage('home');
   $('entryEdit').onclick = () => { const e = entryById(currentEntryId); if(e && e.by === S.uid) openEditor(e); };
   $('entryDelete').onclick = deleteCurrentEntry;
-  document.querySelectorAll('#moodRow .mood').forEach(b => b.onclick = () => setMood(b.dataset.mood || ''));
+  document.querySelectorAll('#moodRow .mood').forEach(b => b.onclick = () => { setMood(b.dataset.mood || ''); saveDraft(); });
   $('edAddPhoto').onclick = () => $('edPhotoInput').click();
   $('edPhotoInput').addEventListener('change', e => onEdPhotoFiles(e.target.files));
   $('edSave').onclick = saveEntry;
   $('edCancel').onclick = () => { if(editorState.id){ currentEntryId = editorState.id; renderEntryDetail(); switchPage('entry'); } else switchPage('home'); };
+  ['edDate', 'edTitle', 'edBody', 'edTags'].forEach(id => { const el = $(id); if(el) el.addEventListener('input', saveDraft); });
+  const stw = $('edStamp'); if(stw) stw.addEventListener('change', saveDraft);
+  const dcw = $('edDraftClear'); if(dcw) dcw.onclick = () => { clearDraft(); openEditor(null); showToast('下書きを消したよ'); };
   $('viewerClose').onclick = () => $('viewer').classList.add('hidden');
   $('viewerPrev').onclick = () => { if(viewerList.length){ viewerIdx = (viewerIdx - 1 + viewerList.length) % viewerList.length; showViewerPhoto(); } };
   $('viewerNext').onclick = () => { if(viewerList.length){ viewerIdx = (viewerIdx + 1) % viewerList.length; showViewerPhoto(); } };
