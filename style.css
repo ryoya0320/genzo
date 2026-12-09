@@ -453,3 +453,14 @@ html[data-theme="light"] .bubble-reactions,html[data-theme="pink"] .bubble-react
 .cmt-del{float:right;background:none;border:none;color:var(--muted);font-size:12px}
 .cmt-form{display:flex;gap:8px;margin-top:12px}
 .cmt-form input{flex:1;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:14px;min-width:0}
+
+/* 思い出・月のまとめ */
+.memory-head{font-weight:700;margin:2px 2px 8px}
+.memory-card{border:1px solid #ff8fb5}
+.sum-title{margin:10px 0}
+.sum-chip{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--surface2);margin:2px 2px 2px 0;font-size:13px}
+.sum-label{color:var(--muted);font-size:12px;margin:10px 0 2px}
+.sum-photos{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:12px 0}
+.sum-photo{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+.sum-entry{padding:8px 0;border-bottom:1px solid var(--border);cursor:pointer}
+.sum-entry:last-child{border-bottom:none}

@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-09-diary55';
+const APP_VERSION = '2026-12-09-diary56';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -661,8 +661,60 @@ let editorState = {id: null, photos: []};
 let viewerList = [], viewerIdx = 0;
 const entryById = id => S.entries.find(e => e.id === id);
 
+function renderMemory(){
+  const box = $('memoryBox'); if(!box) return;
+  if(!S.room || tlQuery || tlTag || tlFavOnly){ box.innerHTML = ''; return; }
+  const t = todayStr(); const md = t.slice(5);
+  const mems = S.entries.filter(e => e.date && e.date.slice(5) === md && e.date < t);
+  if(!mems.length){ box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="memory-head">🎞 思い出</div>' + mems.slice(0, 3).map(e => {
+    const years = parseInt(t.slice(0, 4), 10) - parseInt(e.date.slice(0, 4), 10);
+    const excerpt = (e.body || '').length > 60 ? (e.body.slice(0, 60) + '…') : (e.body || '');
+    return '<article class="entry-card memory-card" data-mem="' + esc(e.id) + '">' +
+      '<div class="entry-date">' + years + '年前の今日 ・ ' + esc(dateLabel(e.date)) + '</div>' +
+      (e.title ? '<h3 class="entry-title">' + esc(e.title) + '</h3>' : '') +
+      (excerpt ? '<p class="entry-body">' + esc(excerpt) + '</p>' : '') +
+      ((e.photos && e.photos.length) ? '<div class="tl-photos"><img class="tl-thumb" data-mthumb="' + esc(e.photos[0]) + '" alt=""></div>' : '') +
+      '</article>';
+  }).join('');
+  box.querySelectorAll('[data-mem]').forEach(cd => cd.onclick = () => openEntry(cd.dataset.mem));
+  box.querySelectorAll('[data-mthumb]').forEach(img => { getMediaMeta(img.dataset.mthumb).then(m => { if(m && m.thumb) img.src = m.thumb; }).catch(() => {}); });
+}
+function openSummary(){
+  if(!calCursor) calCursor = new Date();
+  renderSummary(calCursor.getFullYear(), calCursor.getMonth());
+  switchPage('summary');
+}
+function renderSummary(y, mo){
+  const box = $('summaryBox'); if(!box) return;
+  const prefix = y + '-' + pad2(mo + 1);
+  const list = S.entries.filter(e => (e.date || '').startsWith(prefix));
+  let photoCount = 0; list.forEach(e => { photoCount += (e.photos || []).length; });
+  const days = new Set(list.map(e => e.date)).size;
+  const moodCount = {}; list.forEach(e => { if(e.mood) moodCount[e.mood] = (moodCount[e.mood] || 0) + 1; });
+  const moodHtml = Object.keys(moodCount).map(k => '<span class="sum-chip">' + esc(k) + ' × ' + moodCount[k] + '</span>').join(' ') || '<span class="muted">なし</span>';
+  const authorCount = {}; list.forEach(e => { const nm = e.authorName || '不明'; authorCount[nm] = (authorCount[nm] || 0) + 1; });
+  const authorHtml = Object.keys(authorCount).map(k => '<span class="sum-chip">' + esc(k) + '：' + authorCount[k] + '件</span>').join(' ') || '<span class="muted">なし</span>';
+  const tagCount = {}; list.forEach(e => (e.tags || []).forEach(t => { tagCount[t] = (tagCount[t] || 0) + 1; }));
+  const topTags = Object.keys(tagCount).sort((a, b) => tagCount[b] - tagCount[a]).slice(0, 5);
+  const tagHtml = topTags.map(t => '<span class="sum-chip">#' + esc(t) + ' × ' + tagCount[t] + '</span>').join(' ') || '<span class="muted">なし</span>';
+  let photosHtml = '';
+  list.forEach(e => (e.photos || []).forEach(pid => { photosHtml += '<img class="sum-photo" data-sum-photo="' + esc(pid) + '" data-sum-entry="' + esc(e.id) + '" alt="">'; }));
+  const entriesHtml = list.map(e => '<div class="sum-entry" data-sum-open="' + esc(e.id) + '"><span>' + esc(dateLabel(e.date)) + '</span>　' + esc(e.title || (e.body || '').slice(0, 30) || '（写真のみ）') + '</div>').join('');
+  box.innerHTML = '<h2 class="sum-title">' + y + '年' + (mo + 1) + '月のふたり</h2>' +
+    '<div class="card"><p>📖 日記 <b>' + list.length + '</b> 件 ・ 📷 写真 <b>' + photoCount + '</b> 枚 ・ 🗓 書いた日 <b>' + days + '</b> 日</p>' +
+    '<p class="sum-label">気分</p><p>' + moodHtml + '</p>' +
+    '<p class="sum-label">書いた人</p><p>' + authorHtml + '</p>' +
+    '<p class="sum-label">よく使ったタグ</p><p>' + tagHtml + '</p></div>' +
+    (photosHtml ? '<div class="sum-photos">' + photosHtml + '</div>' : '') +
+    (entriesHtml ? '<div class="card">' + entriesHtml + '</div>' : '<div class="card"><p class="muted">この月の日記はまだないよ</p></div>');
+  box.querySelectorAll('[data-sum-photo]').forEach(img => { getMediaMeta(img.dataset.sumPhoto).then(m => { if(m && m.thumb) img.src = m.thumb; }).catch(() => {}); img.onclick = () => openEntry(img.dataset.sumEntry); });
+  box.querySelectorAll('[data-sum-open]').forEach(d => d.onclick = () => openEntry(d.dataset.sumOpen));
+}
+
 let tlQuery = '', tlTag = '', tlFavOnly = false;
 function renderTimeline(){
+  renderMemory();
   const el = $('timeline'); if(!el) return;
   const sb = $('searchBar');
   if(sb) sb.classList.toggle('hidden', !(S.room && S.entries.length));
@@ -1279,6 +1331,8 @@ function init(){
   $('newEntryBtn').onclick = () => openEditor(null);
   $('calPrev').onclick = () => { if(calCursor){ calCursor.setMonth(calCursor.getMonth() - 1); renderCalendar(); } };
   $('calNext').onclick = () => { if(calCursor){ calCursor.setMonth(calCursor.getMonth() + 1); renderCalendar(); } };
+  const smb = $('summaryBtn'); if(smb) smb.onclick = openSummary;
+  const sbb = $('summaryBack'); if(sbb) sbb.onclick = () => switchPage('cal');
   $('entryBack').onclick = () => switchPage('home');
   $('entryEdit').onclick = () => { const e = entryById(currentEntryId); if(e && e.by === S.uid) openEditor(e); };
   $('entryDelete').onclick = deleteCurrentEntry;

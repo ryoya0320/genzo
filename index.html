@@ -16,7 +16,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261209f">
+<link rel="stylesheet" href="style.css?v=20261209g">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -113,6 +113,7 @@
           <button id="filterClear" class="fchip hidden">✕ クリア</button>
         </div>
       </div>
+      <div id="memoryBox"></div>
       <div id="timeline"></div>
     </section>
 
@@ -126,6 +127,7 @@
       <div class="cal-dow"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div>
       <div class="cal-grid" id="calGrid"></div>
       <div id="calDayList"></div>
+      <button id="summaryBtn" class="secondary" style="width:100%;margin-top:12px">📊 この月のまとめ</button>
     </section>
 
     <!-- 写真グリッド -->
@@ -155,6 +157,11 @@
     </section>
 
     <!-- 投稿・編集 -->
+    <section class="page" id="page-summary">
+      <button id="summaryBack" class="secondary small">← もどる</button>
+      <div id="summaryBox"></div>
+    </section>
+
     <section class="page" id="page-editor">
       <h2 id="editorTitle">日記を書く</h2>
       <label class="fld"><span>日付</span><input id="edDate" type="date"></label>
@@ -304,6 +311,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261209f"></script>
+<script src="app.js?v=20261209g"></script>
 </body>
 </html>
