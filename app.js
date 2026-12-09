@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-09-diary58';
+const APP_VERSION = '2026-12-09-diary59';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -884,8 +884,7 @@ function renderEntryDetail(){
   const prevCmtVal = prevCmt ? prevCmt.value : '';
   const prevCmtFocus = !!prevCmt && document.activeElement === prevCmt;
   const mineEntry = !!e && e.by === S.uid;
-  const eb = $('entryEdit'); if(eb) eb.classList.toggle('hidden', !mineEntry);
-  const db = $('entryDelete'); if(db) db.classList.toggle('hidden', !mineEntry);
+  const mb = $('entryMenuBtn'); if(mb) mb.classList.toggle('hidden', !mineEntry);
   if(!e){ box.innerHTML = '<p class="muted">この日記は見つかりませんでした</p>'; return; }
   const photos = (e.photos || []).map((pid, i) => '<img class="dt-photo" data-photo="' + i + '" data-thumb="' + esc(pid) + '" alt="">').join('');
   box.innerHTML =
@@ -1500,8 +1499,12 @@ function init(){
   showLockIfNeeded();
   const sbb = $('summaryBack'); if(sbb) sbb.onclick = () => switchPage('cal');
   $('entryBack').onclick = () => switchPage('home');
-  $('entryEdit').onclick = () => { const e = entryById(currentEntryId); if(e && e.by === S.uid) openEditor(e); };
-  $('entryDelete').onclick = deleteCurrentEntry;
+  const closeEntryMenu = () => { const m = $('entryMenu'); if(m) m.classList.add('hidden'); };
+  const emb = $('entryMenuBtn'); if(emb) emb.onclick = () => { const e = entryById(currentEntryId); if(e && e.by === S.uid){ const m = $('entryMenu'); if(m) m.classList.remove('hidden'); } };
+  const embo = $('emBackdrop'); if(embo) embo.onclick = closeEntryMenu;
+  const emcc = $('emCancel'); if(emcc) emcc.onclick = closeEntryMenu;
+  const emed = $('emEdit'); if(emed) emed.onclick = () => { closeEntryMenu(); const e = entryById(currentEntryId); if(e && e.by === S.uid) openEditor(e); };
+  const emdl = $('emDelete'); if(emdl) emdl.onclick = () => { closeEntryMenu(); deleteCurrentEntry(); };
   document.querySelectorAll('#moodRow .mood').forEach(b => b.onclick = () => { setMood(b.dataset.mood || ''); saveDraft(); });
   $('edAddPhoto').onclick = () => $('edPhotoInput').click();
   $('edPhotoInput').addEventListener('change', e => onEdPhotoFiles(e.target.files));

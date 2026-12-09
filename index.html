@@ -16,7 +16,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261209i">
+<link rel="stylesheet" href="style.css?v=20261209j">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -148,12 +148,11 @@
 
     <!-- 日記詳細 -->
     <section class="page" id="page-entry">
-      <button id="entryBack" class="secondary small">← もどる</button>
-      <div id="entryDetail"></div>
-      <div class="row-btns">
-        <button id="entryEdit" class="secondary">編集する</button>
-        <button id="entryDelete" class="secondary danger-btn">削除する</button>
+      <div class="entry-toprow">
+        <button id="entryBack" class="secondary small">← もどる</button>
+        <button id="entryMenuBtn" class="secondary small entry-dots" aria-label="投稿メニュー">•••</button>
       </div>
+      <div id="entryDetail"></div>
     </section>
 
     <!-- 投稿・編集 -->
@@ -300,6 +299,14 @@
     <button class="cm-item" id="cmCancel">キャンセル</button>
   </div>
 </div>
+<div id="entryMenu" class="hidden">
+  <div class="cm-backdrop" id="emBackdrop"></div>
+  <div class="cm-panel">
+    <button class="cm-item" id="emEdit">編集する</button>
+    <button class="cm-item danger" id="emDelete">削除する</button>
+    <button class="cm-item" id="emCancel">キャンセル</button>
+  </div>
+</div>
 <div id="bgCrop" class="hidden">
   <div class="bgcrop-bar">
     <button id="bgCropCancel" class="secondary">キャンセル</button>
@@ -318,6 +325,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261209i"></script>
+<script src="app.js?v=20261209j"></script>
 </body>
 </html>
