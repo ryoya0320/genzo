@@ -16,7 +16,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261209d">
+<link rel="stylesheet" href="style.css?v=20261209e">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -104,6 +104,15 @@
   <main>
     <!-- タイムライン -->
     <section class="page active" id="page-home">
+      <div id="searchBar" class="hidden">
+        <input id="searchInput" type="search" placeholder="日記を検索（言葉・タグ・名前）">
+        <div class="filter-row">
+          <button id="filterAll" class="fchip sel">すべて</button>
+          <button id="filterFav" class="fchip">⭐ お気に入り</button>
+          <button id="filterTag" class="fchip hidden"></button>
+          <button id="filterClear" class="fchip hidden">✕ クリア</button>
+        </div>
+      </div>
       <div id="timeline"></div>
     </section>
 
@@ -295,6 +304,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261209d"></script>
+<script src="app.js?v=20261209e"></script>
 </body>
 </html>

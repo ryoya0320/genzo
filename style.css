@@ -429,3 +429,12 @@ html[data-theme="light"] .bubble-reactions,html[data-theme="pink"] .bubble-react
 #blockScreen{background:var(--bg);color:var(--text)}
 #blockTitle{color:var(--text)}
 #blockScreen .muted{color:var(--muted)}
+
+/* 検索・絞り込み・お気に入り */
+#searchBar{padding:2px 2px 10px}
+#searchInput{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:15px}
+.filter-row{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.fchip{padding:5px 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:13px}
+.fchip.sel{background:#ff8fb5;color:#fff;border-color:transparent}
+.tag-chip{cursor:pointer}
+.dt-actions{margin-top:14px}
