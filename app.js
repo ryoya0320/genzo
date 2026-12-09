@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-09-diary53';
+const APP_VERSION = '2026-12-09-diary54';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -661,8 +661,16 @@ let editorState = {id: null, photos: []};
 let viewerList = [], viewerIdx = 0;
 const entryById = id => S.entries.find(e => e.id === id);
 
+let tlQuery = '', tlTag = '', tlFavOnly = false;
 function renderTimeline(){
   const el = $('timeline'); if(!el) return;
+  const sb = $('searchBar');
+  if(sb) sb.classList.toggle('hidden', !(S.room && S.entries.length));
+  const fT = $('filterTag'), fC = $('filterClear'), fF = $('filterFav'), fA = $('filterAll');
+  if(fT){ fT.textContent = '#' + tlTag; fT.classList.toggle('hidden', !tlTag); fT.classList.toggle('sel', !!tlTag); }
+  if(fC) fC.classList.toggle('hidden', !(tlQuery || tlTag || tlFavOnly));
+  if(fF) fF.classList.toggle('sel', tlFavOnly);
+  if(fA) fA.classList.toggle('sel', !(tlQuery || tlTag || tlFavOnly));
   if(!S.room){
     el.innerHTML = '<div class="card"><p class="muted">まだ部屋がありません。<br>設定の「🏠 部屋」から部屋を作るか、部屋コードで参加してね。</p></div>';
     return;
@@ -673,12 +681,17 @@ function renderTimeline(){
       : '<div class="card"><p class="muted">読み込み中…</p></div>';
     return;
   }
-  el.innerHTML = S.entries.map(e => {
+  let list = S.entries;
+  if(tlFavOnly) list = list.filter(e => e.favBy && e.favBy[S.uid]);
+  if(tlTag) list = list.filter(e => (e.tags || []).includes(tlTag));
+  if(tlQuery){ const q = tlQuery.toLowerCase(); list = list.filter(e => (((e.title || '') + ' ' + (e.body || '') + ' ' + (e.authorName || '') + ' ' + (e.tags || []).join(' ')).toLowerCase().includes(q))); }
+  if(!list.length){ el.innerHTML = '<div class="card"><p class="muted">条件に合う日記がなかったよ</p></div>'; return; }
+  el.innerHTML = list.map(e => {
     const thumbs = (e.photos || []).slice(0, 4).map(pid => '<img class="tl-thumb" data-thumb="' + esc(pid) + '" alt="">').join('');
     const more = (e.photos || []).length > 4 ? '<span class="tl-more">+' + (e.photos.length - 4) + '</span>' : '';
     const excerpt = (e.body || '').length > 120 ? (e.body.slice(0, 120) + '…') : (e.body || '');
     return '<article class="entry-card" data-entry="' + esc(e.id) + '">' +
-      '<div class="entry-date">' + esc(dateLabel(e.date)) + (e.mood ? ' <span class="entry-mood">' + esc(e.mood) + '</span>' : '') + '<span class="entry-author">' + esc(e.authorName || '') + '</span></div>' +
+      '<div class="entry-date">' + esc(dateLabel(e.date)) + (e.mood ? ' <span class="entry-mood">' + esc(e.mood) + '</span>' : '') + ((e.favBy && e.favBy[S.uid]) ? ' <span>⭐</span>' : '') + '<span class="entry-author">' + esc(e.authorName || '') + '</span></div>' +
       (e.title ? '<h3 class="entry-title">' + esc(e.title) + '</h3>' : '') +
       (excerpt ? '<p class="entry-body">' + esc(excerpt) + '</p>' : '') +
       (thumbs ? '<div class="tl-photos">' + thumbs + more + '</div>' : '') +
@@ -709,13 +722,29 @@ function renderEntryDetail(){
     '<p class="muted">' + esc(e.authorName || '') + ' ・ ' + esc(fmtTime(e.updatedAt || e.createdAt)) + ' 更新</p>' +
     (e.body ? '<p class="dt-body">' + esc(e.body).replace(/\n/g, '<br>') + '</p>' : '') +
     (photos ? '<div class="dt-photos">' + photos + '</div>' : '') +
-    ((e.tags && e.tags.length) ? '<p class="dt-tags">' + e.tags.map(t => '<span class="tag-chip">#' + esc(t) + '</span>').join(' ') + '</p>' : '');
+    ((e.tags && e.tags.length) ? '<p class="dt-tags">' + e.tags.map(t => '<span class="tag-chip">#' + esc(t) + '</span>').join(' ') + '</p>' : '') +
+    '<div class="dt-actions"><button id="favBtn" class="secondary small">' + ((e.favBy && e.favBy[S.uid]) ? '⭐ お気に入り済み' : '☆ お気に入りにする') + '</button></div>';
   box.querySelectorAll('[data-thumb]').forEach(img => {
     getMediaMeta(img.dataset.thumb).then(m => { if(m && m.thumb) img.src = m.thumb; }).catch(() => {});
   });
   box.querySelectorAll('[data-photo]').forEach(img => {
     img.onclick = () => openViewer(e.photos || [], +img.dataset.photo);
   });
+  const fb = box.querySelector('#favBtn'); if(fb) fb.onclick = toggleFav;
+  box.querySelectorAll('.tag-chip').forEach((ch, i) => ch.onclick = () => { tlTag = (e.tags || [])[i]; tlFavOnly = false; switchPage('home'); renderTimeline(); window.scrollTo(0, 0); });
+}
+
+async function toggleFav(){
+  const e = entryById(currentEntryId); if(!e) return;
+  const on = !(e.favBy && e.favBy[S.uid]);
+  try{
+    const upd = {};
+    upd['favBy.' + S.uid] = on ? true : firebase.firestore.FieldValue.delete();
+    await entriesRef().doc(e.id).update(upd);
+    if(!e.favBy) e.favBy = {};
+    if(on) e.favBy[S.uid] = true; else delete e.favBy[S.uid];
+    renderEntryDetail(); renderTimeline();
+  }catch(err){ showToast('できませんでした'); }
 }
 
 async function deleteCurrentEntry(){
@@ -1180,6 +1209,11 @@ function init(){
   $('logoutBtn2').onclick = doLogout;
   $('leaveRoom').onclick = () => { if(confirm('部屋を出ますか？（データは消えません）\n相手の画面では「相方なし」の表示になります。')) leaveRoom(); };
   const mu = $('manualUpdate'); if(mu) mu.onclick = manualUpdate;
+  const si = $('searchInput'); if(si) si.addEventListener('input', () => { tlQuery = si.value.trim(); renderTimeline(); });
+  const fAw = $('filterAll'); if(fAw) fAw.onclick = () => { tlQuery = ''; tlTag = ''; tlFavOnly = false; if(si) si.value = ''; renderTimeline(); };
+  const fFw = $('filterFav'); if(fFw) fFw.onclick = () => { tlFavOnly = !tlFavOnly; renderTimeline(); };
+  const fTw = $('filterTag'); if(fTw) fTw.onclick = () => { tlTag = ''; renderTimeline(); };
+  const fCw = $('filterClear'); if(fCw) fCw.onclick = () => { tlQuery = ''; tlTag = ''; tlFavOnly = false; if(si) si.value = ''; renderTimeline(); };
   document.querySelectorAll('.bottomnav button[data-page]').forEach(b => b.onclick = () => switchPage(b.dataset.page));
   $('gearBtn').onclick = () => switchPage('more');
   $('partnerBtn').onclick = () => switchPage('more');
