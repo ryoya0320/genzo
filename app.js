@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-09-diary57';
+const APP_VERSION = '2026-12-09-diary58';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -60,6 +60,7 @@ function switchPage(name){
   document.querySelector('main').scrollTop = 0;
   if(name === 'home') renderTimeline();
   if(name === 'cal') renderCalendar();
+  if(name === 'more') renderPinSettings();
   document.body.classList.toggle('chat-full', name === 'chat');
   if(name === 'chat'){ renderChat(); scrollChatBottom(); markChatRead(); setOtherInputsDisabled(true); renderTyping(); if(typingTimer) clearInterval(typingTimer); typingTimer = setInterval(renderTyping, 2000); }
   else { setOtherInputsDisabled(false); if(typingTimer){ clearInterval(typingTimer); typingTimer = null; } }
@@ -730,12 +731,73 @@ function renderMemory(){
   box.querySelectorAll('[data-mem]').forEach(cd => cd.onclick = () => openEntry(cd.dataset.mem));
   box.querySelectorAll('[data-mthumb]').forEach(img => { getMediaMeta(img.dataset.mthumb).then(m => { if(m && m.thumb) img.src = m.thumb; }).catch(() => {}); });
 }
+function pinHash(pin){ let hh = 0; for(let i = 0; i < pin.length; i++){ hh = (hh * 31 + pin.charCodeAt(i)) | 0; } return 'h' + hh; }
+function getPinHash(){ try{ return localStorage.getItem('film_pin_hash') || ''; }catch(e){ return ''; } }
+let lockInput = '';
+function renderLockDots(){
+  const d = $('lockDots'); if(!d) return;
+  d.innerHTML = [0, 1, 2, 3].map(i => '<span class="' + (i < lockInput.length ? 'on' : '') + '"></span>').join('');
+}
+function showLockIfNeeded(){
+  if(!getPinHash()) return;
+  let un = ''; try{ un = sessionStorage.getItem('film_unlocked') || ''; }catch(e){}
+  if(un === '1') return;
+  const ls = $('lockScreen'); if(ls) ls.classList.remove('hidden');
+  lockInput = ''; renderLockDots();
+  const lm = $('lockMsg'); if(lm) lm.textContent = '';
+}
+function lockKey(k){
+  if(k === 'del') lockInput = lockInput.slice(0, -1);
+  else if(lockInput.length < 4) lockInput += k;
+  renderLockDots();
+  if(lockInput.length === 4){
+    if(pinHash(lockInput) === getPinHash()){
+      try{ sessionStorage.setItem('film_unlocked', '1'); }catch(e){}
+      const ls = $('lockScreen'); if(ls) ls.classList.add('hidden');
+      lockInput = '';
+    }else{
+      const lm = $('lockMsg'); if(lm) lm.textContent = 'PINが違います';
+      lockInput = ''; renderLockDots();
+    }
+  }
+}
+function renderPinSettings(){
+  const on = !!getPinHash();
+  const st = $('pinState'); if(st) st.textContent = on ? 'オン（起動時にPINが必要）' : 'オフ';
+  const sb = $('pinSetBtn'); if(sb) sb.textContent = on ? 'PINを変更する' : 'PINを設定する';
+  const ob = $('pinOffBtn'); if(ob) ob.classList.toggle('hidden', !on);
+}
+async function exportMonthPdf(){
+  if(!lastSummary) return;
+  const y = lastSummary.y, mo = lastSummary.mo;
+  showToast('PDF用に準備中…');
+  const prefix = y + '-' + pad2(mo + 1);
+  const list = S.entries.filter(e => (e.date || '').startsWith(prefix)).slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  let html = '<h1>film ' + y + '年' + (mo + 1) + '月の日記</h1>';
+  for(const e of list){
+    html += '<div class="pr-entry"><h2>' + esc(dateLabel(e.date)) + (e.mood ? ' ' + esc(e.mood) : '') + '</h2>';
+    if(e.title) html += '<h3>' + esc(e.title) + '</h3>';
+    html += '<p class="pr-author">' + esc(e.authorName || '') + '</p>';
+    if(e.body) html += '<p>' + esc(e.body).replace(/\n/g, '<br>') + '</p>';
+    for(const pid of (e.photos || [])){
+      const full = await getMediaFull(pid);
+      if(full) html += '<img class="pr-photo" src="' + full + '">';
+    }
+    html += '</div>';
+  }
+  const pa = $('printArea'); if(!pa) return;
+  pa.innerHTML = html;
+  setTimeout(() => { try{ window.print(); }catch(e){} }, 400);
+}
+
 function openSummary(){
   if(!calCursor) calCursor = new Date();
   renderSummary(calCursor.getFullYear(), calCursor.getMonth());
   switchPage('summary');
 }
+let lastSummary = null;
 function renderSummary(y, mo){
+  lastSummary = {y, mo};
   const box = $('summaryBox'); if(!box) return;
   const prefix = y + '-' + pad2(mo + 1);
   const list = S.entries.filter(e => (e.date || '').startsWith(prefix));
@@ -760,6 +822,11 @@ function renderSummary(y, mo){
     (entriesHtml ? '<div class="card">' + entriesHtml + '</div>' : '<div class="card"><p class="muted">この月の日記はまだないよ</p></div>');
   box.querySelectorAll('[data-sum-photo]').forEach(img => { getMediaMeta(img.dataset.sumPhoto).then(m => { if(m && m.thumb) img.src = m.thumb; }).catch(() => {}); img.onclick = () => openEntry(img.dataset.sumEntry); });
   box.querySelectorAll('[data-sum-open]').forEach(d => d.onclick = () => openEntry(d.dataset.sumOpen));
+  const pb = document.createElement('button');
+  pb.className = 'secondary'; pb.style.cssText = 'width:100%;margin-top:12px';
+  pb.textContent = '📄 この月をPDFで保存（印刷）';
+  pb.onclick = exportMonthPdf;
+  box.appendChild(pb);
 }
 
 let tlQuery = '', tlTag = '', tlFavOnly = false;
@@ -1413,6 +1480,24 @@ function init(){
   $('calPrev').onclick = () => { if(calCursor){ calCursor.setMonth(calCursor.getMonth() - 1); renderCalendar(); } };
   $('calNext').onclick = () => { if(calCursor){ calCursor.setMonth(calCursor.getMonth() + 1); renderCalendar(); } };
   const smb = $('summaryBtn'); if(smb) smb.onclick = openSummary;
+  document.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => lockKey(b.dataset.pin));
+  const psb = $('pinSetBtn'); if(psb) psb.onclick = () => {
+    const cur = getPinHash();
+    if(cur){ const oldPin = prompt('今のPINを入れてね'); if(oldPin === null) return; if(pinHash(oldPin) !== cur){ showToast('今のPINが違うみたい'); return; } }
+    const p1 = prompt('新しい4桁のPINを入れてね'); if(p1 === null) return;
+    if(!/^\d{4}$/.test(p1)){ showToast('4桁の数字で入れてね'); return; }
+    const p2 = prompt('もう一度入れてね'); if(p2 === null) return;
+    if(p2 !== p1){ showToast('PINが一致しません'); return; }
+    try{ localStorage.setItem('film_pin_hash', pinHash(p1)); sessionStorage.setItem('film_unlocked', '1'); }catch(e){}
+    renderPinSettings(); showToast('アプリロックを設定したよ');
+  };
+  const pob = $('pinOffBtn'); if(pob) pob.onclick = () => {
+    const oldPin = prompt('今のPINを入れてね'); if(oldPin === null) return;
+    if(pinHash(oldPin) !== getPinHash()){ showToast('PINが違うみたい'); return; }
+    try{ localStorage.removeItem('film_pin_hash'); }catch(e){}
+    renderPinSettings(); showToast('アプリロックをオフにしたよ');
+  };
+  showLockIfNeeded();
   const sbb = $('summaryBack'); if(sbb) sbb.onclick = () => switchPage('cal');
   $('entryBack').onclick = () => switchPage('home');
   $('entryEdit').onclick = () => { const e = entryById(currentEntryId); if(e && e.by === S.uid) openEditor(e); };

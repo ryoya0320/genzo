@@ -468,3 +468,24 @@ html[data-theme="light"] .bubble-reactions,html[data-theme="pink"] .bubble-react
 /* フィルム風スタンプ・下書き */
 .stamp-toggle{display:flex;align-items:flex-start;gap:8px;margin-top:10px;font-size:13px;color:var(--muted)}
 .stamp-toggle input{width:20px;height:20px;flex:none;margin:0}
+
+/* アプリロック */
+#lockScreen{position:fixed;inset:0;z-index:300;background:var(--bg);display:flex;align-items:center;justify-content:center}
+#lockScreen.hidden{display:none}
+.lock-inner{text-align:center;padding:20px}
+.lock-title{font-size:17px;font-weight:600;margin:10px 0 4px}
+.lock-dots{display:flex;gap:14px;justify-content:center;margin:16px 0 6px}
+.lock-dots span{width:14px;height:14px;border-radius:50%;border:2px solid var(--muted)}
+.lock-dots span.on{background:var(--text);border-color:var(--text)}
+.lock-pad{display:grid;grid-template-columns:repeat(3,72px);gap:10px;justify-content:center;margin-top:14px}
+.lock-key{height:56px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:22px}
+/* PDF印刷 */
+#printArea{display:none}
+@media print{
+  body *{visibility:hidden !important}
+  #printArea{display:block !important;position:absolute;top:0;left:0;right:0;color:#000;background:#fff;padding:16px}
+  #printArea *{visibility:visible !important}
+  .pr-entry{page-break-inside:avoid;margin-bottom:22px}
+  .pr-photo{max-width:100%;margin:6px 0}
+  .pr-author{color:#555;font-size:12px}
+}
