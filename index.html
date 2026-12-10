@@ -16,7 +16,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261210b">
+<link rel="stylesheet" href="style.css?v=20261210c">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -235,6 +235,18 @@
         </div>
       </div>
       <div class="card">
+        <h3>👥 友達</h3>
+        <p class="muted">自分のフレンドコード：<b id="myFriendCode">—</b></p>
+        <button id="copyFriendCode" class="secondary">フレンドコードをコピー</button>
+        <label class="fld"><span>フレンドコードで友達を探す</span><input id="friendCodeInput" type="text" maxlength="12" placeholder="相手のフレンドコード"></label>
+        <button id="friendSearchBtn" class="secondary">探す</button>
+        <div id="friendSearchResult"></div>
+        <div id="friendRequestsBlock"></div>
+        <div id="roomInvitesBlock"></div>
+        <p class="muted" style="margin-top:12px">友達一覧</p>
+        <div id="friendsList"></div>
+      </div>
+      <div class="card">
         <h3>🔔 通知</h3>
         <p class="muted" id="pushStateText">状態を確認中…</p>
         <button id="pushEnable" class="secondary">通知を有効化</button>
@@ -324,6 +336,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261210b"></script>
+<script src="app.js?v=20261210c"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-10-diary61';
+const APP_VERSION = '2026-12-10-diary62';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -27,9 +27,9 @@ function showToast(msg){
 
 /* ---------- 状態 ---------- */
 const LS_KEY = 'genzo_state_v1';
-let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'dark', bgImage:'', room:'', entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
+let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'dark', bgImage:'', room:'', friendCode:'', entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
 function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
-function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', avatar:j.avatar||'', birth:j.birth||'', theme:j.theme||'dark', bgImage:j.bgImage||'', room:j.room||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}, reminders:j.reminders||{}, typing:j.typing||{}}; S = Object.assign(S, keep); } }catch(e){} }
+function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', avatar:j.avatar||'', birth:j.birth||'', theme:j.theme||'dark', bgImage:j.bgImage||'', room:j.room||'', friendCode:j.friendCode||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}, reminders:j.reminders||{}, typing:j.typing||{}}; S = Object.assign(S, keep); } }catch(e){} }
 function myName(){ const m = S.members && S.members[S.uid]; return (m && m.name) || S.name || (S.email ? S.email.split('@')[0] : 'あなた'); }
 function partnerUid(){
   const ms = S.members || {}; let best = '', bestSeen = -1;
@@ -74,7 +74,7 @@ function switchPage(name){
   document.querySelector('main').scrollTop = 0;
   if(name === 'home') renderTimeline();
   if(name === 'cal') renderCalendar();
-  if(name === 'more'){ renderPinSettings(); fetchMyRooms().then(() => { try{ renderRoomSettings(); }catch(e){} }); }
+  if(name === 'more'){ renderPinSettings(); fetchMyRooms().then(() => { try{ renderRoomSettings(); }catch(e){} }); ensureFriendCode(); loadFriendsData(); }
   document.body.classList.toggle('chat-full', name === 'chat');
   if(name === 'chat'){ renderChat(); scrollChatBottom(); markChatRead(); setOtherInputsDisabled(true); renderTyping(); if(typingTimer) clearInterval(typingTimer); typingTimer = setInterval(renderTyping, 2000); }
   else { setOtherInputsDisabled(false); if(typingTimer){ clearInterval(typingTimer); typingTimer = null; } }
@@ -125,7 +125,7 @@ async function doGoogle(){
 async function doLogout(){
   stopSync();
   try{ await auth.signOut(); }catch(e){}
-  S.uid = ''; S.room = ''; saveLocal(); showView('auth');
+  S.uid = ''; S.room = ''; S.friendCode = ''; friendCodeEnsured = false; myRooms = []; friendRequests = []; friendsList = []; roomInvites = []; saveLocal(); showView('auth');
 }
 
 /* ---------- 部屋 ---------- */
@@ -178,9 +178,146 @@ async function deleteMyRoom(code){
   renderRoomSettings();
 }
 
+/* ---------- 友達 ---------- */
+let friendRequests = [], friendsList = [], roomInvites = [], friendCodeEnsured = false;
+function genFriendCode(){ const chars = 'abcdefghjkmnpqrstuvwxyz23456789'; let c = ''; for(let i = 0; i < 8; i++) c += chars[Math.floor(Math.random() * chars.length)]; return c; }
+function userAvaHtml(avatar, name){ return avatar ? '<img src="' + avatar + '" alt="">' : esc((name || '？').slice(0, 1)); }
+function syncPublicProfile(){
+  if(!db || !S.uid || !S.friendCode) return;
+  db.collection('publicProfiles').doc(S.friendCode).set({uid: S.uid, name: myName(), avatar: S.avatar || '', updatedAt: Date.now()}, {merge: true}).catch(() => {});
+}
+async function ensureFriendCode(){
+  if(!db || !S.uid || friendCodeEnsured) return;
+  try{
+    if(S.friendCode){
+      const ex = await db.collection('publicProfiles').doc(S.friendCode).get();
+      if(!ex.exists || ((ex.data() || {}).uid !== S.uid)) S.friendCode = '';
+    }
+    if(!S.friendCode){
+      const snap = await db.collection('users').doc(S.uid).get();
+      const d = snap.exists ? (snap.data() || {}) : {};
+      if(d.friendCode){
+        const ex2 = await db.collection('publicProfiles').doc(d.friendCode).get();
+        if(ex2.exists && ((ex2.data() || {}).uid === S.uid)) S.friendCode = d.friendCode;
+      }
+    }
+    if(!S.friendCode){
+      for(let i = 0; i < 5; i++){
+        const code = genFriendCode();
+        const ref = db.collection('publicProfiles').doc(code);
+        const ex3 = await ref.get();
+        if(ex3.exists) continue;
+        await ref.set({uid: S.uid, name: myName(), avatar: S.avatar || '', updatedAt: Date.now()});
+        S.friendCode = code;
+        break;
+      }
+      saveLocal();
+      if(S.friendCode) saveUserProfile();
+    }else{
+      saveLocal();
+      syncPublicProfile();
+    }
+    friendCodeEnsured = true;
+  }catch(e){ /* ルール未反映の間は静かに失敗 */ }
+  renderFriends();
+}
+async function loadFriendsData(){
+  if(!db || !S.uid) return;
+  try{
+    const base = db.collection('users').doc(S.uid);
+    const rs = await Promise.all([base.collection('friendRequests').get(), base.collection('friends').get(), base.collection('roomInvites').get()]);
+    friendRequests = rs[0].docs.map(d => Object.assign({uid: d.id}, d.data() || {}));
+    friendsList = rs[1].docs.map(d => Object.assign({uid: d.id}, d.data() || {}));
+    roomInvites = rs[2].docs.map(d => Object.assign({id: d.id}, d.data() || {}));
+  }catch(e){ /* ルール未反映 */ }
+  renderFriends();
+}
+function friendRowHtml(avatar, name, sub, buttons){
+  return '<div class="room-item"><div class="chat-ava sm">' + userAvaHtml(avatar, name) + '</div><div class="room-item-main"><b>' + esc(name || 'メンバー') + '</b>' + (sub ? '<br><span class="muted">' + esc(sub) + '</span>' : '') + '</div>' + buttons + '</div>';
+}
+function renderFriends(){
+  const mc = $('myFriendCode'); if(mc) mc.textContent = S.friendCode ? S.friendCode.toUpperCase() : '発行中…';
+  const rq = $('friendRequestsBlock');
+  if(rq){
+    rq.innerHTML = friendRequests.length ? '<p class="muted" style="margin-top:12px">友達申請が届いてるよ</p>' + friendRequests.map(r =>
+      friendRowHtml(r.avatar, r.name, '', '<button class="small secondary" data-fr-accept="' + esc(r.uid) + '">承認</button><button class="small secondary" data-fr-reject="' + esc(r.uid) + '">拒否</button>')
+    ).join('') : '';
+    rq.querySelectorAll('[data-fr-accept]').forEach(b => b.onclick = () => acceptFriendRequest(b.dataset.frAccept).catch(() => showToast('できませんでした')));
+    rq.querySelectorAll('[data-fr-reject]').forEach(b => b.onclick = () => rejectFriendRequest(b.dataset.frReject).catch(() => showToast('できませんでした')));
+  }
+  const ri = $('roomInvitesBlock');
+  if(ri){
+    ri.innerHTML = roomInvites.length ? '<p class="muted" style="margin-top:12px">部屋に招待されてるよ</p>' + roomInvites.map(r =>
+      friendRowHtml('', r.roomName || '部屋', (r.fromName || 'メンバー') + ' からの招待', '<button class="small secondary" data-ri-accept="' + esc(r.id) + '">参加</button><button class="small secondary" data-ri-reject="' + esc(r.id) + '">断る</button>')
+    ).join('') : '';
+    ri.querySelectorAll('[data-ri-accept]').forEach(b => b.onclick = () => acceptRoomInvite(b.dataset.riAccept).catch(() => showToast('参加できませんでした')));
+    ri.querySelectorAll('[data-ri-reject]').forEach(b => b.onclick = () => rejectRoomInvite(b.dataset.riReject).catch(() => showToast('できませんでした')));
+  }
+  const fl = $('friendsList');
+  if(fl){
+    fl.innerHTML = friendsList.length ? friendsList.map(f =>
+      friendRowHtml(f.avatar, f.name, '', '<button class="small secondary" data-f-invite="' + esc(f.uid) + '">部屋に招待</button><button class="small secondary danger-btn" data-f-remove="' + esc(f.uid) + '">削除</button>')
+    ).join('') : '<p class="muted">まだ友達がいないよ。フレンドコードを交換してみてね</p>';
+    fl.querySelectorAll('[data-f-invite]').forEach(b => b.onclick = () => inviteFriendToRoom(b.dataset.fInvite).catch(() => showToast('招待できませんでした')));
+    fl.querySelectorAll('[data-f-remove]').forEach(b => b.onclick = () => removeFriend(b.dataset.fRemove).catch(() => showToast('できませんでした')));
+  }
+}
+async function searchFriendByCode(code){
+  code = String(code || '').trim().toLowerCase();
+  if(code.length < 4) return null;
+  const snap = await db.collection('publicProfiles').doc(code).get();
+  if(!snap.exists) return null;
+  const d = snap.data() || {};
+  return {code: code, uid: d.uid || '', name: d.name || 'メンバー', avatar: d.avatar || ''};
+}
+async function sendFriendRequest(target){
+  if(!target || !target.uid) return;
+  if(target.uid === S.uid){ showToast('それは自分のコードだよ'); return; }
+  await db.collection('users').doc(target.uid).collection('friendRequests').doc(S.uid).set({name: myName(), avatar: S.avatar || '', ts: Date.now()});
+  showToast(target.name + ' に友達申請を送ったよ');
+}
+async function acceptFriendRequest(uid){
+  const req = friendRequests.find(r => r.uid === uid); if(!req) return;
+  const now = Date.now();
+  await db.collection('users').doc(S.uid).collection('friends').doc(uid).set({name: req.name || 'メンバー', avatar: req.avatar || '', since: now});
+  await db.collection('users').doc(uid).collection('friends').doc(S.uid).set({name: myName(), avatar: S.avatar || '', since: now});
+  await db.collection('users').doc(S.uid).collection('friendRequests').doc(uid).delete();
+  showToast((req.name || 'メンバー') + ' と友達になったよ');
+  loadFriendsData();
+}
+async function rejectFriendRequest(uid){
+  await db.collection('users').doc(S.uid).collection('friendRequests').doc(uid).delete();
+  loadFriendsData();
+}
+async function removeFriend(uid){
+  if(!confirm('この友達を削除しますか？')) return;
+  await db.collection('users').doc(S.uid).collection('friends').doc(uid).delete();
+  try{ await db.collection('users').doc(uid).collection('friends').doc(S.uid).delete(); }catch(e){}
+  loadFriendsData();
+}
+async function inviteFriendToRoom(friendUid){
+  if(!S.room){ showToast('先に部屋に入ってね'); return; }
+  const roomName = roomDisplayName({members: S.members});
+  await db.collection('users').doc(friendUid).collection('roomInvites').doc(S.room + '_' + S.uid).set({roomCode: S.room, roomName: roomName, fromUid: S.uid, fromName: myName(), ts: Date.now()});
+  showToast('今の部屋に招待したよ');
+}
+async function acceptRoomInvite(id){
+  const inv = roomInvites.find(r => r.id === id); if(!inv) return;
+  const ok = await joinRoom(inv.roomCode);
+  if(ok){
+    try{ await db.collection('users').doc(S.uid).collection('roomInvites').doc(id).delete(); }catch(e){}
+    loadFriendsData();
+  }
+}
+async function rejectRoomInvite(id){
+  await db.collection('users').doc(S.uid).collection('roomInvites').doc(id).delete();
+  loadFriendsData();
+}
+
 async function saveUserProfile(){
   if(!db || !S.uid) return;
-  try{ await db.collection('users').doc(S.uid).set({name: S.name || '', avatar: S.avatar || '', birth: S.birth || '', theme: S.theme || 'dark', bgImage: S.bgImage || '', email: S.email || '', updatedAt: Date.now()}, {merge: true}); }catch(e){ /* ルール未反映でもアプリは続行 */ }
+  try{ await db.collection('users').doc(S.uid).set({name: S.name || '', avatar: S.avatar || '', birth: S.birth || '', theme: S.theme || 'dark', bgImage: S.bgImage || '', email: S.email || '', friendCode: S.friendCode || '', updatedAt: Date.now()}, {merge: true}); }catch(e){ /* ルール未反映でもアプリは続行 */ }
+  syncPublicProfile();
 }
 async function loadUserProfile(){
   if(!db || !S.uid) return;
@@ -188,14 +325,14 @@ async function loadUserProfile(){
     const snap = await db.collection('users').doc(S.uid).get();
     if(snap.exists){ const d = snap.data() || {};
     if(d.wiped){
-      S.name = ''; S.avatar = ''; S.birth = ''; S.theme = 'dark'; S.bgImage = '';
+      S.name = ''; S.avatar = ''; S.birth = ''; S.theme = 'dark'; S.bgImage = ''; S.friendCode = ''; friendCodeEnsured = false;
       S.room = ''; S.members = {}; S.entries = []; chatMessages = [];
       saveLocal();
       try{ await db.collection('users').doc(S.uid).delete(); }catch(e){}
       try{ applyTheme(); applyBg(); }catch(e){}
       return;
     }
-    if(d.name) S.name = d.name; if(d.avatar) S.avatar = d.avatar; if(d.birth) S.birth = d.birth; if(d.theme) S.theme = d.theme; if(d.bgImage) S.bgImage = d.bgImage; saveLocal(); }
+    if(d.name) S.name = d.name; if(d.avatar) S.avatar = d.avatar; if(d.birth) S.birth = d.birth; if(d.theme) S.theme = d.theme; if(d.bgImage) S.bgImage = d.bgImage; S.friendCode = d.friendCode || ''; saveLocal(); }
   }catch(e){ /* 読めなくても手元の情報で続行 */ }
 }
 const THEME_COLORS = {dark: '#000000', light: '#f2f2f7', pink: '#fff5f8', blue: '#edf3fa'};
@@ -358,6 +495,7 @@ function enterMain(){
   renderAll();
   renderRoomSettings();
   fetchMyRooms().then(() => { try{ renderRoomSettings(); }catch(e){} });
+  ensureFriendCode();
 }
 async function leaveRoom(){
   // 退出したら相手側で「相方なし」判定になるよう、自分の記録を部屋から外す
@@ -1589,6 +1727,23 @@ function init(){
     const link = APP_URL + '?invite=' + S.room;
     try{ await navigator.clipboard.writeText(link); $('shareMsg').textContent = '招待リンクをコピーしたよ'; }
     catch(e){ $('shareMsg').textContent = link; }
+  };
+  const cfc = $('copyFriendCode'); if(cfc) cfc.onclick = async () => {
+    if(!S.friendCode){ showToast('フレンドコードを発行中…'); return; }
+    try{ await navigator.clipboard.writeText(S.friendCode.toUpperCase()); showToast('フレンドコードをコピーしたよ'); }
+    catch(e){ showToast(S.friendCode.toUpperCase()); }
+  };
+  const fsb = $('friendSearchBtn'); if(fsb) fsb.onclick = async () => {
+    const box = $('friendSearchResult'); if(!box) return;
+    box.innerHTML = '<p class="muted">探してるよ…</p>';
+    try{
+      const found = await searchFriendByCode(($('friendCodeInput').value || ''));
+      if(!found){ box.innerHTML = '<p class="muted">そのコードの人は見つからなかったよ</p>'; return; }
+      if(found.uid === S.uid){ box.innerHTML = '<p class="muted">それは自分のコードだよ</p>'; return; }
+      if(friendsList.some(f => f.uid === found.uid)){ box.innerHTML = '<p class="muted">' + esc(found.name) + ' とはもう友達だよ</p>'; return; }
+      box.innerHTML = friendRowHtml(found.avatar, found.name, 'フレンドコード：' + found.code.toUpperCase(), '<button class="small secondary" id="friendRequestBtn">友達申請を送る</button>');
+      const rb = $('friendRequestBtn'); if(rb) rb.onclick = () => sendFriendRequest(found).then(() => { box.innerHTML = '<p class="muted">申請を送ったよ。相手の承認を待ってね</p>'; }).catch(() => showToast('申請を送れませんでした'));
+    }catch(e){ box.innerHTML = '<p class="muted">探せなかったよ。コードを確認してね</p>'; }
   };
   $('pushEnable').onclick = enablePush;
   document.querySelectorAll('#page-more .card').forEach(card => {
