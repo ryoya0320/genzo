@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-10-diary65';
+const APP_VERSION = '2026-12-10-diary66';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -241,20 +241,23 @@ async function loadFriendsData(){
     roomInvites = rs[2].docs.map(d => Object.assign({id: d.id}, d.data() || {}));
   }catch(e){ /* ルール未反映 */ }
   renderFriends();
+  try{ renderTalkList(); }catch(e){}
 }
 function friendRowHtml(avatar, name, sub, buttons){
   return '<div class="room-item"><div class="chat-ava sm">' + userAvaHtml(avatar, name) + '</div><div class="room-item-main"><b>' + esc(name || 'メンバー') + '</b>' + (sub ? '<br><span class="muted">' + esc(sub) + '</span>' : '') + '</div>' + buttons + '</div>';
 }
 function renderFriends(){
   const mc = $('myFriendCode'); if(mc) mc.textContent = S.friendCode ? S.friendCode.toUpperCase() : '発行中…';
-  const rq = $('friendRequestsBlock');
-  if(rq){
-    rq.innerHTML = friendRequests.length ? '<p class="muted" style="margin-top:12px">友達申請が届いてるよ</p>' + friendRequests.map(r =>
-      friendRowHtml(r.avatar, r.name, '', '<button class="small secondary" data-fr-accept="' + esc(r.uid) + '">承認</button><button class="small secondary" data-fr-reject="' + esc(r.uid) + '">拒否</button>')
-    ).join('') : '';
+  const tmc = $('talkMyFriendCode'); if(tmc) tmc.textContent = S.friendCode ? S.friendCode.toUpperCase() : '発行中…';
+  const reqHtml = friendRequests.length ? '<p class="muted" style="margin-top:12px">友達申請が届いてるよ</p>' + friendRequests.map(r =>
+    friendRowHtml(r.avatar, r.name, '', '<button class="small secondary" data-fr-accept="' + esc(r.uid) + '">承認</button><button class="small secondary" data-fr-reject="' + esc(r.uid) + '">拒否</button>')
+  ).join('') : '';
+  [$('friendRequestsBlock'), $('talkFriendRequestsBlock')].forEach(rq => {
+    if(!rq) return;
+    rq.innerHTML = reqHtml;
     rq.querySelectorAll('[data-fr-accept]').forEach(b => b.onclick = () => acceptFriendRequest(b.dataset.frAccept).catch(() => showToast('できませんでした')));
     rq.querySelectorAll('[data-fr-reject]').forEach(b => b.onclick = () => rejectFriendRequest(b.dataset.frReject).catch(() => showToast('できませんでした')));
-  }
+  });
   const ri = $('roomInvitesBlock');
   if(ri){
     ri.innerHTML = roomInvites.length ? '<p class="muted" style="margin-top:12px">部屋に招待されてるよ</p>' + roomInvites.map(r =>
@@ -271,6 +274,29 @@ function renderFriends(){
     fl.querySelectorAll('[data-f-invite]').forEach(b => b.onclick = () => inviteFriendToRoom(b.dataset.fInvite).catch(() => showToast('招待できませんでした')));
     fl.querySelectorAll('[data-f-remove]').forEach(b => b.onclick = () => removeFriend(b.dataset.fRemove).catch(() => showToast('できませんでした')));
   }
+}
+function wireCopyFriendCode(btnId){
+  const b = $(btnId); if(!b) return;
+  b.onclick = async () => {
+    if(!S.friendCode){ showToast('フレンドコードを発行中…'); return; }
+    try{ await navigator.clipboard.writeText(S.friendCode.toUpperCase()); showToast('フレンドコードをコピーしたよ'); }
+    catch(e){ showToast(S.friendCode.toUpperCase()); }
+  };
+}
+function wireFriendSearch(inputId, btnId, resultId){
+  const btn = $(btnId); if(!btn) return;
+  btn.onclick = async () => {
+    const box = $(resultId); if(!box) return;
+    box.innerHTML = '<p class="muted">探してるよ…</p>';
+    try{
+      const found = await searchFriendByCode(($(inputId).value || ''));
+      if(!found){ box.innerHTML = '<p class="muted">そのコードの人は見つからなかったよ</p>'; return; }
+      if(found.uid === S.uid){ box.innerHTML = '<p class="muted">それは自分のコードだよ</p>'; return; }
+      if(friendsList.some(f => f.uid === found.uid)){ box.innerHTML = '<p class="muted">' + esc(found.name) + ' とはもう友達だよ</p>'; return; }
+      box.innerHTML = friendRowHtml(found.avatar, found.name, 'フレンドコード：' + found.code.toUpperCase(), '<button class="small secondary" data-fr-send="1">友達申請を送る</button>');
+      const rb = box.querySelector('[data-fr-send]'); if(rb) rb.onclick = () => sendFriendRequest(found).then(() => { box.innerHTML = '<p class="muted">申請を送ったよ。相手の承認を待ってね</p>'; }).catch(() => showToast('申請を送れませんでした'));
+    }catch(e){ box.innerHTML = '<p class="muted">探せなかったよ。コードを確認してね</p>'; }
+  };
 }
 async function searchFriendByCode(code){
   code = String(code || '').trim().toLowerCase();
@@ -1867,23 +1893,11 @@ function init(){
     try{ await navigator.clipboard.writeText(link); $('shareMsg').textContent = '招待リンクをコピーしたよ'; }
     catch(e){ $('shareMsg').textContent = link; }
   };
-  const cfc = $('copyFriendCode'); if(cfc) cfc.onclick = async () => {
-    if(!S.friendCode){ showToast('フレンドコードを発行中…'); return; }
-    try{ await navigator.clipboard.writeText(S.friendCode.toUpperCase()); showToast('フレンドコードをコピーしたよ'); }
-    catch(e){ showToast(S.friendCode.toUpperCase()); }
-  };
-  const fsb = $('friendSearchBtn'); if(fsb) fsb.onclick = async () => {
-    const box = $('friendSearchResult'); if(!box) return;
-    box.innerHTML = '<p class="muted">探してるよ…</p>';
-    try{
-      const found = await searchFriendByCode(($('friendCodeInput').value || ''));
-      if(!found){ box.innerHTML = '<p class="muted">そのコードの人は見つからなかったよ</p>'; return; }
-      if(found.uid === S.uid){ box.innerHTML = '<p class="muted">それは自分のコードだよ</p>'; return; }
-      if(friendsList.some(f => f.uid === found.uid)){ box.innerHTML = '<p class="muted">' + esc(found.name) + ' とはもう友達だよ</p>'; return; }
-      box.innerHTML = friendRowHtml(found.avatar, found.name, 'フレンドコード：' + found.code.toUpperCase(), '<button class="small secondary" id="friendRequestBtn">友達申請を送る</button>');
-      const rb = $('friendRequestBtn'); if(rb) rb.onclick = () => sendFriendRequest(found).then(() => { box.innerHTML = '<p class="muted">申請を送ったよ。相手の承認を待ってね</p>'; }).catch(() => showToast('申請を送れませんでした'));
-    }catch(e){ box.innerHTML = '<p class="muted">探せなかったよ。コードを確認してね</p>'; }
-  };
+  wireCopyFriendCode('copyFriendCode');
+  wireFriendSearch('friendCodeInput', 'friendSearchBtn', 'friendSearchResult');
+  wireCopyFriendCode('talkCopyFriendCode');
+  wireFriendSearch('talkFriendCodeInput', 'talkFriendSearchBtn', 'talkFriendSearchResult');
+  const taf = $('talkAddFriend'); if(taf) taf.onclick = () => { const p = $('talkAddFriendPanel'); if(!p) return; p.classList.toggle('hidden'); if(!p.classList.contains('hidden')){ ensureFriendCode(); loadFriendsData(); } };
   $('pushEnable').onclick = enablePush;
   document.querySelectorAll('#page-more .card').forEach(card => {
     const h = card.querySelector('h3'); if(!h) return;
