@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-10-diary62';
+const APP_VERSION = '2026-12-10-diary63';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -70,11 +70,12 @@ function showView(name){
 }
 function switchPage(name){
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
-  document.querySelectorAll('.bottomnav button').forEach(b => b.classList.toggle('active', b.dataset.page === name));
+  document.querySelectorAll('.bottomnav button').forEach(b => b.classList.toggle('active', b.dataset.page === name || (name === 'chat' && b.dataset.page === 'talks')));
   document.querySelector('main').scrollTop = 0;
   if(name === 'home') renderTimeline();
   if(name === 'cal') renderCalendar();
   if(name === 'more'){ renderPinSettings(); fetchMyRooms().then(() => { try{ renderRoomSettings(); }catch(e){} }); ensureFriendCode(); loadFriendsData(); }
+  if(name === 'talks'){ renderTalkList(); fetchMyRooms().then(() => { try{ renderTalkList(); }catch(e){} }); }
   document.body.classList.toggle('chat-full', name === 'chat');
   if(name === 'chat'){ renderChat(); scrollChatBottom(); markChatRead(); setOtherInputsDisabled(true); renderTyping(); if(typingTimer) clearInterval(typingTimer); typingTimer = setInterval(renderTyping, 2000); }
   else { setOtherInputsDisabled(false); if(typingTimer){ clearInterval(typingTimer); typingTimer = null; } }
@@ -144,7 +145,7 @@ let myRooms = [];
 async function fetchMyRooms(){
   try{
     const q = await db.collection('diaryrooms').where('members.' + S.uid + '.lastSeen', '>', 0).get();
-    myRooms = q.docs.map(d => { const data = d.data() || {}; return {code: d.id, owner: data.owner || '', members: data.members || {}, updatedAt: data.updatedAt || 0}; });
+    myRooms = q.docs.map(d => { const data = d.data() || {}; return {code: d.id, owner: data.owner || '', members: data.members || {}, updatedAt: data.updatedAt || 0, lastMsg: data.lastMsg || null, lastRead: data.lastRead || {}}; });
     myRooms.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   }catch(e){ /* ignore */ }
   return myRooms;
@@ -1489,6 +1490,52 @@ function fmtChatTime(ts){
   const d = new Date(ts || 0); const p = n => String(n).padStart(2, '0');
   return p(d.getHours()) + ':' + p(d.getMinutes());
 }
+function fmtTalkTime(ts){
+  if(!ts) return '';
+  const d = new Date(ts), now = new Date();
+  const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  if(diff <= 0) return fmtChatTime(ts);
+  if(diff === 1) return '昨日';
+  if(diff < 7) return '日月火水木金土'[d.getDay()] + '曜日';
+  return (d.getMonth() + 1) + '/' + d.getDate();
+}
+function talkRoomTitle(r){
+  const others = Object.keys(r.members || {}).filter(k => k !== S.uid);
+  if(!others.length) return '（自分だけの部屋）';
+  const names = others.map(k => (r.members[k] && r.members[k].name) || 'メンバー').join('、');
+  const total = Object.keys(r.members || {}).length;
+  return others.length >= 2 ? names + '（' + total + '）' : names;
+}
+function talkRoomAvatarHtml(r){
+  const others = Object.keys(r.members || {}).filter(k => k !== S.uid);
+  if(others.length === 1){ const m = r.members[others[0]] || {}; return userAvaHtml(m.avatar, m.name); }
+  if(others.length >= 2) return '👥';
+  return '🎞';
+}
+function renderTalkList(){
+  const box = $('talkList'); if(!box) return;
+  if(!myRooms.length){ box.innerHTML = '<p class="muted" style="padding:16px">まだ部屋がないよ。設定から部屋を作るか、招待リンクで参加してね</p>'; return; }
+  const sorted = myRooms.slice().sort((a, b) => (((b.lastMsg || {}).ts || b.updatedAt || 0) - ((a.lastMsg || {}).ts || a.updatedAt || 0)));
+  box.innerHTML = sorted.map(r => {
+    const lm = r.lastMsg || null;
+    const others = Object.keys(r.members || {}).filter(k => k !== S.uid);
+    let preview = 'まだメッセージがないよ';
+    if(lm && lm.text) preview = (others.length >= 2 && lm.by !== S.uid ? (lm.name || 'メンバー') + '：' : '') + lm.text;
+    const unread = !!(lm && lm.by !== S.uid && (lm.ts || 0) > ((r.lastRead || {})[S.uid] || 0));
+    return '<div class="talk-row" data-talk-room="' + esc(r.code) + '">' +
+      '<div class="talk-ava">' + talkRoomAvatarHtml(r) + '</div>' +
+      '<div class="talk-main"><div class="talk-name">' + esc(talkRoomTitle(r)) + '</div>' +
+      '<div class="talk-preview' + (unread ? ' unread' : '') + '">' + esc(preview) + '</div></div>' +
+      '<div class="talk-side"><div class="talk-time">' + esc(fmtTalkTime(lm ? lm.ts : 0)) + '</div>' +
+      (unread ? '<span class="talk-unread-dot"></span>' : '') + '</div></div>';
+  }).join('');
+  box.querySelectorAll('[data-talk-room]').forEach(el => el.onclick = () => openTalkRoom(el.dataset.talkRoom));
+}
+function openTalkRoom(code){
+  if(code && code !== S.room) activateRoom(code);
+  switchPage('chat');
+}
 function renderChat(){
   if(!S.room){ const b0 = $('chatMsgs'); if(b0) b0.innerHTML = '<p class="muted" style="padding:16px">部屋に入るとチャットが使えるよ</p>'; return; }
   const box = $('chatMsgs'); if(!box) return;
@@ -1565,6 +1612,7 @@ async function sendChat(){
     const payload = {text: text, by: S.uid, name: myName(), ts: Date.now()};
     if(replyTarget) payload.replyTo = replyTarget;
     await messagesRef().add(payload);
+    try{ roomRef().update({lastMsg: {text: text.slice(0, 60), name: myName(), by: S.uid, ts: payload.ts}, updatedAt: Date.now()}).catch(() => {}); }catch(e){}
     setReplyTarget(null);
     lastTypingPush = 0; pushTypingState(0);
     sendPushToOthers(myName(), text.slice(0, 100));
@@ -1885,7 +1933,8 @@ function init(){
       msg.textContent = 'パスワードを変更したよ';
     }catch(err){ msg.textContent = authErrText(err); }
   };
-  const cbk = $('chatBack'); if(cbk) cbk.onclick = () => switchPage('home');
+  const cbk = $('chatBack'); if(cbk) cbk.onclick = () => switchPage('talks');
+  const tnr = $('talkNewRoom'); if(tnr) tnr.onclick = () => switchPage('more');
   const cmb = $('cmBackdrop'); if(cmb) cmb.onclick = closeChatMenu;
   const cmc = $('cmCancel'); if(cmc) cmc.onclick = closeChatMenu;
   const cmcp = $('cmCopy'); if(cmcp) cmcp.onclick = copyChatMessage;

@@ -504,3 +504,17 @@ html[data-theme="light"] .bubble-reactions,html[data-theme="pink"] .bubble-react
 /* グループチャット */
 .chat-col{display:flex;flex-direction:column;align-items:flex-start}
 .chat-sname{font-size:11px;color:var(--muted);margin:0 0 2px 2px}
+
+/* トーク一覧 */
+.talks-head{display:flex;align-items:center;justify-content:space-between;padding:8px 4px 4px}
+.talks-head h2{margin:0;font-size:22px}
+.talk-row{display:flex;align-items:center;gap:12px;padding:12px 6px;border-bottom:1px solid var(--border);cursor:pointer}
+.talk-ava{width:52px;height:52px;border-radius:50%;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:22px;overflow:hidden;flex:none}
+.talk-ava img{width:100%;height:100%;object-fit:cover}
+.talk-main{flex:1;min-width:0}
+.talk-name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.talk-preview{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.talk-preview.unread{color:var(--text);font-weight:600}
+.talk-side{text-align:right;flex:none;min-width:44px}
+.talk-time{color:var(--muted);font-size:11px}
+.talk-unread-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#06c755;margin-top:6px}
