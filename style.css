@@ -550,3 +550,29 @@ html[data-theme="light"] .bubble-reactions,html[data-theme="pink"] .bubble-react
 
 #roomAdd{position:fixed;inset:0;z-index:150}
 #roomAdd.hidden{display:none}
+
+/* ---------- モーション ---------- */
+@keyframes pageIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.page.active{animation:pageIn .3s cubic-bezier(.22,.9,.3,1)}
+@keyframes cardIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.home-room-card,.talk-row{animation:cardIn .38s cubic-bezier(.22,.9,.3,1) both}
+#homeRooms>*:nth-child(2),#talkList>*:nth-child(2){animation-delay:.05s}
+#homeRooms>*:nth-child(3),#talkList>*:nth-child(3){animation-delay:.1s}
+#homeRooms>*:nth-child(4),#talkList>*:nth-child(4){animation-delay:.15s}
+#homeRooms>*:nth-child(n+5),#talkList>*:nth-child(n+5){animation-delay:.2s}
+.cal-cell{animation:cardIn .3s cubic-bezier(.22,.9,.3,1) both}
+@keyframes sheetIn{from{opacity:0;transform:translate(-50%,28px)}to{opacity:1;transform:translate(-50%,0)}}
+.cm-panel{animation:sheetIn .32s cubic-bezier(.22,.9,.3,1)}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.cm-backdrop{animation:fadeIn .25s ease}
+button{transition:transform .13s ease,background .2s ease,border-color .2s ease}
+button:active{transform:scale(.95)}
+@keyframes navPop{0%{transform:scale(1)}45%{transform:scale(1.22)}100%{transform:scale(1)}}
+.bottomnav button.active .tab-ic{animation:navPop .32s cubic-bezier(.22,.9,.3,1)}
+@keyframes toastIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+#toast:not(.hidden){animation:toastIn .28s cubic-bezier(.22,.9,.3,1)}
+.fchip,.mood-btn{transition:transform .13s ease,background .2s ease,color .2s ease}
+@media (prefers-reduced-motion:reduce){
+  .page.active,.home-room-card,.talk-row,.cal-cell,.cm-panel,.cm-backdrop,#toast:not(.hidden),.bottomnav button.active .tab-ic{animation:none}
+  button{transition:none}
+}
