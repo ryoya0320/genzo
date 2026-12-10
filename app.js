@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-10-diary69';
+const APP_VERSION = '2026-12-10-diary70';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -72,7 +72,7 @@ function switchPage(name){
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
   document.querySelectorAll('.bottomnav button').forEach(b => b.classList.toggle('active', b.dataset.page === name || (name === 'chat' && b.dataset.page === 'talks')));
   document.querySelector('main').scrollTop = 0;
-  if(name === 'home') renderTimeline();
+  if(name === 'home'){ renderTimeline(); renderHomeRooms(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
   if(name === 'cal') renderCalendar();
   if(name === 'more'){ renderPinSettings(); fetchMyRooms().then(() => { try{ renderRoomSettings(); }catch(e){} }); ensureFriendCode(); loadFriendsData(); }
   if(name === 'talks'){ renderTalkList(); fetchMyRooms().then(() => { try{ renderTalkList(); }catch(e){} }); loadFriendsData().then(() => { try{ renderTalkList(); }catch(e){} }); }
@@ -538,7 +538,8 @@ function enterMain(){
   startSync();
   renderAll();
   renderRoomSettings();
-  fetchMyRooms().then(() => { try{ renderRoomSettings(); }catch(e){} });
+  renderHomeRooms();
+  fetchMyRooms().then(() => { try{ renderRoomSettings(); renderHomeRooms(); }catch(e){} });
   ensureFriendCode();
 }
 async function leaveRoom(){
@@ -1283,6 +1284,8 @@ function openEditor(entry){
   if(!S.room){ showToast('まず設定から部屋を作ってね'); return; }
   editorState = entry ? {id: entry.id, photos: (entry.photos || []).slice()} : {id: null, photos: []};
   $('editorTitle').textContent = entry ? '日記を編集' : '日記を書く';
+  const erl = $('edRoomLabel');
+  if(erl){ const cr = myRooms.find(r => r.code === S.room); erl.textContent = '投稿先：' + (cr ? talkRoomTitle(cr) : othersLabel()); }
   $('edDate').value = entry ? entry.date : todayStr();
   $('edTitle').value = entry ? (entry.title || '') : '';
   $('edBody').value = entry ? (entry.body || '') : '';
@@ -1576,6 +1579,44 @@ function talkRoomAvatarHtml(r){
   if(others.length === 1){ const m = r.members[others[0]] || {}; return userAvaHtml(m.avatar, m.name); }
   if(others.length >= 2) return '👥';
   return '🎞';
+}
+function diaryRooms(){ return myRooms.filter(r => r.type !== 'dm'); }
+function roomAvasHtml(r){
+  const ms = Object.values(r.members || {});
+  const shown = ms.slice(0, 6).map(m => '<span class="home-room-ava">' + userAvaHtml(m && m.avatar, m && m.name) + '</span>').join('');
+  return '<span class="home-room-avas">' + (shown || '<span class="home-room-ava">🎞</span>') + '</span>';
+}
+function renderHomeRooms(){
+  const box = $('homeRooms'); if(!box) return;
+  const rooms = diaryRooms();
+  if(!rooms.length){ box.innerHTML = ''; return; }
+  box.innerHTML = rooms.map(r => {
+    const total = Object.keys(r.members || {}).length;
+    const cur = r.code === S.room;
+    return '<button class="home-room-card' + (cur ? ' cur' : '') + '" data-home-room="' + esc(r.code) + '">' +
+      roomAvasHtml(r) +
+      '<div class="home-room-title">' + esc(talkRoomTitle(r)) + '</div>' +
+      '<div class="home-room-sub">メンバー' + total + '人' + (cur ? '　<span class="home-room-badge">表示中</span>' : '　タップで開く') + '</div>' +
+    '</button>';
+  }).join('');
+  box.querySelectorAll('[data-home-room]').forEach(b => b.onclick = () => {
+    if(b.dataset.homeRoom !== S.room){ activateRoom(b.dataset.homeRoom); }
+  });
+}
+async function onNewEntry(){
+  await fetchMyRooms();
+  const rooms = diaryRooms();
+  if(rooms.length <= 1){ openEditor(null); return; }
+  const list = $('rpList');
+  list.innerHTML = rooms.map(r =>
+    '<button class="cm-item rp-item" data-rp="' + esc(r.code) + '">' + roomAvasHtml(r) + '<span>' + esc(talkRoomTitle(r)) + (r.code === S.room ? '（表示中）' : '') + '</span></button>'
+  ).join('');
+  list.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => {
+    $('roomPick').classList.add('hidden');
+    if(b.dataset.rp !== S.room) activateRoom(b.dataset.rp);
+    openEditor(null);
+  });
+  $('roomPick').classList.remove('hidden');
 }
 function dmCodeFor(a, b){
   const key = [a, b].sort().join('|');
@@ -1877,7 +1918,9 @@ function init(){
   document.querySelectorAll('.bottomnav button[data-page]').forEach(b => b.onclick = () => switchPage(b.dataset.page));
   $('gearBtn').onclick = () => switchPage('more');
   $('partnerBtn').onclick = () => switchPage('more');
-  $('newEntryBtn').onclick = () => openEditor(null);
+  $('newEntryBtn').onclick = () => onNewEntry();
+  const rpC = $('rpCancel'); if(rpC) rpC.onclick = () => $('roomPick').classList.add('hidden');
+  const rpB = $('rpBackdrop'); if(rpB) rpB.onclick = () => $('roomPick').classList.add('hidden');
   $('calPrev').onclick = () => { if(calCursor){ calCursor.setMonth(calCursor.getMonth() - 1); renderCalendar(); } };
   $('calNext').onclick = () => { if(calCursor){ calCursor.setMonth(calCursor.getMonth() + 1); renderCalendar(); } };
   const smb = $('summaryBtn'); if(smb) smb.onclick = openSummary;
