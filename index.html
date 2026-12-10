@@ -16,7 +16,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261210l">
+<link rel="stylesheet" href="style.css?v=20261210m">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -99,7 +99,7 @@
   <header class="topbar">
     <span class="topbar-spacer"></span>
     <div class="topbar-title">film</div>
-    <button id="addTalkBtn" class="round-btn" aria-label="トークルームを追加">＋</button>
+    <button id="addTalkBtn" class="round-btn" aria-label="部屋を増やす">＋</button>
   </header>
   <main>
     <!-- タイムライン -->
@@ -351,6 +351,15 @@
     <button class="cm-item" id="rpCancel">キャンセル</button>
   </div>
 </div>
+<div id="roomAdd" class="hidden">
+  <div class="cm-backdrop" id="raBackdrop"></div>
+  <div class="cm-panel">
+    <p class="rp-title">部屋を増やす</p>
+    <button class="cm-item" id="raCreate">新しい部屋を作る</button>
+    <button class="cm-item" id="raJoin">部屋コードで参加する</button>
+    <button class="cm-item" id="raCancel">キャンセル</button>
+  </div>
+</div>
 <div id="bgCrop" class="hidden">
   <div class="bgcrop-bar">
     <button id="bgCropCancel" class="secondary">キャンセル</button>
@@ -369,6 +378,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261210l"></script>
+<script src="app.js?v=20261210m"></script>
 </body>
 </html>

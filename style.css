@@ -547,3 +547,6 @@ html[data-theme="light"] .bubble-reactions,html[data-theme="pink"] .bubble-react
 .rp-item .home-room-avas{margin:0}
 
 .topbar-spacer{width:44px;flex:none}
+
+#roomAdd{position:fixed;inset:0;z-index:150}
+#roomAdd.hidden{display:none}

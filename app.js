@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-10-diary71';
+const APP_VERSION = '2026-12-10-diary72';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -1916,10 +1916,24 @@ function init(){
   const fTw = $('filterTag'); if(fTw) fTw.onclick = () => { tlTag = ''; renderTimeline(); };
   const fCw = $('filterClear'); if(fCw) fCw.onclick = () => { tlQuery = ''; tlTag = ''; tlFavOnly = false; if(si) si.value = ''; renderTimeline(); };
   document.querySelectorAll('.bottomnav button[data-page]').forEach(b => b.onclick = () => switchPage(b.dataset.page));
-  $('addTalkBtn').onclick = () => {
-    switchPage('talks');
-    const p = $('talkAddFriendPanel'); if(p) p.classList.remove('hidden');
-    loadFriendsData();
+  $('addTalkBtn').onclick = () => $('roomAdd').classList.remove('hidden');
+  const closeRoomAdd = () => $('roomAdd').classList.add('hidden');
+  $('raCancel').onclick = closeRoomAdd;
+  $('raBackdrop').onclick = closeRoomAdd;
+  $('raCreate').onclick = async () => {
+    closeRoomAdd();
+    try{
+      await createRoomFromSettings();
+      switchPage('home');
+      setTimeout(() => fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }), 1200);
+    }catch(e){ showToast('作れませんでした'); }
+  };
+  $('raJoin').onclick = async () => {
+    closeRoomAdd();
+    const code = prompt('部屋コードを入れてね');
+    if(!code) return;
+    const ok = await joinRoom(code);
+    if(ok){ switchPage('home'); setTimeout(() => fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }), 1200); }
   };
   $('newEntryBtn').onclick = () => onNewEntry();
   const rpC = $('rpCancel'); if(rpC) rpC.onclick = () => $('roomPick').classList.add('hidden');
