@@ -16,7 +16,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261209j">
+<link rel="stylesheet" href="style.css?v=20261210a">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -221,15 +221,14 @@
       <div class="card">
         <h3>🏠 部屋</h3>
         <div id="roomInBlock">
-          <p class="muted">部屋コード：<b id="shareCode">—</b></p>
+          <p class="muted">現在の部屋：<b id="curRoomName">—</b>（コード：<b id="shareCode">—</b>）</p>
           <button id="copyInvite" class="secondary">招待リンクをコピー</button>
           <p id="shareMsg" class="muted"></p>
-          <button id="recreateRoomBtn" class="secondary">新しい部屋を作り直す</button>
-          <p class="muted">作り直すと今の部屋（日記・写真・チャット）は全部消えます。部屋は1人1個までです。</p>
         </div>
-        <div id="roomOutBlock" class="hidden">
-          <p class="muted">まだ部屋がありません。</p>
-          <button id="createRoomBtn" class="secondary">部屋を作成</button>
+        <div id="roomListBlock">
+          <p class="muted" style="margin-top:12px">参加中の部屋</p>
+          <div id="roomList"></div>
+          <button id="createRoomBtn" class="secondary">新しい部屋を作る</button>
           <label class="fld"><span>部屋コードで参加</span><input id="joinCodeInput" type="text" maxlength="10" placeholder="部屋コード"></label>
           <button id="joinRoomBtn" class="secondary">部屋コードで参加</button>
           <p id="roomSettingsMsg" class="muted"></p>
@@ -325,6 +324,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261209j"></script>
+<script src="app.js?v=20261210a"></script>
 </body>
 </html>
