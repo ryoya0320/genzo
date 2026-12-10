@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-10-diary67';
+const APP_VERSION = '2026-12-10-diary68';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -594,7 +594,7 @@ function startSync(){
   })();
   ensurePushRegistration();
   unsub = roomRef().onSnapshot(snap => {
-    if(!snap.exists){ roomRef().set({createdAt: Date.now(), updatedAt: Date.now(), members:{}, pushSubs:{}, lastRead:{}}, {merge: true}).catch(() => {}); return; }
+    if(!snap.exists){ roomRef().set({createdAt: Date.now(), updatedAt: Date.now()}, {merge: true}).catch(() => {}); return; }
     applyRemoteRoom(snap.data() || {});
   }, err => { console.warn('sync error', err); });
   entriesUnsub = entriesRef().orderBy('date', 'desc').onSnapshot(snap => {
@@ -651,8 +651,18 @@ function applyRemoteRoom(d){
 }
 async function pushFields(obj){
   if(!firebaseReady || !S.room) return;
-  try{ await roomRef().set(Object.assign({}, obj, {updatedAt: Date.now()}), {merge: true}); }
-  catch(e){ console.warn('push failed', e); }
+  const upd = {updatedAt: Date.now()};
+  Object.keys(obj).forEach(k => {
+    const v = obj[k];
+    if(v && typeof v === 'object' && !Array.isArray(v) && ['members', 'pushSubs', 'lastRead', 'typing', 'reminders'].indexOf(k) >= 0){
+      Object.keys(v).forEach(sub => { upd[k + '.' + sub] = v[sub]; });
+    }else upd[k] = v;
+  });
+  try{ await roomRef().update(upd); }
+  catch(e){
+    try{ await roomRef().set(Object.assign({}, obj, {updatedAt: Date.now()}), {merge: true}); }
+    catch(e2){ console.warn('push failed', e2); }
+  }
 }
 function touchMember(force){
   if(!S.uid || !S.room) return;
@@ -662,7 +672,7 @@ function touchMember(force){
   lastTouchAt = now;
   S.members[S.uid] = Object.assign({}, cur, {email: S.email, name: myName(), avatar: S.avatar || (cur && cur.avatar) || '', birth: S.birth || (cur && cur.birth) || '', lastSeen: now});
   saveLocal();
-  pushFields({members: S.members});
+  pushFields({members: {[S.uid]: S.members[S.uid]}});
 }
 function avatarOf(uid){ if(uid && uid === S.uid && S.avatar) return S.avatar; const m = uid && S.members ? S.members[uid] : null; return (m && m.avatar) || ''; }
 function avaInner(uid, name){
@@ -706,7 +716,7 @@ async function ensurePushRegistration(){
     const json = sub.toJSON();
     S.pushSubs[S.uid] = json; pushSubSaved = true; myPushState = '有効';
     saveLocal(); renderPushState();
-    pushFields({pushSubs: S.pushSubs});
+    pushFields({pushSubs: {[S.uid]: S.pushSubs[S.uid]}});
     syncPublicProfile();
   }catch(e){ console.warn('push register failed', e); myPushState = '未設定'; renderPushState(); }
 }
@@ -741,7 +751,7 @@ async function saveReminder(patch){
   const r = Object.assign({}, myReminder(), patch);
   S.reminders = Object.assign({}, S.reminders, {[S.uid]: r});
   saveLocal();
-  await pushFields({reminders: S.reminders});
+  await pushFields({reminders: {[S.uid]: S.reminders[S.uid]}});
   renderReminder();
 }
 function partnerPushSubscription(){
@@ -1584,6 +1594,13 @@ async function openFriendTalk(friend){
       members[S.uid] = {email: S.email || '', name: myName(), avatar: S.avatar || '', birth: S.birth || '', lastSeen: Date.now()};
       members[friend.uid] = {name: friend.name || 'メンバー', avatar: friend.avatar || '', lastSeen: 1};
       await ref.set({createdAt: Date.now(), updatedAt: Date.now(), owner: S.uid, type: 'dm', members: members, pushSubs: {}, lastRead: {}});
+    }else{
+      const ms = (snap.data() || {}).members || {};
+      if(!ms[friend.uid]){
+        const upd = {updatedAt: Date.now()};
+        upd['members.' + friend.uid] = {name: friend.name || 'メンバー', avatar: friend.avatar || '', lastSeen: 1};
+        await ref.update(upd).catch(() => {});
+      }
     }
   }catch(e){ showToast('トークを開けませんでした'); return; }
   if(code !== S.room) activateRoom(code);
@@ -1700,7 +1717,7 @@ function pushTypingState(ts){
   if(!S.uid || !S.room) return;
   S.typing = Object.assign({}, S.typing, {[S.uid]: ts});
   saveLocal();
-  pushFields({typing: S.typing});
+  pushFields({typing: {[S.uid]: ts}});
 }
 function renderTyping(){
   const el = $('chatTyping'); if(!el) return;
@@ -1721,7 +1738,7 @@ function markChatRead(){
   S.lastRead = S.lastRead || {};
   S.lastRead[S.uid] = now;
   saveLocal();
-  pushFields({lastRead: S.lastRead});
+  pushFields({lastRead: {[S.uid]: now}});
 }
 function scrollChatBottom(){
   const box = $('chatMsgs'); if(!box) return;
@@ -2005,7 +2022,7 @@ function init(){
       S.members[S.uid] = Object.assign({}, (S.members || {})[S.uid] || {}, {avatar: dataUrl});
       saveLocal();
       saveUserProfile();
-      if(S.room) await pushFields({members: S.members});
+      if(S.room) await pushFields({members: {[S.uid]: S.members[S.uid]}});
       refreshAvatars(); renderChat();
       showToast('アイコンを変更したよ');
     }catch(err){ showToast('変更できませんでした'); }
