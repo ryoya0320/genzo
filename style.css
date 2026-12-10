@@ -585,3 +585,9 @@ button:active{transform:scale(.95)}
 .chat-bar{background:color-mix(in srgb,var(--bg) 64%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .round-btn{background:color-mix(in srgb,var(--surface2) 68%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 #toast{background:color-mix(in srgb,var(--surface2) 84%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--text)}
+
+/* モーション軽量化（ガクガク対策） */
+@keyframes pageIn{from{opacity:0}to{opacity:1}}
+.page.active{animation:pageIn .18s ease}
+.home-room-card,.talk-row,.cal-cell{animation:none}
+.card,.home-room-card{backdrop-filter:none;-webkit-backdrop-filter:none}
