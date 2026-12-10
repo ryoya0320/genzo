@@ -604,3 +604,9 @@ button:active{transform:scale(.95)}
 .card-in{animation:cardIn .32s cubic-bezier(.22,.9,.3,1) both}
 @keyframes pageIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .page.active{animation:pageIn .24s cubic-bezier(.22,.9,.3,1)}
+
+/* 開いた瞬間に空白にならないように */
+@keyframes pageIn{from{opacity:.45;transform:translateY(4px)}to{opacity:1;transform:none}}
+.page.active{animation:pageIn .2s ease}
+@keyframes cardIn{from{transform:translateY(5px)}to{transform:none}}
+.card-in{animation:cardIn .26s cubic-bezier(.22,.9,.3,1) both;animation-delay:0s !important}
