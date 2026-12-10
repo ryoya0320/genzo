@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-10-diary68';
+const APP_VERSION = '2026-12-10-diary69';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -1609,7 +1609,11 @@ async function openFriendTalk(friend){
 function renderTalkList(){
   const box = $('talkList'); if(!box) return;
   const rows = [];
-  myRooms.forEach(r => rows.push({room: r, friend: null, ts: (r.lastMsg || {}).ts || 0, upd: r.updatedAt || 0}));
+  myRooms.forEach(r => {
+    const others = Object.keys(r.members || {}).filter(k => k !== S.uid);
+    if(r.type !== 'dm' && !others.length && !r.lastMsg) return;
+    rows.push({room: r, friend: null, ts: (r.lastMsg || {}).ts || 0, upd: r.updatedAt || 0});
+  });
   friendsList.forEach(f => {
     const code = dmCodeFor(S.uid, f.uid);
     if(!myRooms.some(r => r.code === code)) rows.push({room: null, friend: f, ts: 0, upd: 0});
@@ -1649,14 +1653,17 @@ function renderTalkList(){
 }
 async function deleteTalkRoom(r){
   const isDm = r.type === 'dm';
-  const mine = r.owner === S.uid;
-  if(isDm || mine){
-    if(!confirm(isDm ? 'このトークを削除しますか？\n相手の履歴も全部消えます。' : 'この部屋を削除しますか？\n日記・写真・チャットが全部消えて、メンバー全員が使えなくなります。')) return;
+  const others = Object.keys(r.members || {}).filter(k => k !== S.uid);
+  if(isDm){
+    if(!confirm('このトークを削除しますか？\n相手の履歴も全部消えます。')) return;
     try{ await deleteRoomCompletelyClient(r.code); }catch(e){ showToast('削除できませんでした'); return; }
     myRooms = myRooms.filter(x => x.code !== r.code);
     showToast('削除したよ');
+  }else if(!others.length){
+    showToast('自分だけの部屋はここでは消せないよ。削除は設定の部屋一覧から（日記も全部消えるため）');
+    return;
   }else{
-    if(!confirm('この部屋から退出しますか？\n部屋は他のメンバーがそのまま使えます。')) return;
+    if(!confirm('この部屋から退出しますか？\nこの部屋の日記も見られなくなります（部屋コードで再参加すれば戻れます）。')) return;
     try{
       const del = firebase.firestore.FieldValue.delete();
       const upd = {updatedAt: Date.now()};
