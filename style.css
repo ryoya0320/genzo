@@ -598,3 +598,9 @@ button:active{transform:scale(.95)}
 @keyframes cardIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .home-room-card,.talk-row{animation:cardIn .32s cubic-bezier(.22,.9,.3,1) both}
 .cal-cell{animation:cardIn .25s ease both}
+
+/* アニメーションはタブを開いた時だけ（再描画で再生しない） */
+.home-room-card,.talk-row,.cal-cell{animation:none}
+.card-in{animation:cardIn .32s cubic-bezier(.22,.9,.3,1) both}
+@keyframes pageIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.page.active{animation:pageIn .24s cubic-bezier(.22,.9,.3,1)}
