@@ -591,3 +591,10 @@ button:active{transform:scale(.95)}
 .page.active{animation:pageIn .18s ease}
 .home-room-card,.talk-row,.cal-cell{animation:none}
 .card,.home-room-card{backdrop-filter:none;-webkit-backdrop-filter:none}
+
+/* モーション復活（軽い版） */
+@keyframes pageIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.page.active{animation:pageIn .28s cubic-bezier(.22,.9,.3,1)}
+@keyframes cardIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.home-room-card,.talk-row{animation:cardIn .32s cubic-bezier(.22,.9,.3,1) both}
+.cal-cell{animation:cardIn .25s ease both}
