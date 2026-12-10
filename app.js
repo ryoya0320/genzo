@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-10-diary60';
+const APP_VERSION = '2026-12-10-diary61';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -37,6 +37,20 @@ function partnerUid(){
   return best;
 }
 function partnerName(){ const p = partnerUid(); const m = p && S.members[p]; return (m && m.name) || 'パートナー'; }
+function otherUids(){ return Object.keys(S.members || {}).filter(k => k !== S.uid); }
+function memberLabel(uid){ const m = S.members && S.members[uid]; return (m && m.name) || 'メンバー'; }
+function othersLabel(){
+  const os = otherUids();
+  if(!os.length) return 'パートナー';
+  return os.map(k => memberLabel(k)).join('、');
+}
+function isGroup(){ return otherUids().length >= 2; }
+function othersAvatarHtml(){
+  const os = otherUids();
+  if(os.length === 1) return avaInner(os[0], memberLabel(os[0]));
+  if(os.length >= 2) return '👥';
+  return '🎞';
+}
 
 /* ---------- Firebase ---------- */
 let auth = null, db = null, firebaseReady = false, authReady = false;
@@ -475,13 +489,13 @@ function avaInner(uid, name){
   return esc(uid ? (name || '？').slice(0, 1) : '🎞');
 }
 function refreshAvatars(){
-  const el = $('partnerInitial'); if(el) el.innerHTML = avaInner(partnerUid(), partnerName());
+  const el = $('partnerInitial'); if(el) el.innerHTML = othersAvatarHtml();
   const mp = $('myAvatarPreview'); if(mp) mp.innerHTML = avaInner(S.uid, myName());
-  const ca = $('chatPartnerAva'); if(ca) ca.innerHTML = avaInner(partnerUid(), partnerName());
+  const ca = $('chatPartnerAva'); if(ca) ca.innerHTML = othersAvatarHtml();
 }
 function renderHeader(){
   refreshAvatars();
-  const pn = $('partnerNameText'); if(pn) pn.textContent = partnerName();
+  const pn = $('partnerNameText'); if(pn) pn.textContent = othersLabel();
 }
 
 /* ---------- プッシュ通知 ---------- */
@@ -564,9 +578,12 @@ async function postPush(subscription, title, body){
     return r;
   }catch(e){ return {ok: false}; }
 }
-function sendPushToPartner(title, body){
-  const sub = partnerPushSubscription(); if(!sub) return;
-  postPush(sub, title, body).catch(() => {});
+function sendPushToOthers(title, body){
+  otherUids().forEach(uid => { const sub = (S.pushSubs || {})[uid]; if(sub) postPush(sub, title, body).catch(() => {}); });
+}
+function sendPushToUser(uid, title, body){
+  if(!uid || uid === S.uid) return;
+  const sub = (S.pushSubs || {})[uid]; if(sub) postPush(sub, title, body).catch(() => {});
 }
 
 function isGoogleUser(){
@@ -997,7 +1014,7 @@ async function postComment(){
     if(!e.comments) e.comments = [];
     e.comments.push(cm);
     renderEntryDetail();
-    if(e.by !== S.uid){ try{ sendPushToPartner(myName(), '💬 日記にコメント：' + text); }catch(err){} }
+    if(e.by !== S.uid){ try{ sendPushToUser(e.by, myName(), '💬 日記にコメント：' + text); }catch(err){} }
   }catch(err){ showToast('送れませんでした'); }
 }
 async function deleteComment(idx){
@@ -1144,7 +1161,7 @@ async function saveEntry(){
   currentEntryId = savedId;
   if(!editorState.id) clearDraft();
   showToast('保存したよ');
-  if(!editorState.id){ try{ sendPushToPartner(myName(), '📖 日記を書いたよ（' + dateLabel(date) + '）'); }catch(e){} }
+  if(!editorState.id){ try{ sendPushToOthers(myName(), '📖 日記を書いたよ（' + dateLabel(date) + '）'); }catch(e){} }
   try{ renderEntryDetail(); }catch(e){}
   switchPage('entry');
   $('edSave').disabled = false;  saveBtn.textContent = saveBtnLabel;
@@ -1212,9 +1229,7 @@ function birthdaysOn(ds){
   if(!md) return [];
   const out = [];
   if(S.birth && S.birth.slice(5) === md) out.push({name: myName()});
-  const pid = partnerUid();
-  const pm = pid && S.members ? S.members[pid] : null;
-  if(pm && pm.birth && pm.birth.slice(5) === md) out.push({name: pm.name || 'パートナー'});
+  otherUids().forEach(uid => { const m = S.members[uid]; if(m && m.birth && m.birth.slice(5) === md) out.push({name: m.name || 'メンバー'}); });
   return out;
 }
 
@@ -1318,7 +1333,7 @@ async function importFilm(){
 function renderAll(){
   if(!S.room) return;
   renderHeader();
-  $('partnerNameText').textContent = partnerName();
+  $('partnerNameText').textContent = othersLabel();
   $('myEmailText').textContent = S.email || '—';
   $('shareCode').textContent = S.room.toUpperCase();
   if(document.activeElement !== $('moreName')) $('moreName').value = myName();
@@ -1339,14 +1354,13 @@ function fmtChatTime(ts){
 function renderChat(){
   if(!S.room){ const b0 = $('chatMsgs'); if(b0) b0.innerHTML = '<p class="muted" style="padding:16px">部屋に入るとチャットが使えるよ</p>'; return; }
   const box = $('chatMsgs'); if(!box) return;
-  const ava = $('chatPartnerAva'); if(ava) ava.innerHTML = avaInner(partnerUid(), partnerName());
-  const nm = $('chatPartnerName'); if(nm) nm.textContent = partnerName();
+  const ava = $('chatPartnerAva'); if(ava) ava.innerHTML = othersAvatarHtml();
+  const nm = $('chatPartnerName'); if(nm) nm.textContent = othersLabel();
   if(!chatMessages.length){
     box.innerHTML = '<p class="muted center" style="margin-top:24px">まだメッセージがないよ。最初のメッセージを送ってみてね。</p>';
     return;
   }
-  const pid = partnerUid();
-  const pRead = pid && S.lastRead ? (S.lastRead[pid] || 0) : 0;
+  const oUids = otherUids();
   box.innerHTML = chatMessages.map(m => {
     const mine = m.by === S.uid;
     const quote = m.replyTo ? '<div class="bubble-quote">' + esc(m.replyTo.name || '') + '：' + esc((m.replyTo.text || '').slice(0, 60)) + '</div>' : '';
@@ -1354,9 +1368,15 @@ function renderChat(){
     const rHtml = reacts.length ? '<div class="bubble-reactions">' + esc(reacts.join('')) + '</div>' : '';
     const bub = '<div class="bubble-wrap"><div class="bubble" data-mid="' + esc(m.id) + '" data-mine="' + (mine ? '1' : '0') + '">' + quote + esc(m.text || '') + '</div>' + rHtml + '</div>';
     if(mine){
-      return '<div class="chat-row me"><div class="chat-meta">' + (pRead >= (m.ts || 0) ? '<span>既読</span>' : '') + '<span>' + fmtChatTime(m.ts) + '</span></div>' + bub + '</div>';
+      const readers = oUids.filter(u => ((S.lastRead || {})[u] || 0) >= (m.ts || 0));
+      let readHtml = '';
+      if(readers.length && readers.length >= oUids.length) readHtml = '<span>既読</span>';
+      else if(readers.length) readHtml = '<span>既読 ' + esc(readers.map(u => memberLabel(u)).join('、')) + '</span>';
+      return '<div class="chat-row me"><div class="chat-meta">' + readHtml + '<span>' + fmtChatTime(m.ts) + '</span></div>' + bub + '</div>';
     }
-    return '<div class="chat-row partner"><div class="chat-ava sm">' + avaInner(partnerUid(), partnerName()) + '</div>' + bub +
+    const sName = m.name || memberLabel(m.by);
+    const nameHtml = isGroup() ? '<div class="chat-sname">' + esc(sName) + '</div>' : '';
+    return '<div class="chat-row partner"><div class="chat-ava sm">' + avaInner(m.by, sName) + '</div><div class="chat-col">' + nameHtml + bub + '</div>' +
       '<div class="chat-meta"><span>' + fmtChatTime(m.ts) + '</span></div></div>';
   }).join('');
 }
@@ -1375,12 +1395,11 @@ function pushTypingState(ts){
 }
 function renderTyping(){
   const el = $('chatTyping'); if(!el) return;
-  const pid = partnerUid();
-  const ts = pid && S.typing ? (S.typing[pid] || 0) : 0;
-  const fresh = !!ts && (Date.now() - ts < 4500);
+  const typingUid = otherUids().find(u => { const t = (S.typing || {})[u] || 0; return !!t && (Date.now() - t < 4500); });
+  const fresh = !!typingUid;
   el.classList.toggle('hidden', !fresh);
   if(fresh){
-    const ava = $('chatTypingAva'); if(ava) ava.innerHTML = avaInner(partnerUid(), partnerName());
+    const ava = $('chatTypingAva'); if(ava) ava.innerHTML = avaInner(typingUid, memberLabel(typingUid));
     if($('page-chat') && $('page-chat').classList.contains('active')) scrollChatBottom();
   }
 }
@@ -1410,8 +1429,7 @@ async function sendChat(){
     await messagesRef().add(payload);
     setReplyTarget(null);
     lastTypingPush = 0; pushTypingState(0);
-    const sub = partnerPushSubscription();
-    if(sub) postPush(sub, myName(), text.slice(0, 100));
+    sendPushToOthers(myName(), text.slice(0, 100));
   }catch(e){ showToast('送れませんでした'); inp.innerText = text; }
 }
 async function deleteChatMessage(id){

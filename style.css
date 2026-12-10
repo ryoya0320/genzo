@@ -500,3 +500,7 @@ html[data-theme="light"] .bubble-reactions,html[data-theme="pink"] .bubble-react
 .room-item{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid var(--border);border-radius:12px;margin:6px 0;background:var(--surface)}
 .room-item.cur{border-color:#ff8fb5}
 .room-item-main{flex:1;min-width:0}
+
+/* グループチャット */
+.chat-col{display:flex;flex-direction:column;align-items:flex-start}
+.chat-sname{font-size:11px;color:var(--muted);margin:0 0 2px 2px}
