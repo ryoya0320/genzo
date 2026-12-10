@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-10-diary73';
+const APP_VERSION = '2026-12-11-diary74';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -136,7 +136,7 @@ async function restoreRoomByUid(){
     if(q.empty) return false;
     let best = '', bestUpd = -1, bestDm = '', bestDmUpd = -1;
     q.docs.forEach(d => { const data = d.data() || {}; const u = data.updatedAt || 0;
-      if(data.type === 'dm'){ if(u > bestDmUpd){ bestDmUpd = u; bestDm = d.id; } }
+      if(isDmRoom({type: data.type, code: d.id})){ if(u > bestDmUpd){ bestDmUpd = u; bestDm = d.id; } }
       else if(u > bestUpd){ bestUpd = u; best = d.id; } });
     if(!best) best = bestDm;
     if(!best) return false;
@@ -158,7 +158,7 @@ function roomDisplayName(r){
   return names.length ? names.join(' & ') : '（メンバーなし）';
 }
 function nextMainRoom(excludeCode){
-  return myRooms.find(r => r.code !== excludeCode && r.type !== 'dm') || myRooms.find(r => r.code !== excludeCode) || null;
+  return myRooms.find(r => r.code !== excludeCode && !isDmRoom(r)) || myRooms.find(r => r.code !== excludeCode) || null;
 }
 function activateRoom(code){
   stopSync();
@@ -491,7 +491,7 @@ function renderRoomSettings(){
     if(cn){ const cur = myRooms.find(r => r.code === S.room); cn.textContent = cur ? roomDisplayName(cur) : '読み込み中…'; }
   }
   const list = $('roomList'); if(!list) return;
-  const mainRooms = myRooms.filter(r => r.type !== 'dm');
+  const mainRooms = myRooms.filter(r => !isDmRoom(r));
   if(!mainRooms.length){ list.innerHTML = '<p class="muted">まだ部屋がありません</p>'; return; }
   list.innerHTML = mainRooms.map(r => {
     const cur = r.code === S.room;
@@ -1580,7 +1580,8 @@ function talkRoomAvatarHtml(r){
   if(others.length >= 2) return '👥';
   return '🎞';
 }
-function diaryRooms(){ return myRooms.filter(r => r.type !== 'dm'); }
+function isDmRoom(r){ return !!r && (r.type === 'dm' || /^dm[a-z0-9]{8}$/.test(r.code || '')); }
+function diaryRooms(){ return myRooms.filter(r => !isDmRoom(r)); }
 function roomAvasHtml(r){
   const ms = Object.values(r.members || {});
   const shown = ms.slice(0, 6).map(m => '<span class="home-room-ava">' + userAvaHtml(m && m.avatar, m && m.name) + '</span>').join('');
@@ -1636,12 +1637,12 @@ async function openFriendTalk(friend){
       members[friend.uid] = {name: friend.name || 'メンバー', avatar: friend.avatar || '', lastSeen: 1};
       await ref.set({createdAt: Date.now(), updatedAt: Date.now(), owner: S.uid, type: 'dm', members: members, pushSubs: {}, lastRead: {}});
     }else{
-      const ms = (snap.data() || {}).members || {};
-      if(!ms[friend.uid]){
-        const upd = {updatedAt: Date.now()};
-        upd['members.' + friend.uid] = {name: friend.name || 'メンバー', avatar: friend.avatar || '', lastSeen: 1};
-        await ref.update(upd).catch(() => {});
-      }
+      const data = snap.data() || {};
+      const ms = data.members || {};
+      const upd = {updatedAt: Date.now()};
+      if(!ms[friend.uid]) upd['members.' + friend.uid] = {name: friend.name || 'メンバー', avatar: friend.avatar || '', lastSeen: 1};
+      if(data.type !== 'dm') upd.type = 'dm';
+      if(Object.keys(upd).length > 1) await ref.update(upd).catch(() => {});
     }
   }catch(e){ showToast('トークを開けませんでした'); return; }
   if(code !== S.room) activateRoom(code);
@@ -1652,7 +1653,7 @@ function renderTalkList(){
   const rows = [];
   myRooms.forEach(r => {
     const others = Object.keys(r.members || {}).filter(k => k !== S.uid);
-    if(r.type !== 'dm' && !others.length && !r.lastMsg) return;
+    if(!isDmRoom(r) && !others.length && !r.lastMsg) return;
     rows.push({room: r, friend: null, ts: (r.lastMsg || {}).ts || 0, upd: r.updatedAt || 0});
   });
   friendsList.forEach(f => {
@@ -1693,7 +1694,7 @@ function renderTalkList(){
   box.querySelectorAll('[data-talk-friend]').forEach(el => el.onclick = () => { const f = friendsList.find(x => x.uid === el.dataset.talkFriend); if(f) openFriendTalk(f); });
 }
 async function deleteTalkRoom(r){
-  const isDm = r.type === 'dm';
+  const isDm = isDmRoom(r);
   const others = Object.keys(r.members || {}).filter(k => k !== S.uid);
   if(isDm){
     if(!confirm('このトークを削除しますか？\n相手の履歴も全部消えます。')) return;
