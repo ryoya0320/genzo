@@ -545,3 +545,5 @@ html[data-theme="light"] .bubble-reactions,html[data-theme="pink"] .bubble-react
 .rp-title{text-align:center;font-weight:700;margin:6px 0 8px;color:var(--text)}
 .rp-item{display:flex;align-items:center;gap:10px;text-align:left;width:100%;margin-bottom:2px}
 .rp-item .home-room-avas{margin:0}
+
+.topbar-spacer{width:44px;flex:none}
