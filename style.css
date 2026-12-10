@@ -525,3 +525,5 @@ html[data-theme="light"] .bubble-reactions,html[data-theme="pink"] .bubble-react
 .chat-col .bubble{max-width:100%}
 .chat-row.me .bubble-wrap{max-width:72%}
 .chat-row.me .bubble{max-width:100%}
+
+.talk-row{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}

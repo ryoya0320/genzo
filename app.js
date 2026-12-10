@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-10-diary64';
+const APP_VERSION = '2026-12-10-diary65';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -1588,8 +1588,40 @@ function renderTalkList(){
       '<div class="talk-side"><div class="talk-time">' + esc(fmtTalkTime(lm ? lm.ts : 0)) + '</div>' +
       (unread ? '<span class="talk-unread-dot"></span>' : '') + '</div></div>';
   }).join('');
-  box.querySelectorAll('[data-talk-room]').forEach(el => el.onclick = () => openTalkRoom(el.dataset.talkRoom));
+  box.querySelectorAll('[data-talk-room]').forEach(el => {
+    let timer = null, longPressed = false;
+    el.addEventListener('pointerdown', () => { longPressed = false; timer = setTimeout(() => { longPressed = true; const r = myRooms.find(x => x.code === el.dataset.talkRoom); if(r) deleteTalkRoom(r); }, 550); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, () => { if(timer) clearTimeout(timer); }));
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    el.onclick = () => { if(longPressed){ longPressed = false; return; } openTalkRoom(el.dataset.talkRoom); };
+  });
   box.querySelectorAll('[data-talk-friend]').forEach(el => el.onclick = () => { const f = friendsList.find(x => x.uid === el.dataset.talkFriend); if(f) openFriendTalk(f); });
+}
+async function deleteTalkRoom(r){
+  const isDm = r.type === 'dm';
+  const mine = r.owner === S.uid;
+  if(isDm || mine){
+    if(!confirm(isDm ? 'このトークを削除しますか？\n相手の履歴も全部消えます。' : 'この部屋を削除しますか？\n日記・写真・チャットが全部消えて、メンバー全員が使えなくなります。')) return;
+    try{ await deleteRoomCompletelyClient(r.code); }catch(e){ showToast('削除できませんでした'); return; }
+    myRooms = myRooms.filter(x => x.code !== r.code);
+    showToast('削除したよ');
+  }else{
+    if(!confirm('この部屋から退出しますか？\n部屋は他のメンバーがそのまま使えます。')) return;
+    try{
+      const del = firebase.firestore.FieldValue.delete();
+      const upd = {updatedAt: Date.now()};
+      ['members', 'pushSubs', 'lastRead', 'typing', 'reminders'].forEach(k => { upd[k + '.' + S.uid] = del; });
+      await db.collection('diaryrooms').doc(r.code).update(upd);
+    }catch(e){ showToast('退出できませんでした'); return; }
+    myRooms = myRooms.filter(x => x.code !== r.code);
+    showToast('退出したよ');
+  }
+  if(S.room === r.code){
+    const next = nextMainRoom(r.code);
+    if(next) activateRoom(next.code);
+    else { stopSync(); S.room = ''; S.entries = []; S.members = {}; saveLocal(); enterMain(); }
+  }
+  renderTalkList(); renderRoomSettings();
 }
 function openTalkRoom(code){
   if(code && code !== S.room) activateRoom(code);
