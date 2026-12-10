@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-10-diary63';
+const APP_VERSION = '2026-12-10-diary64';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -75,7 +75,7 @@ function switchPage(name){
   if(name === 'home') renderTimeline();
   if(name === 'cal') renderCalendar();
   if(name === 'more'){ renderPinSettings(); fetchMyRooms().then(() => { try{ renderRoomSettings(); }catch(e){} }); ensureFriendCode(); loadFriendsData(); }
-  if(name === 'talks'){ renderTalkList(); fetchMyRooms().then(() => { try{ renderTalkList(); }catch(e){} }); }
+  if(name === 'talks'){ renderTalkList(); fetchMyRooms().then(() => { try{ renderTalkList(); }catch(e){} }); loadFriendsData().then(() => { try{ renderTalkList(); }catch(e){} }); }
   document.body.classList.toggle('chat-full', name === 'chat');
   if(name === 'chat'){ renderChat(); scrollChatBottom(); markChatRead(); setOtherInputsDisabled(true); renderTyping(); if(typingTimer) clearInterval(typingTimer); typingTimer = setInterval(renderTyping, 2000); }
   else { setOtherInputsDisabled(false); if(typingTimer){ clearInterval(typingTimer); typingTimer = null; } }
@@ -134,8 +134,11 @@ async function restoreRoomByUid(){
   try{
     const q = await db.collection('diaryrooms').where('members.' + S.uid + '.lastSeen', '>', 0).get();
     if(q.empty) return false;
-    let best = '', bestUpd = -1;
-    q.docs.forEach(d => { const u = (d.data() || {}).updatedAt || 0; if(u > bestUpd){ bestUpd = u; best = d.id; } });
+    let best = '', bestUpd = -1, bestDm = '', bestDmUpd = -1;
+    q.docs.forEach(d => { const data = d.data() || {}; const u = data.updatedAt || 0;
+      if(data.type === 'dm'){ if(u > bestDmUpd){ bestDmUpd = u; bestDm = d.id; } }
+      else if(u > bestUpd){ bestUpd = u; best = d.id; } });
+    if(!best) best = bestDm;
     if(!best) return false;
     S.room = best; saveLocal(); return true;
   }catch(e){ console.warn('restore room failed', e); return false; }
@@ -145,7 +148,7 @@ let myRooms = [];
 async function fetchMyRooms(){
   try{
     const q = await db.collection('diaryrooms').where('members.' + S.uid + '.lastSeen', '>', 0).get();
-    myRooms = q.docs.map(d => { const data = d.data() || {}; return {code: d.id, owner: data.owner || '', members: data.members || {}, updatedAt: data.updatedAt || 0, lastMsg: data.lastMsg || null, lastRead: data.lastRead || {}}; });
+    myRooms = q.docs.map(d => { const data = d.data() || {}; return {code: d.id, owner: data.owner || '', members: data.members || {}, updatedAt: data.updatedAt || 0, lastMsg: data.lastMsg || null, lastRead: data.lastRead || {}, type: data.type || ''}; });
     myRooms.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   }catch(e){ /* ignore */ }
   return myRooms;
@@ -153,6 +156,9 @@ async function fetchMyRooms(){
 function roomDisplayName(r){
   const names = Object.values(r.members || {}).map(m => (m && m.name) || '').filter(Boolean);
   return names.length ? names.join(' & ') : '（メンバーなし）';
+}
+function nextMainRoom(excludeCode){
+  return myRooms.find(r => r.code !== excludeCode && r.type !== 'dm') || myRooms.find(r => r.code !== excludeCode) || null;
 }
 function activateRoom(code){
   stopSync();
@@ -172,7 +178,7 @@ async function deleteMyRoom(code){
   myRooms = myRooms.filter(x => x.code !== code);
   showToast('部屋を削除したよ');
   if(S.room === code){
-    const next = myRooms[0];
+    const next = nextMainRoom(code);
     if(next) activateRoom(next.code);
     else { stopSync(); S.room = ''; S.entries = []; S.members = {}; saveLocal(); enterMain(); }
   }
@@ -185,7 +191,10 @@ function genFriendCode(){ const chars = 'abcdefghjkmnpqrstuvwxyz23456789'; let c
 function userAvaHtml(avatar, name){ return avatar ? '<img src="' + avatar + '" alt="">' : esc((name || '？').slice(0, 1)); }
 function syncPublicProfile(){
   if(!db || !S.uid || !S.friendCode) return;
-  db.collection('publicProfiles').doc(S.friendCode).set({uid: S.uid, name: myName(), avatar: S.avatar || '', updatedAt: Date.now()}, {merge: true}).catch(() => {});
+  const data = {uid: S.uid, name: myName(), avatar: S.avatar || '', updatedAt: Date.now()};
+  const sub = (S.pushSubs || {})[S.uid];
+  if(sub) data.pushSub = sub;
+  db.collection('publicProfiles').doc(S.friendCode).set(data, {merge: true}).catch(() => {});
 }
 async function ensureFriendCode(){
   if(!db || !S.uid || friendCodeEnsured) return;
@@ -274,14 +283,14 @@ async function searchFriendByCode(code){
 async function sendFriendRequest(target){
   if(!target || !target.uid) return;
   if(target.uid === S.uid){ showToast('それは自分のコードだよ'); return; }
-  await db.collection('users').doc(target.uid).collection('friendRequests').doc(S.uid).set({name: myName(), avatar: S.avatar || '', ts: Date.now()});
+  await db.collection('users').doc(target.uid).collection('friendRequests').doc(S.uid).set({name: myName(), avatar: S.avatar || '', friendCode: S.friendCode || '', ts: Date.now()});
   showToast(target.name + ' に友達申請を送ったよ');
 }
 async function acceptFriendRequest(uid){
   const req = friendRequests.find(r => r.uid === uid); if(!req) return;
   const now = Date.now();
-  await db.collection('users').doc(S.uid).collection('friends').doc(uid).set({name: req.name || 'メンバー', avatar: req.avatar || '', since: now});
-  await db.collection('users').doc(uid).collection('friends').doc(S.uid).set({name: myName(), avatar: S.avatar || '', since: now});
+  await db.collection('users').doc(S.uid).collection('friends').doc(uid).set({name: req.name || 'メンバー', avatar: req.avatar || '', friendCode: req.friendCode || '', since: now});
+  await db.collection('users').doc(uid).collection('friends').doc(S.uid).set({name: myName(), avatar: S.avatar || '', friendCode: S.friendCode || '', since: now});
   await db.collection('users').doc(S.uid).collection('friendRequests').doc(uid).delete();
   showToast((req.name || 'メンバー') + ' と友達になったよ');
   loadFriendsData();
@@ -449,8 +458,9 @@ function renderRoomSettings(){
     if(cn){ const cur = myRooms.find(r => r.code === S.room); cn.textContent = cur ? roomDisplayName(cur) : '読み込み中…'; }
   }
   const list = $('roomList'); if(!list) return;
-  if(!myRooms.length){ list.innerHTML = '<p class="muted">まだ部屋がありません</p>'; return; }
-  list.innerHTML = myRooms.map(r => {
+  const mainRooms = myRooms.filter(r => r.type !== 'dm');
+  if(!mainRooms.length){ list.innerHTML = '<p class="muted">まだ部屋がありません</p>'; return; }
+  list.innerHTML = mainRooms.map(r => {
     const cur = r.code === S.room;
     return '<div class="room-item' + (cur ? ' cur' : '') + '"><div class="room-item-main"><b>' + esc(roomDisplayName(r)) + '</b><br><span class="muted">コード：' + esc(r.code.toUpperCase()) + (cur ? ' ・ 開いてる' : '') + '</span></div>' +
       (cur ? '' : '<button class="small secondary" data-open-room="' + esc(r.code) + '">開く</button>') +
@@ -513,7 +523,7 @@ async function leaveRoom(){
   const leftCode = S.room;
   stopSync(); S.room = ''; S.entries = []; S.members = {}; S.pushSubs = {}; saveLocal();
   await fetchMyRooms();
-  const next = myRooms.find(r => r.code !== leftCode);
+  const next = nextMainRoom(leftCode);
   if(next) activateRoom(next.code);
   else enterMain();
 }
@@ -530,7 +540,7 @@ function handleKicked(){
   saveLocal();
   showToast('この部屋から追放されました');
   fetchMyRooms().then(() => {
-    const next = myRooms.find(r => r.code !== kickedCode);
+    const next = nextMainRoom(kickedCode);
     if(next) activateRoom(next.code);
     else enterMain();
   });
@@ -664,6 +674,7 @@ async function ensurePushRegistration(){
     S.pushSubs[S.uid] = json; pushSubSaved = true; myPushState = '有効';
     saveLocal(); renderPushState();
     pushFields({pushSubs: S.pushSubs});
+    syncPublicProfile();
   }catch(e){ console.warn('push register failed', e); myPushState = '未設定'; renderPushState(); }
 }
 async function enablePush(){
@@ -718,7 +729,17 @@ async function postPush(subscription, title, body){
   }catch(e){ return {ok: false}; }
 }
 function sendPushToOthers(title, body){
-  otherUids().forEach(uid => { const sub = (S.pushSubs || {})[uid]; if(sub) postPush(sub, title, body).catch(() => {}); });
+  otherUids().forEach(uid => {
+    const sub = (S.pushSubs || {})[uid];
+    if(sub){ postPush(sub, title, body).catch(() => {}); return; }
+    const f = friendsList.find(x => x.uid === uid);
+    if(f && f.friendCode && db){
+      db.collection('publicProfiles').doc(f.friendCode).get().then(snap => {
+        const d = snap.exists ? (snap.data() || {}) : {};
+        if(d.pushSub) postPush(d.pushSub, title, body).catch(() => {});
+      }).catch(() => {});
+    }
+  });
 }
 function sendPushToUser(uid, title, body){
   if(!uid || uid === S.uid) return;
@@ -1513,11 +1534,48 @@ function talkRoomAvatarHtml(r){
   if(others.length >= 2) return '👥';
   return '🎞';
 }
+function dmCodeFor(a, b){
+  const key = [a, b].sort().join('|');
+  let h1 = 5381, h2 = 52711;
+  for(let i = 0; i < key.length; i++){ const ch = key.charCodeAt(i); h1 = ((h1 << 5) + h1 + ch) >>> 0; h2 = ((h2 << 5) + h2 + ch * 7) >>> 0; }
+  const str = (h1.toString(36) + h2.toString(36)).replace(/[^a-z0-9]/g, '');
+  return ('dm' + str + 'xxxxxxxx').slice(0, 10);
+}
+async function openFriendTalk(friend){
+  const code = dmCodeFor(S.uid, friend.uid);
+  try{
+    const ref = db.collection('diaryrooms').doc(code);
+    const snap = await ref.get();
+    if(!snap.exists){
+      const members = {};
+      members[S.uid] = {email: S.email || '', name: myName(), avatar: S.avatar || '', birth: S.birth || '', lastSeen: Date.now()};
+      members[friend.uid] = {name: friend.name || 'メンバー', avatar: friend.avatar || '', lastSeen: 1};
+      await ref.set({createdAt: Date.now(), updatedAt: Date.now(), owner: S.uid, type: 'dm', members: members, pushSubs: {}, lastRead: {}});
+    }
+  }catch(e){ showToast('トークを開けませんでした'); return; }
+  if(code !== S.room) activateRoom(code);
+  switchPage('chat');
+}
 function renderTalkList(){
   const box = $('talkList'); if(!box) return;
-  if(!myRooms.length){ box.innerHTML = '<p class="muted" style="padding:16px">まだ部屋がないよ。設定から部屋を作るか、招待リンクで参加してね</p>'; return; }
-  const sorted = myRooms.slice().sort((a, b) => (((b.lastMsg || {}).ts || b.updatedAt || 0) - ((a.lastMsg || {}).ts || a.updatedAt || 0)));
-  box.innerHTML = sorted.map(r => {
+  const rows = [];
+  myRooms.forEach(r => rows.push({room: r, friend: null, ts: (r.lastMsg || {}).ts || 0, upd: r.updatedAt || 0}));
+  friendsList.forEach(f => {
+    const code = dmCodeFor(S.uid, f.uid);
+    if(!myRooms.some(r => r.code === code)) rows.push({room: null, friend: f, ts: 0, upd: 0});
+  });
+  if(!rows.length){ box.innerHTML = '<p class="muted" style="padding:16px">まだトークがないよ。設定で友達を追加するか、部屋を作ってね</p>'; return; }
+  rows.sort((a, b) => (b.ts - a.ts) || (b.upd - a.upd));
+  box.innerHTML = rows.map(row => {
+    if(!row.room){
+      const f = row.friend;
+      return '<div class="talk-row" data-talk-friend="' + esc(f.uid) + '">' +
+        '<div class="talk-ava">' + userAvaHtml(f.avatar, f.name) + '</div>' +
+        '<div class="talk-main"><div class="talk-name">' + esc(f.name || 'メンバー') + '</div>' +
+        '<div class="talk-preview">タップしてトークを始める</div></div>' +
+        '<div class="talk-side"></div></div>';
+    }
+    const r = row.room;
     const lm = r.lastMsg || null;
     const others = Object.keys(r.members || {}).filter(k => k !== S.uid);
     let preview = 'まだメッセージがないよ';
@@ -1531,6 +1589,7 @@ function renderTalkList(){
       (unread ? '<span class="talk-unread-dot"></span>' : '') + '</div></div>';
   }).join('');
   box.querySelectorAll('[data-talk-room]').forEach(el => el.onclick = () => openTalkRoom(el.dataset.talkRoom));
+  box.querySelectorAll('[data-talk-friend]').forEach(el => el.onclick = () => { const f = friendsList.find(x => x.uid === el.dataset.talkFriend); if(f) openFriendTalk(f); });
 }
 function openTalkRoom(code){
   if(code && code !== S.room) activateRoom(code);

@@ -518,3 +518,10 @@ html[data-theme="light"] .bubble-reactions,html[data-theme="pink"] .bubble-react
 .talk-side{text-align:right;flex:none;min-width:44px}
 .talk-time{color:var(--muted);font-size:11px}
 .talk-unread-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#06c755;margin-top:6px}
+
+/* 吹き出し幅の修正（chat-col導入で%が潰れていた） */
+.chat-col{max-width:75%;min-width:0}
+.chat-col .bubble-wrap{max-width:100%}
+.chat-col .bubble{max-width:100%}
+.chat-row.me .bubble-wrap{max-width:72%}
+.chat-row.me .bubble{max-width:100%}
