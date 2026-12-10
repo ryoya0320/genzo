@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-10-diary66';
+const APP_VERSION = '2026-12-10-diary67';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -265,6 +265,13 @@ function renderFriends(){
     ).join('') : '';
     ri.querySelectorAll('[data-ri-accept]').forEach(b => b.onclick = () => acceptRoomInvite(b.dataset.riAccept).catch(() => showToast('参加できませんでした')));
     ri.querySelectorAll('[data-ri-reject]').forEach(b => b.onclick = () => rejectRoomInvite(b.dataset.riReject).catch(() => showToast('できませんでした')));
+  }
+  const tsl = $('talkFriendStartList');
+  if(tsl){
+    tsl.innerHTML = friendsList.length ? friendsList.map(f =>
+      friendRowHtml(f.avatar, f.name, '', '<button class="small secondary" data-talk-start="' + esc(f.uid) + '">トーク</button>')
+    ).join('') : '<p class="muted">まだ友達がいないよ。下のフレンドコードで追加してね</p>';
+    tsl.querySelectorAll('[data-talk-start]').forEach(b => b.onclick = () => { const f = friendsList.find(x => x.uid === b.dataset.talkStart); if(f) openFriendTalk(f); });
   }
   const fl = $('friendsList');
   if(fl){

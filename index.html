@@ -16,7 +16,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261210g">
+<link rel="stylesheet" href="style.css?v=20261210h">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -136,12 +136,14 @@
       <div class="talks-head">
         <h2>トーク</h2>
         <div>
-          <button id="talkAddFriend" class="secondary small">友達を追加</button>
+          <button id="talkAddFriend" class="secondary small">＋ トークを追加</button>
           <button id="talkNewRoom" class="secondary small">新しい部屋</button>
         </div>
       </div>
       <div id="talkAddFriendPanel" class="card hidden">
-        <p class="muted">自分のフレンドコード：<b id="talkMyFriendCode">—</b></p>
+        <p class="muted">友達とトークを始める</p>
+        <div id="talkFriendStartList"></div>
+        <p class="muted" style="margin-top:14px">自分のフレンドコード：<b id="talkMyFriendCode">—</b></p>
         <button id="talkCopyFriendCode" class="secondary">フレンドコードをコピー</button>
         <label class="fld"><span>フレンドコードで友達を探す</span><input id="talkFriendCodeInput" type="text" maxlength="12" placeholder="相手のフレンドコード"></label>
         <button id="talkFriendSearchBtn" class="secondary">探す</button>
@@ -357,6 +359,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261210g"></script>
+<script src="app.js?v=20261210h"></script>
 </body>
 </html>
