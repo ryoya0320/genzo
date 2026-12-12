@@ -16,7 +16,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261212a">
+<link rel="stylesheet" href="style.css?v=20261212b">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -360,6 +360,17 @@
     <button class="cm-item" id="raCancel">キャンセル</button>
   </div>
 </div>
+<div id="roomTypePick" class="hidden">
+  <div class="cm-backdrop" id="rtBackdrop"></div>
+  <div class="cm-panel">
+    <p class="rp-title">部屋のタイプを選んでね</p>
+    <button class="cm-item" data-room-type="lover">💕 恋人</button>
+    <button class="cm-item" data-room-type="friend">👥 友達</button>
+    <button class="cm-item" data-room-type="family">🏠 家族</button>
+    <button class="cm-item" data-room-type="group">🎉 グループ</button>
+    <button class="cm-item" id="rtCancel">キャンセル</button>
+  </div>
+</div>
 <div id="bgCrop" class="hidden">
   <div class="bgcrop-bar">
     <button id="bgCropCancel" class="secondary">キャンセル</button>
@@ -388,6 +399,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261212a"></script>
+<script src="app.js?v=20261212b"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-12-diary80';
+const APP_VERSION = '2026-12-12-diary81';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -149,7 +149,7 @@ let homeAnimPending = true, talkAnimPending = true, calAnimPending = true;
 async function fetchMyRooms(){
   try{
     const q = await db.collection('diaryrooms').where('members.' + S.uid + '.lastSeen', '>', 0).get();
-    myRooms = q.docs.map(d => { const data = d.data() || {}; return {code: d.id, owner: data.owner || '', members: data.members || {}, updatedAt: data.updatedAt || 0, lastMsg: data.lastMsg || null, lastRead: data.lastRead || {}, type: data.type || ''}; });
+    myRooms = q.docs.map(d => { const data = d.data() || {}; return {code: d.id, owner: data.owner || '', members: data.members || {}, updatedAt: data.updatedAt || 0, lastMsg: data.lastMsg || null, lastRead: data.lastRead || {}, type: data.type || '', roomType: data.roomType || ''}; });
     myRooms.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   }catch(e){ /* ignore */ }
   return myRooms;
@@ -511,13 +511,28 @@ async function deleteRoomCompletelyClient(code){
   }
   await ref.delete();
 }
-async function createRoomFromSettings(){
+const ROOM_TYPES = {lover: {label: '恋人', icon: '💕'}, friend: {label: '友達', icon: '👥'}, family: {label: '家族', icon: '🏠'}, group: {label: 'グループ', icon: '🎉'}};
+function roomTypeLabel(t){ const r = ROOM_TYPES[t]; return r ? r.icon + ' ' + r.label : ''; }
+let roomTypePickCb = null;
+function showRoomTypePick(cb){
+  roomTypePickCb = cb;
+  $('roomTypePick').classList.remove('hidden');
+}
+async function setRoomType(code, type){
+  try{
+    await db.collection('diaryrooms').doc(code).update({roomType: type, updatedAt: Date.now()});
+    await fetchMyRooms();
+    renderRoomSettings(); renderHomeRooms();
+    showToast('タイプを変更したよ');
+  }catch(e){ showToast('変更できませんでした'); }
+}
+async function createRoomFromSettings(roomType){
   for(let tries = 0; tries < 5; tries++){
     const code = genCode();
     const ref = db.collection('diaryrooms').doc(code);
     const snap = await ref.get();
     if(snap.exists) continue;
-    await ref.set({createdAt: Date.now(), updatedAt: Date.now(), owner: S.uid, members:{}, pushSubs:{}, lastRead:{}});
+    await ref.set({createdAt: Date.now(), updatedAt: Date.now(), owner: S.uid, roomType: roomType || '', members:{}, pushSubs:{}, lastRead:{}});
     await fetchMyRooms();
     activateRoom(code);
     showToast('部屋を作ったよ：' + code.toUpperCase());
@@ -539,13 +554,15 @@ function renderRoomSettings(){
   if(!mainRooms.length){ list.innerHTML = '<p class="muted">まだ部屋がありません</p>'; return; }
   list.innerHTML = mainRooms.map(r => {
     const cur = r.code === S.room;
-    return '<div class="room-item' + (cur ? ' cur' : '') + '"><div class="room-item-main"><b>' + esc(roomDisplayName(r)) + '</b><br><span class="muted">コード：' + esc(r.code.toUpperCase()) + (cur ? ' ・ 開いてる' : '') + '</span></div>' +
+    return '<div class="room-item' + (cur ? ' cur' : '') + '"><div class="room-item-main"><b>' + esc(roomDisplayName(r)) + '</b><br><span class="muted">' + (r.roomType ? esc(roomTypeLabel(r.roomType)) + '　' : '') + 'コード：' + esc(r.code.toUpperCase()) + (cur ? ' ・ 開いてる' : '') + '</span></div>' +
       (cur ? '' : '<button class="small secondary" data-open-room="' + esc(r.code) + '">開く</button>') +
+      (r.owner === S.uid ? '<button class="small secondary" data-type-room="' + esc(r.code) + '">タイプ</button>' : '') +
       (r.owner === S.uid ? '<button class="small secondary danger-btn" data-del-room="' + esc(r.code) + '">削除</button>' : '') +
       '</div>';
   }).join('');
   list.querySelectorAll('[data-open-room]').forEach(b => b.onclick = () => switchRoom(b.dataset.openRoom));
   list.querySelectorAll('[data-del-room]').forEach(b => b.onclick = () => deleteMyRoom(b.dataset.delRoom));
+  list.querySelectorAll('[data-type-room]').forEach(b => b.onclick = () => showRoomTypePick(t => setRoomType(b.dataset.typeRoom, t)));
 }
 
 function genCode(){
@@ -1643,7 +1660,7 @@ function renderHomeRooms(){
     return '<button class="home-room-card' + (cur ? ' cur' : '') + (anim ? ' card-in' : '') + '" data-home-room="' + esc(r.code) + '">' +
       roomAvasHtml(r) +
       '<div class="home-room-title">' + esc(talkRoomTitle(r)) + '</div>' +
-      '<div class="home-room-sub">メンバー' + total + '人' + (cur ? '　<span class="home-room-badge">表示中</span>' : '　タップで開く') + '</div>' +
+      '<div class="home-room-sub">' + (r.roomType ? esc(roomTypeLabel(r.roomType)) + '　' : '') + 'メンバー' + total + '人' + (cur ? '　<span class="home-room-badge">表示中</span>' : '　タップで開く') + '</div>' +
     '</button>';
   }).join('');
   box.querySelectorAll('[data-home-room]').forEach(b => b.onclick = () => {
@@ -1965,16 +1982,26 @@ function init(){
   const fCw = $('filterClear'); if(fCw) fCw.onclick = () => { tlQuery = ''; tlTag = ''; tlFavOnly = false; if(si) si.value = ''; renderTimeline(); };
   document.querySelectorAll('.bottomnav button[data-page]').forEach(b => b.onclick = () => switchPage(b.dataset.page));
   $('addTalkBtn').onclick = () => $('roomAdd').classList.remove('hidden');
+  const closeRoomTypePick = () => { $('roomTypePick').classList.add('hidden'); roomTypePickCb = null; };
+  $('rtCancel').onclick = closeRoomTypePick;
+  $('rtBackdrop').onclick = closeRoomTypePick;
+  document.querySelectorAll('[data-room-type]').forEach(b => b.onclick = () => {
+    const cb = roomTypePickCb;
+    closeRoomTypePick();
+    if(cb) cb(b.dataset.roomType);
+  });
   const closeRoomAdd = () => $('roomAdd').classList.add('hidden');
   $('raCancel').onclick = closeRoomAdd;
   $('raBackdrop').onclick = closeRoomAdd;
-  $('raCreate').onclick = async () => {
+  $('raCreate').onclick = () => {
     closeRoomAdd();
+    showRoomTypePick(async t => {
     try{
-      await createRoomFromSettings();
+      await createRoomFromSettings(t);
       switchPage('home');
       setTimeout(() => fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }), 1200);
     }catch(e){ showToast('作れませんでした'); }
+    });
   };
   $('raJoin').onclick = async () => {
     closeRoomAdd();
@@ -2086,8 +2113,8 @@ function init(){
     if(S.room) touchMember(true);
     enterMain();
   };
-  const crb = $('createRoomBtn'); if(crb) crb.onclick = () => createRoomFromSettings().catch(() => showToast('作れませんでした'));
-  const rrb = $('recreateRoomBtn'); if(rrb) rrb.onclick = () => { if(confirm('新しい部屋を作り直しますか？\n今の部屋の日記・写真・チャットは全部消えます。')) createRoomFromSettings().catch(() => showToast('作れませんでした')); };
+  const crb = $('createRoomBtn'); if(crb) crb.onclick = () => showRoomTypePick(t => createRoomFromSettings(t).catch(() => showToast('作れませんでした')));
+  const rrb = $('recreateRoomBtn'); if(rrb) rrb.onclick = () => { if(confirm('新しい部屋を作り直しますか？\n今の部屋の日記・写真・チャットは全部消えます。')) showRoomTypePick(t => createRoomFromSettings(t).catch(() => showToast('作れませんでした'))); };
   const jrb = $('joinRoomBtn'); if(jrb) jrb.onclick = async () => { const ok = await joinRoom(($('joinCodeInput').value || '')); if(ok) renderRoomSettings(); else { const m = $('roomSettingsMsg'); if(m) m.textContent = '参加できませんでした。コードを確認してね'; } };
   applyTheme(); applyBg();
   const bpb = $('bgPhotoBtn'); if(bpb) bpb.onclick = () => { const f = $('bgPhotoFile'); if(f) f.click(); };

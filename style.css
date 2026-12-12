@@ -617,3 +617,6 @@ button:active{transform:scale(.95)}
 #avaCropFrame{position:relative;width:min(78vw,320px);aspect-ratio:1;margin:10px auto;overflow:hidden;border-radius:50%;background:#111;touch-action:none;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
 #avaCropImg{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none}
 #avaCrop input[type="range"]{width:100%}
+
+#roomTypePick{position:fixed;inset:0;z-index:150}
+#roomTypePick.hidden{display:none}
