@@ -16,7 +16,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261212c">
+<link rel="stylesheet" href="style.css?v=20261212d">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -303,6 +303,13 @@
         <button id="leaveRoom" class="secondary">部屋を出る</button>
         <button id="logoutBtn2" class="secondary">ログアウト</button>
       </div>
+      <div class="card">
+        <h3>📩 運営に問い合わせ</h3>
+        <p class="muted">削除した部屋の復元希望（削除から7日以内）や、困ったことがあればここから送ってね。</p>
+        <label class="fld"><span>内容</span><textarea id="inquiryText" rows="4" placeholder="例：間違えて部屋を削除してしまったので復元してほしいです"></textarea></label>
+        <button id="inquirySend" class="primary">送信する</button>
+        <p id="inquiryMsg" class="muted"></p>
+      </div>
     </section>
   </main>
   <nav class="bottomnav">
@@ -399,6 +406,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261212c"></script>
+<script src="app.js?v=20261212d"></script>
 </body>
 </html>

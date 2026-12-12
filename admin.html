@@ -71,6 +71,7 @@
     <button data-sec="rooms">🏠 部屋</button>
     <button data-sec="users">👥 ユーザー</button>
     <button data-sec="notice">📢 お知らせ</button>
+    <button data-sec="inquiry">📩 問い合わせ</button>
     <button data-sec="maint">🔧 メンテナンス</button>
     <button data-sec="files">📝 ファイル編集</button>
   </nav>
@@ -113,6 +114,12 @@
       <div class="row"><input id="userSearch" placeholder="名前・メール・部屋コードで検索"></div>
       <div id="userList"><p class="muted">読み込み中…</p></div>
       <p id="userMsg" class="muted"></p>
+    </div>
+  </div>
+
+  <div class="admin-sec hidden" id="sec-inquiry">
+    <div class="card"><h2>📩 問い合わせ</h2>
+      <div id="inquiryList"><p class="muted">読み込み中…</p></div>
     </div>
   </div>
 
@@ -175,6 +182,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="admin.js?v=20261212a"></script>
+<script src="admin.js?v=20261212b"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-12-diary82';
+const APP_VERSION = '2026-12-12-diary83';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -2188,6 +2188,19 @@ function init(){
     saveLocal(); saveUserProfile(); applyTheme();
     showToast('テーマを変更したよ');
   }));
+  const iqs = $('inquirySend');
+  if(iqs) iqs.onclick = async () => {
+    const text = ($('inquiryText').value || '').trim();
+    const msg = $('inquiryMsg');
+    if(!text){ msg.textContent = '内容を入れてね'; return; }
+    if(!S.uid){ msg.textContent = 'ログインしてから送ってね'; return; }
+    try{
+      await db.collection('inquiries').add({uid: S.uid, email: S.email || '', name: myName(), text: text, ts: Date.now(), status: 'open'});
+      $('inquiryText').value = '';
+      msg.textContent = '送信したよ。運営が確認します';
+      showToast('問い合わせを送信したよ');
+    }catch(e){ msg.textContent = '送信できませんでした。もう一度試してね'; }
+  };
   const cav = $('changeAvatar'); if(cav) cav.onclick = () => { const f = $('avatarFile'); if(f) f.click(); };
   const avf = $('avatarFile');
   if(avf) avf.onchange = async e => {

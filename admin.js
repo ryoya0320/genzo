@@ -15,6 +15,7 @@ let auth = null, db = null;
 try{ if(firebase.apps.length === 0) firebase.initializeApp(firebaseConfig); auth = firebase.auth(); db = firebase.firestore(); }catch(e){ console.warn(e); }
 
 let roomsData = []; // [{code, data}]
+let inquiriesData = [];
 let roomEntries = {}; // code -> entries[]
 let bans = {uids: [], rooms: [], uidUntil: {}};
 let maint = {maintenance: false, message: ''};
@@ -40,6 +41,7 @@ document.querySelectorAll('.nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.admin-sec').forEach(s => s.classList.toggle('hidden', s.id !== 'sec-' + b.dataset.sec));
   if(b.dataset.sec === 'rooms') renderRooms();
   if(b.dataset.sec === 'users') renderUsers();
+  if(b.dataset.sec === 'inquiry') renderInquiries();
 });
 
 async function loadAll(){
@@ -65,7 +67,11 @@ async function loadAll(){
     const md = ms.exists ? (ms.data() || {}) : {};
     evCfg = {events: Array.isArray(md.events) ? md.events : [], hiddenEvents: Array.isArray(md.hiddenEvents) ? md.hiddenEvents : []};
   }catch(e){ console.warn('maint load failed', e); }
-  renderDash(); renderRooms(); renderUsers(); renderBans(); renderMaint(); renderEvents();
+  try{
+    const iq = await db.collection('inquiries').orderBy('ts', 'desc').limit(100).get();
+    inquiriesData = iq.docs.map(d => Object.assign({id: d.id}, d.data()));
+  }catch(e){ console.warn('inquiries load failed', e); inquiriesData = []; }
+  renderDash(); renderRooms(); renderUsers(); renderBans(); renderMaint(); renderEvents(); renderInquiries();
 }
 document.querySelectorAll('[data-atheme]').forEach(b => b.onclick = () => {
   document.documentElement.dataset.theme = b.dataset.atheme;
@@ -332,6 +338,31 @@ async function toggleBanUid(uidKey){
     if(!confirm('このユーザーをBANしますか？\nアプリを使えなくなります。')) return;
     bans.uids.push(uidKey); await saveBans('BANしました');
   }
+}
+function renderInquiries(){
+  const el = $('inquiryList'); if(!el) return;
+  el.innerHTML = inquiriesData.length ? inquiriesData.map(q =>
+    '<div class="item">📩 <b>' + esc(q.name || '（名前なし）') + '</b>　<span class="muted">' + esc(q.email || '') + ' ／ ' + esc(new Date(q.ts || 0).toLocaleString('ja-JP')) + '</span>' +
+    (q.status === 'done' ? ' <span class="pill">対応済み</span>' : ' <span class="pill">未対応</span>') +
+    '<br>' + esc(q.text || '').replace(/\n/g, '<br>') +
+    '<br>' + (q.status === 'done' ? '' : '<button class="small secondary" data-inq-done="' + esc(q.id) + '">対応済みにする</button>') +
+    '<button class="small danger" data-inq-del="' + esc(q.id) + '">削除</button></div>'
+  ).join('') : '<p class="muted">問い合わせはありません</p>';
+  el.querySelectorAll('[data-inq-done]').forEach(b => b.onclick = async () => {
+    try{
+      await db.collection('inquiries').doc(b.dataset.inqDone).update({status: 'done'});
+      const q = inquiriesData.find(x => x.id === b.dataset.inqDone); if(q) q.status = 'done';
+      renderInquiries(); showToast('対応済みにしました');
+    }catch(e){ showToast('更新できませんでした'); }
+  });
+  el.querySelectorAll('[data-inq-del]').forEach(b => b.onclick = async () => {
+    if(!confirm('この問い合わせを削除しますか？')) return;
+    try{
+      await db.collection('inquiries').doc(b.dataset.inqDel).delete();
+      inquiriesData = inquiriesData.filter(x => x.id !== b.dataset.inqDel);
+      renderInquiries(); showToast('削除しました');
+    }catch(e){ showToast('削除できませんでした'); }
+  });
 }
 function renderBans(){
   const el = $('banList');
