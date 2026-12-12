@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-12-diary81';
+const APP_VERSION = '2026-12-12-diary82';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -135,7 +135,7 @@ async function restoreRoomByUid(){
     const q = await db.collection('diaryrooms').where('members.' + S.uid + '.lastSeen', '>', 0).get();
     if(q.empty) return false;
     let best = '', bestUpd = -1, bestDm = '', bestDmUpd = -1;
-    q.docs.forEach(d => { const data = d.data() || {}; const u = data.updatedAt || 0;
+    q.docs.forEach(d => { const data = d.data() || {}; if(data.deletedAt) return; const u = data.updatedAt || 0;
       if(isDmRoom({type: data.type, code: d.id})){ if(u > bestDmUpd){ bestDmUpd = u; bestDm = d.id; } }
       else if(u > bestUpd){ bestUpd = u; best = d.id; } });
     if(!best) best = bestDm;
@@ -149,7 +149,7 @@ let homeAnimPending = true, talkAnimPending = true, calAnimPending = true;
 async function fetchMyRooms(){
   try{
     const q = await db.collection('diaryrooms').where('members.' + S.uid + '.lastSeen', '>', 0).get();
-    myRooms = q.docs.map(d => { const data = d.data() || {}; return {code: d.id, owner: data.owner || '', members: data.members || {}, updatedAt: data.updatedAt || 0, lastMsg: data.lastMsg || null, lastRead: data.lastRead || {}, type: data.type || '', roomType: data.roomType || ''}; });
+    myRooms = q.docs.filter(d => !(d.data() || {}).deletedAt).map(d => { const data = d.data() || {}; return {code: d.id, owner: data.owner || '', members: data.members || {}, updatedAt: data.updatedAt || 0, lastMsg: data.lastMsg || null, lastRead: data.lastRead || {}, type: data.type || '', roomType: data.roomType || ''}; });
     myRooms.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   }catch(e){ /* ignore */ }
   return myRooms;
@@ -174,8 +174,8 @@ function switchRoom(code){
   showToast('部屋を切り替えたよ');
 }
 async function deleteMyRoom(code){
-  if(!confirm('この部屋を削除しますか？\n日記・写真・チャットが全部消えて、メンバー全員が使えなくなります。')) return;
-  try{ await deleteRoomCompletelyClient(code); }catch(e){ showToast('削除できませんでした'); return; }
+  if(!confirm('この部屋を削除しますか？\n日記・写真・チャットは見られなくなります。\n7日以内なら、運営に問い合わせで復元できます。')) return;
+  try{ await db.collection('diaryrooms').doc(code).update({deletedAt: Date.now(), deletedBy: S.uid, updatedAt: Date.now()}); }catch(e){ showToast('削除できませんでした'); return; }
   myRooms = myRooms.filter(x => x.code !== code);
   showToast('部屋を削除したよ');
   if(S.room === code){
@@ -589,6 +589,7 @@ async function joinRoom(code){
   try{
     const snap = await db.collection('diaryrooms').doc(code).get();
     if(!snap.exists){ $('roomMsg').textContent = 'その部屋は見つかりませんでした'; showToast('その部屋は見つかりませんでした'); return false; }
+    if((snap.data() || {}).deletedAt){ $('roomMsg').textContent = 'この部屋は削除されています（7日以内なら運営に問い合わせで復元できます）'; showToast('この部屋は削除されています'); return false; }
     activateRoom(code); return true;
   }catch(e){ $('roomMsg').textContent = '参加できませんでした（' + ((e && e.code) || 'error') + '）'; showToast('参加できませんでした'); return false; }
 }
@@ -692,7 +693,21 @@ function syncMapAuthoritative(local, remote){
   if(S.uid && local && local[S.uid] !== undefined && next[S.uid] === undefined) next[S.uid] = local[S.uid];
   return next;
 }
+function handleRoomDeleted(){
+  memberSeenInRoom = false;
+  stopSync();
+  const deletedCode = S.room;
+  S.room = ''; S.entries = []; S.members = {}; S.pushSubs = {}; S.lastRead = {}; S.typing = {}; S.reminders = {};
+  saveLocal();
+  showToast('この部屋は削除されました');
+  fetchMyRooms().then(() => {
+    const next = nextMainRoom(deletedCode);
+    if(next) activateRoom(next.code);
+    else enterMain();
+  });
+}
 function applyRemoteRoom(d){
+  if(d.deletedAt && S.room){ handleRoomDeleted(); return; }
   if(d.members && typeof d.members === 'object'){
     if(d.members[S.uid]) memberSeenInRoom = true;
     else if(memberSeenInRoom && Object.keys(d.members).length > 0 && S.room){ handleKicked(); return; }

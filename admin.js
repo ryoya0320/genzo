@@ -82,7 +82,9 @@ function memberNames(d){
 function renderDash(){
   const users = new Set(); let entries = 0, photos = 0, last7 = 0;
   const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
-  roomsData.forEach(r => {
+  const activeRooms = roomsData.filter(r => !r.data.deletedAt);
+  const deletedCount = roomsData.length - activeRooms.length;
+  activeRooms.forEach(r => {
     Object.keys(r.data.members || {}).forEach(k => users.add(k));
     (roomEntries[r.code] || []).forEach(e => {
       entries++;
@@ -91,7 +93,8 @@ function renderDash(){
     });
   });
   $('dashStats').innerHTML =
-    '<span class="stat">部屋 <b>' + roomsData.length + '</b></span>' +
+    '<span class="stat">部屋 <b>' + activeRooms.length + '</b></span>' +
+    (deletedCount ? '<span class="stat">削除済み <b>' + deletedCount + '</b></span>' : '') +
     '<span class="stat">ユーザー <b>' + users.size + '</b></span>' +
     '<span class="stat">日記 <b>' + entries + '</b></span>' +
     '<span class="stat">写真 <b>' + photos + '</b></span>' +
@@ -103,6 +106,7 @@ function renderRooms(){
   const q = ($('roomSearch').value || '').toLowerCase();
   const el = $('roomList');
   const list = roomsData.filter(r => {
+    if(r.data.deletedAt) return false;
     if(!q) return true;
     const names = memberNames(r.data).join(' ');
     const emails = Object.values(r.data.members || {}).map(m => (m && m.email) || '').join(' ');
@@ -120,6 +124,38 @@ function renderRooms(){
   }).join('') : '<p class="muted">部屋がありません</p>';
   el.querySelectorAll('[data-room]').forEach(b => b.onclick = () => openRoom(b.dataset.room));
   el.querySelectorAll('[data-room-del]').forEach(b => b.onclick = () => deleteRoomCompletely(b.dataset.roomDel));
+  renderDeletedRooms();
+}
+function renderDeletedRooms(){
+  const el = $('deletedRoomList'); if(!el) return;
+  const list = roomsData.filter(r => r.data.deletedAt).sort((x, y) => (y.data.deletedAt || 0) - (x.data.deletedAt || 0));
+  el.innerHTML = list.length ? list.map(r => {
+    const names = memberNames(r.data);
+    const label = names.length ? names.join('＆') : '（メンバーなし）';
+    const ents = roomEntries[r.code] || [];
+    const photoCount = ents.reduce((acc, e) => acc + (e.photos || []).length, 0);
+    const remainMs = r.data.deletedAt + 7 * 24 * 3600 * 1000 - Date.now();
+    const remainDays = Math.ceil(remainMs / (24 * 3600 * 1000));
+    const expired = remainMs <= 0;
+    return '<div class="item">🗑 <b>' + esc(label) + '</b>　部屋コード：' + esc(r.code.toUpperCase()) +
+      '<br><span class="muted">日記 ' + ents.length + '件 ／ 写真 ' + photoCount + '枚 ／ 削除：' + esc(new Date(r.data.deletedAt).toLocaleString('ja-JP')) +
+      (expired ? ' ／ <b>7日経過（復元不可）</b>' : ' ／ 復元期限まであと' + remainDays + '日') + '</span>' +
+      '<br>' + (expired ? '' : '<button class="small secondary" data-room-restore="' + esc(r.code) + '">復元する</button>') +
+      '<button class="small danger" data-room-del="' + esc(r.code) + '">完全削除</button></div>';
+  }).join('') : '<p class="muted">削除された部屋はありません</p>';
+  el.querySelectorAll('[data-room-restore]').forEach(b => b.onclick = () => restoreRoom(b.dataset.roomRestore));
+  el.querySelectorAll('[data-room-del]').forEach(b => b.onclick = () => deleteRoomCompletely(b.dataset.roomDel));
+}
+async function restoreRoom(code){
+  if(!confirm('部屋「' + code.toUpperCase() + '」を復元しますか？\nメンバーがまた使えるようになります。')) return;
+  try{
+    const del = firebase.firestore.FieldValue.delete();
+    await db.collection('diaryrooms').doc(code).update({deletedAt: del, deletedBy: del, updatedAt: Date.now()});
+    const r = roomsData.find(x => x.code === code);
+    if(r){ delete r.data.deletedAt; delete r.data.deletedBy; }
+    renderRooms(); renderDash(); renderUsers();
+    showToast('部屋を復元しました');
+  }catch(e){ console.warn('restore room failed', e); showToast('復元できませんでした（' + ((e && e.code) || 'error') + '）'); }
 }
 $('roomSearch').addEventListener('input', renderRooms);
 
