@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-11-diary79';
+const APP_VERSION = '2026-12-12-diary80';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -435,6 +435,49 @@ function confirmBgCrop(){
   saveLocal(); saveUserProfile(); applyBg();
   closeBgCrop();
   showToast('背景を設定したよ');
+}
+let avaCropState = null;
+function openAvaCrop(img, url, onDone){
+  avaCropState = {img: img, url: url, zoom: 1, x: 0, y: 0, base: 1, fw: 0, onDone: onDone};
+  $('avaCrop').classList.remove('hidden');
+  $('avaCropImg').src = url;
+  $('avaCropZoom').value = '1';
+  requestAnimationFrame(() => {
+    const frame = $('avaCropFrame'); if(!frame || !avaCropState) return;
+    const fw = frame.clientWidth;
+    avaCropState.fw = fw;
+    avaCropState.base = Math.max(fw / img.naturalWidth, fw / img.naturalHeight);
+    const sc = avaCropState.base;
+    avaCropState.x = (fw - img.naturalWidth * sc) / 2;
+    avaCropState.y = (fw - img.naturalHeight * sc) / 2;
+    applyAvaCropPos();
+  });
+}
+function applyAvaCropPos(){
+  const st = avaCropState; if(!st) return;
+  const sc = st.base * st.zoom;
+  const w = st.img.naturalWidth * sc, h = st.img.naturalHeight * sc;
+  st.x = Math.min(0, Math.max(st.fw - w, st.x));
+  st.y = Math.min(0, Math.max(st.fw - h, st.y));
+  const im = $('avaCropImg');
+  im.style.width = w + 'px'; im.style.height = h + 'px';
+  im.style.left = st.x + 'px'; im.style.top = st.y + 'px';
+}
+function closeAvaCrop(){
+  const ov = $('avaCrop'); if(ov) ov.classList.add('hidden');
+  if(avaCropState && avaCropState.url){ try{ URL.revokeObjectURL(avaCropState.url); }catch(e){} }
+  avaCropState = null;
+}
+function confirmAvaCrop(){
+  const st = avaCropState; if(!st) return;
+  const sc = st.base * st.zoom;
+  const sx = -st.x / sc, sy = -st.y / sc, sw = st.fw / sc;
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+  cv.getContext('2d').drawImage(st.img, sx, sy, sw, sw, 0, 0, 256, 256);
+  const dataUrl = cv.toDataURL('image/jpeg', 0.85);
+  const cb = st.onDone;
+  closeAvaCrop();
+  if(cb) cb(dataUrl);
 }
 function applyBg(){
   const layer = $('bgLayer'); if(!layer) return;
@@ -2012,9 +2055,10 @@ function init(){
     if(!f) return;
     try{
       const {img, url} = await loadImageFromFile(f);
-      pendingProfAvatar = drawScaled(img, 192, 0.85);
-      try{ URL.revokeObjectURL(url); }catch(e2){}
-      const pv = $('profAvatarPreview'); if(pv) pv.innerHTML = '<img src="' + pendingProfAvatar + '" alt="">';
+      openAvaCrop(img, url, dataUrl => {
+        pendingProfAvatar = dataUrl;
+        const pv = $('profAvatarPreview'); if(pv) pv.innerHTML = '<img src="' + pendingProfAvatar + '" alt="">';
+      });
     }catch(err){ $('profMsg').textContent = '画像を選べませんでした'; }
   };
   const sab = $('suAvatarBtn'); if(sab) sab.onclick = () => { const f = $('suAvatarFile'); if(f) f.click(); };
@@ -2024,9 +2068,10 @@ function init(){
     if(!f) return;
     try{
       const {img, url} = await loadImageFromFile(f);
-      pendingSuAvatar = drawScaled(img, 192, 0.85);
-      try{ URL.revokeObjectURL(url); }catch(e2){}
-      const pv = $('suAvatarPreview'); if(pv) pv.innerHTML = '<img src="' + pendingSuAvatar + '" alt="">';
+      openAvaCrop(img, url, dataUrl => {
+        pendingSuAvatar = dataUrl;
+        const pv = $('suAvatarPreview'); if(pv) pv.innerHTML = '<img src="' + pendingSuAvatar + '" alt="">';
+      });
     }catch(err){ $('suMsg').textContent = '画像を選べませんでした'; }
   };
   const psv = $('profSave');
@@ -2075,6 +2120,26 @@ function init(){
     bfr.addEventListener('pointerup', () => { drag = null; });
     bfr.addEventListener('pointercancel', () => { drag = null; });
   }
+  const aco = $('avaCropOk'); if(aco) aco.onclick = confirmAvaCrop;
+  const acc = $('avaCropCancel'); if(acc) acc.onclick = closeAvaCrop;
+  const acz = $('avaCropZoom');
+  if(acz) acz.addEventListener('input', () => {
+    const st = avaCropState; if(!st) return;
+    const oldSc = st.base * st.zoom;
+    const cx = (st.fw / 2 - st.x) / oldSc, cy = (st.fw / 2 - st.y) / oldSc;
+    st.zoom = parseFloat(acz.value) || 1;
+    const sc = st.base * st.zoom;
+    st.x = st.fw / 2 - cx * sc; st.y = st.fw / 2 - cy * sc;
+    applyAvaCropPos();
+  });
+  const afr = $('avaCropFrame');
+  if(afr){
+    let drag = null;
+    afr.addEventListener('pointerdown', e => { if(!avaCropState) return; drag = {x: e.clientX, y: e.clientY, ox: avaCropState.x, oy: avaCropState.y}; try{ afr.setPointerCapture(e.pointerId); }catch(err){} });
+    afr.addEventListener('pointermove', e => { if(!drag || !avaCropState) return; avaCropState.x = drag.ox + (e.clientX - drag.x); avaCropState.y = drag.oy + (e.clientY - drag.y); applyAvaCropPos(); });
+    afr.addEventListener('pointerup', () => { drag = null; });
+    afr.addEventListener('pointercancel', () => { drag = null; });
+  }
   const bpc = $('bgPhotoClear'); if(bpc) bpc.onclick = () => { S.bgImage = ''; saveLocal(); saveUserProfile(); applyBg(); showToast('背景をやめたよ'); };
   document.querySelectorAll('.theme-btn').forEach(b => b.addEventListener('click', () => {
     S.theme = b.dataset.themeValue || 'dark';
@@ -2088,8 +2153,7 @@ function init(){
     if(!f) return;
     try{
       const {img, url} = await loadImageFromFile(f);
-      const dataUrl = drawScaled(img, 192, 0.85);
-      try{ URL.revokeObjectURL(url); }catch(e2){}
+      openAvaCrop(img, url, async dataUrl => {
       S.avatar = dataUrl;
       S.members[S.uid] = Object.assign({}, (S.members || {})[S.uid] || {}, {avatar: dataUrl});
       saveLocal();
@@ -2097,6 +2161,7 @@ function init(){
       if(S.room) await pushFields({members: {[S.uid]: S.members[S.uid]}});
       refreshAvatars(); renderChat();
       showToast('アイコンを変更したよ');
+      });
     }catch(err){ showToast('変更できませんでした'); }
   };
   const gNote = $('googleAccountNote'), aForms = $('accountForms');

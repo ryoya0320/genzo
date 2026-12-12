@@ -610,3 +610,10 @@ button:active{transform:scale(.95)}
 .page.active{animation:pageIn .2s ease}
 @keyframes cardIn{from{transform:translateY(5px)}to{transform:none}}
 .card-in{animation:cardIn .26s cubic-bezier(.22,.9,.3,1) both;animation-delay:0s !important}
+
+/* アイコンの範囲選択 */
+#avaCrop{position:fixed;inset:0;z-index:130;background:rgba(0,0,0,.94);display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom))}
+#avaCrop.hidden{display:none}
+#avaCropFrame{position:relative;width:min(78vw,320px);aspect-ratio:1;margin:10px auto;overflow:hidden;border-radius:50%;background:#111;touch-action:none;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+#avaCropImg{position:absolute;max-width:none;-webkit-user-drag:none;user-select:none}
+#avaCrop input[type="range"]{width:100%}

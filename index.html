@@ -16,7 +16,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261211f">
+<link rel="stylesheet" href="style.css?v=20261212a">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -370,6 +370,16 @@
   <label class="fld bgcrop-zoom"><span>拡大・縮小</span><input id="bgCropZoom" type="range" min="1" max="3" step="0.01" value="1"></label>
   <p class="muted center">写真はドラッグで動かせます</p>
 </div>
+<div id="avaCrop" class="hidden">
+  <div class="bgcrop-bar">
+    <button id="avaCropCancel" class="secondary">キャンセル</button>
+    <span class="bgcrop-title">アイコンの範囲を選んでね</span>
+    <button id="avaCropOk" class="primary">決定</button>
+  </div>
+  <div id="avaCropFrame"><img id="avaCropImg" alt=""></div>
+  <label class="fld bgcrop-zoom"><span>拡大・縮小</span><input id="avaCropZoom" type="range" min="1" max="3" step="0.01" value="1"></label>
+  <p class="muted center">写真はドラッグで動かせます</p>
+</div>
 <div id="blockScreen" class="hidden"><div class="block-inner"><div style="font-size:52px">🎞</div><h2 id="blockTitle">メンテナンス中</h2><p id="blockMessage" class="muted"></p></div></div>
 <div id="lockScreen" class="hidden"><div class="lock-inner"><div style="font-size:44px">🎞</div><p class="lock-title">PINを入力してね</p><div class="lock-dots" id="lockDots"></div><p id="lockMsg" class="muted"></p><div class="lock-pad"><button type="button" class="lock-key" data-pin="1">1</button><button type="button" class="lock-key" data-pin="2">2</button><button type="button" class="lock-key" data-pin="3">3</button><button type="button" class="lock-key" data-pin="4">4</button><button type="button" class="lock-key" data-pin="5">5</button><button type="button" class="lock-key" data-pin="6">6</button><button type="button" class="lock-key" data-pin="7">7</button><button type="button" class="lock-key" data-pin="8">8</button><button type="button" class="lock-key" data-pin="9">9</button><span></span><button type="button" class="lock-key" data-pin="0">0</button><button type="button" class="lock-key" data-pin="del">⌫</button></div></div></div>
 <div id="printArea"></div>
@@ -378,6 +388,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261211f"></script>
+<script src="app.js?v=20261212a"></script>
 </body>
 </html>
