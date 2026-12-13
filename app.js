@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.0.9';
+const APP_VERSION = '1.1.0';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -27,7 +27,7 @@ function showToast(msg){
 
 /* ---------- 状態 ---------- */
 const LS_KEY = 'genzo_state_v1';
-let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'dark', bgImage:'', room:'', friendCode:'', coins:null, coinLog:[], items:[], frame:'', equipped:{frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}, lastBonus:'', coinGifts:{}, gifts:{}, entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
+let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'dark', bgImage:'', room:'', friendCode:'', coins:null, coinLog:[], items:[], frame:'', equipped:{frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}, lastBonus:'', coinGifts:{}, gifts:{}, roomMascot:null, entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
 function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
 function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', avatar:j.avatar||'', birth:j.birth||'', theme:j.theme||'dark', bgImage:j.bgImage||'', room:j.room||'', friendCode:j.friendCode||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}, reminders:j.reminders||{}, typing:j.typing||{}}; S = Object.assign(S, keep); } }catch(e){} }
 function myName(){ const m = S.members && S.members[S.uid]; return (m && m.name) || S.name || (S.email ? S.email.split('@')[0] : 'あなた'); }
@@ -72,9 +72,9 @@ function switchPage(name){
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
   document.querySelectorAll('.bottomnav button').forEach(b => b.classList.toggle('active', b.dataset.page === name || (name === 'chat' && b.dataset.page === 'talks') || (name === 'shop' && b.dataset.page === 'more')));
   document.querySelector('main').scrollTop = 0;
-  if(name === 'home'){ homeAnimPending = true; renderTimeline(); renderHomeRooms(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
+  if(name === 'home'){ homeAnimPending = true; renderTimeline(); renderHomeRooms(); renderHomeMascot(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
   if(name === 'cal'){ calAnimPending = true; renderCalendar(); renderHomeRooms(); renderCalTimeline(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
-  if(name === 'more'){ renderPinSettings(); renderCoinCard(); renderDressUp(); renderMemberMoney(); fetchMyRooms().then(() => { try{ renderRoomSettings(); }catch(e){} }); ensureFriendCode(); loadFriendsData(); }
+  if(name === 'more'){ renderPinSettings(); renderCoinCard(); renderDressUp(); renderMascot(); renderMemberMoney(); fetchMyRooms().then(() => { try{ renderRoomSettings(); }catch(e){} }); ensureFriendCode(); loadFriendsData(); }
   if(name === 'shop'){ shopAnimPending = true; renderShop(); }
   if(name === 'talks'){ talkAnimPending = true; renderTalkList(); fetchMyRooms().then(() => { try{ renderTalkList(); }catch(e){} }); loadFriendsData().then(() => { try{ renderTalkList(); }catch(e){} }); }
   document.body.classList.toggle('chat-full', name === 'chat');
@@ -443,6 +443,131 @@ function shopDemo(it){
   if(it.type === 'bg') return '<span class="shop-bg-demo bg-demo-' + esc(it.value) + '"></span>';
   if(it.type === 'theme') return '<span class="shop-theme-demo theme-demo-' + esc(it.value) + '"></span>';
   return '<span class="coin-demo-title">' + esc(it.value) + '</span>';
+}
+const MASCOTS = [
+  {id: 'dog', label: 'いぬ', body: '#e0aa6e', belly: '#f7e3c3', ear: '#b97f45'},
+  {id: 'cat', label: 'ねこ', body: '#f4f4f6', belly: '#ffffff', ear: '#f4b8c8'},
+  {id: 'rabbit', label: 'うさぎ', body: '#fbeef3', belly: '#ffffff', ear: '#f7a8c0'},
+  {id: 'bear', label: 'くま', body: '#b07a4e', belly: '#ecd3ae', ear: '#8a5a34'},
+  {id: 'panda', label: 'パンダ', body: '#ffffff', belly: '#ffffff', ear: '#333333'},
+  {id: 'fox', label: 'きつね', body: '#f08a3c', belly: '#fff3e6', ear: '#c25e1e'},
+  {id: 'penguin', label: 'ペンギン', body: '#46586e', belly: '#ffffff', ear: '#f5a623'},
+  {id: 'dragon', label: 'ドラゴン', body: '#84d18d', belly: '#eaffea', ear: '#4da85c'}
+];
+function mascotSvg(species){
+  const m = MASCOTS.find(x => x.id === species) || MASCOTS[0];
+  let ears = '', extra = '', tail = '';
+  if(species === 'dog'){
+    ears = '<ellipse cx="34" cy="40" rx="10" ry="20" fill="' + m.ear + '" transform="rotate(18 34 40)"/><ellipse cx="86" cy="40" rx="10" ry="20" fill="' + m.ear + '" transform="rotate(-18 86 40)"/>';
+    extra = '<ellipse cx="60" cy="52" rx="11" ry="8" fill="' + m.belly + '"/><ellipse cx="60" cy="48" rx="4.5" ry="3.5" fill="#4a2f22"/>';
+    tail = '<path class="mascot-tail" d="M92 84 Q108 78 106 62" stroke="' + m.ear + '" stroke-width="8" fill="none" stroke-linecap="round"/>';
+  }else if(species === 'cat'){
+    ears = '<path d="M38 26 L44 6 L56 20 Z" fill="' + m.body + '"/><path d="M82 26 L76 6 L64 20 Z" fill="' + m.body + '"/><path d="M42 22 L45 12 L52 19 Z" fill="' + m.ear + '"/><path d="M78 22 L75 12 L68 19 Z" fill="' + m.ear + '"/>';
+    extra = '<path d="M28 50 L40 52 M29 58 L40 56 M92 50 L80 52 M91 58 L80 56" stroke="#c9c9d1" stroke-width="1.8" stroke-linecap="round"/>';
+    tail = '<path class="mascot-tail" d="M92 86 Q110 82 108 58" stroke="' + m.body + '" stroke-width="7" fill="none" stroke-linecap="round"/>';
+  }else if(species === 'rabbit'){
+    ears = '<ellipse cx="46" cy="12" rx="8" ry="20" fill="' + m.body + '" transform="rotate(-8 46 12)"/><ellipse cx="74" cy="12" rx="8" ry="20" fill="' + m.body + '" transform="rotate(8 74 12)"/><ellipse cx="46" cy="14" rx="4" ry="13" fill="' + m.ear + '" transform="rotate(-8 46 14)"/><ellipse cx="74" cy="14" rx="4" ry="13" fill="' + m.ear + '" transform="rotate(8 74 14)"/>';
+    extra = '<path d="M56 52 Q60 55 64 52" stroke="#e58aa8" stroke-width="2.2" fill="none" stroke-linecap="round"/>';
+  }else if(species === 'bear' || species === 'panda'){
+    ears = '<circle cx="38" cy="22" r="11" fill="' + m.ear + '"/><circle cx="82" cy="22" r="11" fill="' + m.ear + '"/><circle cx="38" cy="22" r="5.5" fill="' + m.belly + '"/><circle cx="82" cy="22" r="5.5" fill="' + m.belly + '"/>';
+    if(species === 'panda') extra = '<ellipse cx="48" cy="42" rx="8" ry="10" fill="#333" transform="rotate(-18 48 42)"/><ellipse cx="72" cy="42" rx="8" ry="10" fill="#333" transform="rotate(18 72 42)"/>';
+    else extra = '<ellipse cx="60" cy="52" rx="11" ry="8" fill="' + m.belly + '"/><ellipse cx="60" cy="48" rx="4.5" ry="3.5" fill="#4a2f22"/>';
+  }else if(species === 'fox'){
+    ears = '<path d="M36 28 L40 4 L56 20 Z" fill="' + m.body + '"/><path d="M84 28 L80 4 L64 20 Z" fill="' + m.body + '"/><path d="M41 22 L43 11 L52 19 Z" fill="' + m.ear + '"/><path d="M79 22 L77 11 L68 19 Z" fill="' + m.ear + '"/>';
+    extra = '<path d="M38 52 Q60 74 82 52 Q74 66 60 66 Q46 66 38 52Z" fill="' + m.belly + '"/><ellipse cx="60" cy="54" rx="4" ry="3" fill="#4a2f22"/>';
+    tail = '<path class="mascot-tail" d="M90 88 Q112 84 108 56 Q100 74 90 76Z" fill="' + m.body + '"/><path d="M108 56 Q104 68 98 72 Q106 70 108 56Z" fill="' + m.belly + '"/>';
+  }else if(species === 'penguin'){
+    extra = '<path d="M52 50 L68 50 L60 58 Z" fill="' + m.ear + '"/>';
+  }else if(species === 'dragon'){
+    ears = '<path d="M42 22 Q36 6 46 2 Q50 12 50 20Z" fill="#f7e3a1"/><path d="M78 22 Q84 6 74 2 Q70 12 70 20Z" fill="#f7e3a1"/>';
+    extra = '<path class="mascot-wing" d="M30 62 Q8 52 14 34 Q28 44 34 52Z" fill="' + m.ear + '" opacity=".85"/><path class="mascot-wing-r" d="M90 62 Q112 52 106 34 Q92 44 86 52Z" fill="' + m.ear + '" opacity=".85"/><path d="M48 84 Q60 88 72 84 M48 92 Q60 96 72 92" stroke="' + m.ear + '" stroke-width="2" fill="none" opacity=".6"/>';
+    tail = '<path class="mascot-tail" d="M92 88 Q110 90 112 74 L104 78 L110 68 Q98 70 92 78Z" fill="' + m.ear + '"/>';
+  }
+  const eyeFill = species === 'panda' ? '#ffffff' : '#33302e';
+  return '<svg class="mascot-svg" viewBox="0 0 120 118" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+    tail + ears +
+    '<ellipse cx="42" cy="104" rx="11" ry="6" fill="' + m.ear + '"/><ellipse cx="78" cy="104" rx="11" ry="6" fill="' + m.ear + '"/>' +
+    '<ellipse cx="60" cy="76" rx="33" ry="29" fill="' + m.body + '"/>' +
+    '<ellipse cx="60" cy="82" rx="20" ry="19" fill="' + m.belly + '"/>' +
+    '<ellipse class="mascot-arm-l" cx="28" cy="74" rx="8" ry="14" fill="' + m.body + '" transform="rotate(24 28 74)"/>' +
+    '<ellipse class="mascot-arm-r" cx="92" cy="70" rx="8" ry="14" fill="' + m.body + '" transform="rotate(-32 92 70)"/>' +
+    '<circle cx="60" cy="42" r="27" fill="' + m.body + '"/>' +
+    extra +
+    '<g class="mascot-eye"><circle cx="49" cy="42" r="3.6" fill="' + eyeFill + '"/><circle cx="50.2" cy="40.6" r="1.2" fill="#fff"/></g>' +
+    '<g class="mascot-eye"><circle cx="71" cy="42" r="3.6" fill="' + eyeFill + '"/><circle cx="72.2" cy="40.6" r="1.2" fill="#fff"/></g>' +
+    '<ellipse cx="40" cy="52" rx="6" ry="3.6" fill="#ffb7c5" opacity=".85"/><ellipse cx="80" cy="52" rx="6" ry="3.6" fill="#ffb7c5" opacity=".85"/>' +
+    (species === 'penguin' || species === 'dog' || species === 'bear' || species === 'fox' ? '' : '<path d="M55 51 Q60 55 65 51" stroke="#8a5a44" stroke-width="2.2" fill="none" stroke-linecap="round"/>') +
+    '</svg>';
+}
+const MASCOT_FOODS = [
+  {id: 'snack', emoji: '🍪', label: 'おやつ', price: 100, hunger: 20, exp: 10},
+  {id: 'meal', emoji: '🍚', label: 'ごはん', price: 300, hunger: 55, exp: 35},
+  {id: 'feast', emoji: '🍖', label: 'ごちそう', price: 800, hunger: 100, exp: 100}
+];
+function mascotLevel(m){ return Math.floor(Math.sqrt(((m && m.exp) || 0) / 100)) + 1; }
+function mascotHunger(m){
+  if(!m) return 0;
+  const hours = (Date.now() - (m.lastFed || Date.now())) / 3600000;
+  return Math.max(0, Math.min(100, Math.round((typeof m.hunger === 'number' ? m.hunger : 80) - hours * 4)));
+}
+async function saveMascot(){
+  if(!db || !S.room || !S.roomMascot) return;
+  try{ await roomRef().set({mascot: S.roomMascot}, {merge: true}); }catch(e){}
+}
+function mascotMood(m){ const h = mascotHunger(m); return h >= 60 ? '😊 ごきげん' : h >= 30 ? '😐 ふつう' : '😢 おなかすいた…'; }
+function renderHomeMascot(){
+  const box = $('homeMascot'); if(!box) return;
+  if(!S.roomMascot){
+    box.innerHTML = '<button class="home-pet-card" id="homeMascotBtn"><span class="home-mascot-mini">' + mascotSvg('cat') + '</span><span class="home-pet-main"><b>部屋のマスコットを迎えよう</b><br><span class="muted">タップして選ぶ</span></span></button>';
+  }else{
+    const hunger = mascotHunger(S.roomMascot);
+    box.innerHTML = '<div class="mascot-stage" id="homeMascotStage"><div class="mascot-walker">' + mascotSvg(S.roomMascot.species) + '<span class="pet-shadow"></span></div>' +
+      '<div class="mascot-info"><b>' + esc(S.roomMascot.name || 'マスコット') + '</b>　Lv.' + mascotLevel(S.roomMascot) + '　<span class="muted">' + mascotMood(S.roomMascot) + '</span>' +
+      '<span class="pet-bar home-pet-bar"><span class="pet-bar-fill" style="width:' + hunger + '%"></span></span></div></div>';
+  }
+  const b = $('homeMascotBtn'); if(b) b.onclick = () => switchPage('more');
+  const st = $('homeMascotStage'); if(st) st.onclick = () => switchPage('more');
+}
+function renderMascot(){
+  const box = $('mascotBox'); if(!box) return;
+  if(!S.room){ box.innerHTML = '<p class="muted">部屋に入ると、部屋で1匹マスコットを育てられるよ</p>'; return; }
+  if(!S.roomMascot){
+    box.innerHTML = '<p class="muted">この部屋のマスコットを選んでね（みんなで1匹を育てるよ）</p><div class="mascot-pick-grid">' +
+      MASCOTS.map(m => '<button class="mascot-pick" data-mascot-pick="' + m.id + '">' + mascotSvg(m.id) + '<span>' + m.label + '</span></button>').join('') + '</div>';
+    box.querySelectorAll('[data-mascot-pick]').forEach(b => b.onclick = () => {
+      S.roomMascot = {species: b.dataset.mascotPick, name: '', hunger: 80, exp: 0, lastFed: Date.now()};
+      saveMascot(); renderMascot(); renderHomeMascot(); showToast('マスコットを迎えたよ');
+    });
+    return;
+  }
+  const hunger = mascotHunger(S.roomMascot);
+  box.innerHTML =
+    '<div class="mascot-stage big"><div class="mascot-walker">' + mascotSvg(S.roomMascot.species) + '<span class="pet-shadow"></span></div></div>' +
+    '<p class="pet-name-line"><b>' + esc(S.roomMascot.name || '名前なし') + '</b>　Lv.' + mascotLevel(S.roomMascot) + '　<span class="muted">' + mascotMood(S.roomMascot) + '</span></p>' +
+    (S.roomMascot.lastFedBy ? '<p class="muted" style="text-align:center;margin:0 0 8px">最後に餌をあげたのは ' + esc(S.roomMascot.lastFedBy) + '</p>' : '') +
+    '<div class="pet-bar-label">おなか ' + hunger + '%</div><div class="pet-bar"><div class="pet-bar-fill" style="width:' + hunger + '%"></div></div>' +
+    '<label class="fld"><span>マスコットの名前</span><input id="mascotName" type="text" maxlength="12" value="' + esc(S.roomMascot.name || '') + '" placeholder="名前を付けてね"></label>' +
+    '<button id="mascotNameSave" class="secondary">名前を保存</button>' +
+    '<h5 class="coin-shop-h">🍽 餌を買ってあげる</h5><div class="dress-row">' +
+    MASCOT_FOODS.map(f => '<button class="dress-chip" data-mascot-feed="' + f.id + '"><span>' + f.emoji + ' ' + f.label + '</span><span class="muted">' + fmtYen(f.price) + '円</span></button>').join('') + '</div>' +
+    '<h5 class="coin-shop-h">🔄 マスコットを変える</h5><div class="mascot-pick-grid">' +
+    MASCOTS.map(m => '<button class="mascot-pick' + (S.roomMascot.species === m.id ? ' sel' : '') + '" data-mascot-change="' + m.id + '">' + mascotSvg(m.id) + '<span>' + m.label + '</span></button>').join('') + '</div>';
+  const ns = $('mascotNameSave');
+  if(ns) ns.onclick = () => { S.roomMascot.name = ($('mascotName').value || '').trim(); saveMascot(); renderMascot(); renderHomeMascot(); showToast('名前を保存したよ'); };
+  box.querySelectorAll('[data-mascot-feed]').forEach(b => b.onclick = () => {
+    const f = MASCOT_FOODS.find(x => x.id === b.dataset.mascotFeed); if(!f) return;
+    if((S.coins || 0) < f.price){ showToast('コインが足りないよ'); return; }
+    S.roomMascot.hunger = Math.min(100, mascotHunger(S.roomMascot) + f.hunger);
+    S.roomMascot.exp = (S.roomMascot.exp || 0) + f.exp;
+    S.roomMascot.lastFed = Date.now(); S.roomMascot.lastFedBy = myName();
+    addCoins(-f.price, 'マスコットの' + f.label, false);
+    saveMascot(); renderMascot(); renderHomeMascot();
+    showToast(f.emoji + ' よろこんでる！');
+  });
+  box.querySelectorAll('[data-mascot-change]').forEach(b => b.onclick = () => {
+    S.roomMascot.species = b.dataset.mascotChange;
+    saveMascot(); renderMascot(); renderHomeMascot(); showToast('マスコットを変えたよ');
+  });
 }
 let dressOpen = {};
 function renderDressUp(){
@@ -963,6 +1088,7 @@ function applyRemoteRoom(d){
   if(d.typing && typeof d.typing === 'object'){ S.typing = syncMapAuthoritative(S.typing, d.typing); renderTyping(); }
   if(d.coinGifts && typeof d.coinGifts === 'object'){ S.coinGifts = d.coinGifts; renderCoinCard(); }
   if(d.gifts && typeof d.gifts === 'object'){ S.gifts = d.gifts; renderCoinCard(); }
+  if('mascot' in d){ S.roomMascot = (d.mascot && typeof d.mascot === 'object') ? d.mascot : null; try{ renderHomeMascot(); renderMascot(); }catch(e){} }
   saveLocal();
   renderHeader();
   refreshAvatars();
