@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-13-diary87';
+const APP_VERSION = '2026-12-13-diary88';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -382,6 +382,7 @@ function addCoins(amount, label, toast){
   S.coins += amount;
   S.coinLog = [{label: label, amount: amount, ts: Date.now()}].concat(S.coinLog || []).slice(0, 30);
   saveCoins(); renderCoinCard();
+  ['coinBalance', 'shopBalance'].forEach(id => { const el = $(id); if(el){ el.classList.remove('coin-pop'); void el.offsetWidth; el.classList.add('coin-pop'); } });
   if(toast) showToast('🪙 ' + label + ' +' + fmtYen(amount) + '円（残高 ' + fmtYen(S.coins) + '円）');
 }
 function renderCoinCard(){
@@ -456,7 +457,7 @@ function renderShop(){
       else if(equipped) btn = type === 'theme' ? '<button class="small secondary shop-buy" disabled>使用中</button>' : '<button class="small secondary shop-buy" data-item-off="' + type + '">外す</button>';
       else if(owned) btn = '<button class="small secondary shop-buy" data-item-on="' + esc(it.id) + '">付ける</button>';
       else btn = '<button class="small shop-buy" data-item-buy="' + esc(it.id) + '">' + fmtYen(it.price) + '円</button>';
-      return '<div class="shop-item">' + shopDemo(it) + '<div class="shop-item-name">' + esc(it.name) + (equipped ? ' <span class="pill">装備中</span>' : owned && type !== 'gift' ? ' <span class="pill">所有</span>' : '') + '</div>' + btn + '</div>';
+      return '<div class="shop-item" style="animation-delay:' + Math.min(600, items.indexOf(it) * 40) + 'ms">' + shopDemo(it) + '<div class="shop-item-name">' + esc(it.name) + (equipped ? ' <span class="pill">装備中</span>' : owned && type !== 'gift' ? ' <span class="pill">所有</span>' : '') + '</div>' + btn + '</div>';
     }).join('') + '</div>';
   }).join('');
   const gs = $('giftTo');
@@ -500,6 +501,7 @@ function renderShop(){
   });
 }
 function runGacha(times){
+  document.querySelectorAll('.gacha-btns button').forEach(b => { b.classList.remove('gacha-shake'); void b.offsetWidth; b.classList.add('gacha-shake'); });
   const cost = times === 10 ? 2700 : 300;
   if((S.coins || 0) < cost){ showToast('コインが足りないよ'); return; }
   const pool = shopCatalog().filter(it => it.type !== 'gift' && (S.items || []).indexOf(it.id) < 0);
@@ -525,8 +527,8 @@ function runGacha(times){
   addCoins(-cost + coinBack, 'ガチャ' + (times === 10 ? '10連' : ''), false);
   saveCoins(); renderShop(); renderCoinCard();
   const box = $('gachaResult');
-  if(box) box.innerHTML = '<div class="gacha-results">' + results.map(r =>
-    '<div class="gacha-result">' + (r.rare ? '<span class="gacha-rare">' + r.rare + '</span> ' : '') + esc(r.label) + '</div>').join('') + '</div>';
+  if(box) box.innerHTML = '<div class="gacha-results">' + results.map((r, i) =>
+    '<div class="gacha-result" style="animation-delay:' + (i * 180) + 'ms">' + (r.rare ? '<span class="gacha-rare">' + r.rare + '</span> ' : '') + esc(r.label) + '</div>').join('') + '</div>';
   showToast('🎰 ガチャ結果が出たよ');
 }
 async function saveUserProfile(){

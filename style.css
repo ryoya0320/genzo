@@ -685,3 +685,26 @@ button:active{transform:scale(.95)}
 html[data-theme="sunset"]{--bg:#1d0f14;--surface:#2b1620;--surface2:#3a1e2b;--surface3:#4a2738;--text:#ffe9ec;--muted:#d8a7b4;--border:#552f42;--navbg:rgba(29,15,20,.92);--ava:#4a2738}
 html[data-theme="forest"]{--bg:#0c1710;--surface:#14231a;--surface2:#1b2f23;--surface3:#243d2e;--text:#e6f4ea;--muted:#9fc4ab;--border:#2c4a38;--navbg:rgba(12,23,16,.92);--ava:#243d2e}
 html[data-theme="galaxy"]{--bg:#0a0a1f;--surface:#141433;--surface2:#1d1d47;--surface3:#28285e;--text:#eceaff;--muted:#a5a3d8;--border:#34347a;--navbg:rgba(10,10,31,.92);--ava:#28285e}
+
+/* diary88 motion */
+.shop-item{animation:shopPop .45s cubic-bezier(.2,1.4,.4,1) both;transition:transform .15s}
+.shop-item:active{transform:scale(.96)}
+@keyframes shopPop{from{opacity:0;transform:translateY(16px) scale(.92)}to{opacity:1;transform:none}}
+.shop-gift-emoji{display:inline-block;animation:giftFloat 2.2s ease-in-out infinite}
+@keyframes giftFloat{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-6px) rotate(4deg)}}
+.gacha-result{animation:gachaFlip .55s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes gachaFlip{from{opacity:0;transform:rotateX(90deg) scale(.8)}to{opacity:1;transform:none}}
+.gacha-shake{animation:gachaShake .5s ease-in-out}
+@keyframes gachaShake{0%,100%{transform:none}20%{transform:translateX(-4px) rotate(-1.5deg)}40%{transform:translateX(4px) rotate(1.5deg)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+.coin-pop{display:inline-block;animation:coinPop .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes coinPop{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
+#page-shop.active .card{animation:shopPageIn .35s ease both}
+@keyframes shopPageIn{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+.coin-h{animation:headSlide .4s ease both}
+@keyframes headSlide{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+.bottomnav button{transition:transform .15s}
+.bottomnav button:active{transform:scale(.88)}
+.entry-card,.talk-row,.home-room-card{transition:transform .15s}
+.entry-card:active,.talk-row:active,.home-room-card:active{transform:scale(.975)}
+.theme-btn{transition:transform .15s}
+.theme-btn:active{transform:scale(.93)}
