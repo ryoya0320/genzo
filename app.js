@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.2.10';
+const APP_VERSION = '1.3.0';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -27,7 +27,7 @@ function showToast(msg){
 
 /* ---------- 状態 ---------- */
 const LS_KEY = 'genzo_state_v1';
-let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'dark', bgImage:'', room:'', friendCode:'', coins:null, coinLog:[], items:[], frame:'', equipped:{frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}, lastBonus:'', coinGifts:{}, gifts:{}, dailyQ:null, loginBonus:null, entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
+let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'dark', bgImage:'', room:'', friendCode:'', coins:null, coinLog:[], items:[], frame:'', equipped:{frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}, lastBonus:'', coinGifts:{}, gifts:{}, dailyQ:null, qState:null, walletLog:[], loginBonus:null, entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
 function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
 function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', avatar:j.avatar||'', birth:j.birth||'', theme:j.theme||'dark', bgImage:j.bgImage||'', room:j.room||'', friendCode:j.friendCode||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}, reminders:j.reminders||{}, typing:j.typing||{}}; S = Object.assign(S, keep); } }catch(e){} }
 function myName(){ const m = S.members && S.members[S.uid]; return (m && m.name) || S.name || (S.email ? S.email.split('@')[0] : 'あなた'); }
@@ -165,7 +165,7 @@ function nextMainRoom(excludeCode){
 }
 function activateRoom(code){
   stopSync();
-  S.room = code; S.entries = []; S.members = {}; S.pushSubs = {}; S.lastRead = {}; S.typing = {}; S.reminders = {}; S.dailyQ = null; S.coinGifts = {}; S.gifts = {}; chatMessages = [];
+  S.room = code; S.entries = []; S.members = {}; S.pushSubs = {}; S.lastRead = {}; S.typing = {}; S.reminders = {}; S.dailyQ = null; S.qState = null; S.walletLog = []; S.coinGifts = {}; S.gifts = {}; chatMessages = [];
   skipKickCheckUntil = Date.now() + 20000;
   saveLocal();
   enterMain();
@@ -382,12 +382,34 @@ function applyEquipped(){
 function fmtYen(n){ return (n || 0).toLocaleString('ja-JP'); }
 async function saveCoins(){
   if(!db || !S.uid) return;
-  try{ await db.collection('users').doc(S.uid).set({coins: S.coins || 0, coinLog: (S.coinLog || []).slice(0, 30), items: S.items || [], frame: S.frame || '', equipped: S.equipped || {}, lastBonus: S.lastBonus || ''}, {merge: true}); }catch(e){}
+  try{ await db.collection('users').doc(S.uid).set({coinLog: (S.coinLog || []).slice(0, 30), items: S.items || [], frame: S.frame || '', equipped: S.equipped || {}, lastBonus: S.lastBonus || ''}, {merge: true}); }catch(e){}
+}
+let walletEnsuring = false;
+async function ensureWallet(){
+  if(!db || !S.room || walletEnsuring) return;
+  walletEnsuring = true;
+  try{
+    const ref = roomRef();
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      const d = snap.exists ? (snap.data() || {}) : {};
+      if(!d.wallet || typeof d.wallet.coins !== 'number'){
+        tx.set(ref, {wallet: {coins: (typeof S.coins === 'number' ? S.coins : 0), log: []}}, {merge: true});
+      }
+    });
+  }catch(e){}
+  walletEnsuring = false;
 }
 function addCoins(amount, label, toast){
   if(S.coins === null) S.coins = 0;
   S.coins += amount;
-  S.coinLog = [{label: label, amount: amount, ts: Date.now()}].concat(S.coinLog || []).slice(0, 30);
+  const entry = {label: label, amount: amount, by: myName(), ts: Date.now()};
+  S.walletLog = [entry].concat(S.walletLog || []).slice(0, 60);
+  S.coinLog = [entry].concat(S.coinLog || []).slice(0, 30);
+  if(db && S.room && amount !== 0){
+    const upd = {'wallet.coins': firebase.firestore.FieldValue.increment(amount), 'wallet.log': firebase.firestore.FieldValue.arrayUnion(entry)};
+    roomRef().update(upd).catch(() => { ensureWallet().then(() => roomRef().update(upd).catch(() => {})); });
+  }
   saveCoins(); renderCoinCard(); try{ touchMember(true); }catch(e){}
   ['coinBalance', 'shopBalance', 'topCoin'].forEach(id => { const el = $(id); if(el){ el.classList.remove('coin-pop'); void el.offsetWidth; el.classList.add('coin-pop'); } });
   if(toast) showToast('🪙 ' + label + ' +' + fmtYen(amount) + '円（残高 ' + fmtYen(S.coins) + '円）');
@@ -428,8 +450,9 @@ function renderCoinCard(){
     });
   }
   const log = $('coinLog');
-  if(log) log.innerHTML = (S.coinLog || []).length ? S.coinLog.map(l =>
-    '<div class="coin-log-row"><span>' + esc(l.label) + '</span><span class="' + (l.amount >= 0 ? 'coin-plus' : 'coin-minus') + '">' + (l.amount >= 0 ? '+' : '') + fmtYen(l.amount) + '円</span></div>'
+  const hist = (S.walletLog && S.walletLog.length) ? S.walletLog : (S.coinLog || []);
+  if(log) log.innerHTML = hist.length ? hist.slice(0, 30).map(l =>
+    '<div class="coin-log-row"><span>' + esc(l.label) + (l.by ? ' <span class="muted">（' + esc(l.by) + '）</span>' : '') + '<br><span class="muted" style="font-size:11px">' + esc(new Date(l.ts || 0).toLocaleString('ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})) + '</span></span><span class="' + (l.amount >= 0 ? 'coin-plus' : 'coin-minus') + '">' + (l.amount >= 0 ? '+' : '') + fmtYen(l.amount) + '円</span></div>'
   ).join('') : '<p class="muted">まだ履歴はないよ</p>';
   applyEquipped();
 }
@@ -512,39 +535,81 @@ function questionFor(dateKey){
   let h = 0; for(const c of dateKey) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return DAILY_QUESTIONS[h % DAILY_QUESTIONS.length];
 }
+function questionIndexFor(dateKey){
+  let h = 0; for(const c of dateKey) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return h % DAILY_QUESTIONS.length;
+}
+function allAnswered(q){
+  const members = Object.keys(S.members || {});
+  if(!members.length || !q) return false;
+  return members.every(u => q.answers && q.answers[u]);
+}
+let questionEnsuring = false;
+async function ensureQuestion(){
+  if(!db || !S.room || questionEnsuring) return;
+  const today = todayKey();
+  if(!S.qState){
+    questionEnsuring = true;
+    try{
+      const ref = roomRef();
+      await db.runTransaction(async tx => {
+        const snap = await tx.get(ref);
+        const d = snap.exists ? (snap.data() || {}) : {};
+        if(!d.qState){
+          const migrate = (d.dailyQ && d.dailyQ.date === today && d.dailyQ.answers) ? d.dailyQ.answers : {};
+          tx.set(ref, {qState: {idx: questionIndexFor(today), started: today, answers: migrate}}, {merge: true});
+        }
+      });
+    }catch(e){}
+    questionEnsuring = false;
+    return;
+  }
+  if(allAnswered(S.qState) && S.qState.started < today){
+    const next = {idx: (S.qState.idx + 1) % DAILY_QUESTIONS.length, started: today, answers: {}};
+    S.qState = next;
+    try{ await roomRef().set({qState: next}, {merge: true}); }catch(e){}
+    renderHomeDaily();
+  }
+}
+function currentQuestionText(){
+  const idx = S.qState ? S.qState.idx : questionIndexFor(todayKey());
+  return DAILY_QUESTIONS[idx % DAILY_QUESTIONS.length];
+}
 function renderHomeDaily(){
   const box = $('homeDaily'); if(!box) return;
   if(!S.room){ box.innerHTML = ''; return; }
-  const today = todayKey();
-  const q = (S.dailyQ && S.dailyQ.date === today) ? S.dailyQ : null;
+  const q = S.qState;
   const answers = (q && q.answers) || {};
   const mine = !!answers[S.uid];
-  const others = Object.keys(answers).filter(u => u !== S.uid).length;
-  const state = mine ? (others ? '💕 みんなの回答が見れるよ' : '⏳ 相手の回答待ち…') : '💌 今日の質問が届いたよ';
+  const done = allAnswered(q);
+  const state = done ? '💕 みんな回答済み！次の質問は明日' : mine ? '⏳ 相手の回答待ち…' : '💌 質問に答えてね（答えるまで次に進まないよ）';
   box.innerHTML = '<button class="home-pet-card" id="homeDailyBtn"><span class="home-daily-ic">💌</span><span class="home-pet-main"><b>今日の質問</b><br><span class="muted">' + state + '</span></span><span class="muted">›</span></button>';
   const b = $('homeDailyBtn'); if(b) b.onclick = () => openQuestion();
 }
 let qMood = '💗';
 async function openQuestion(){
-  const today = todayKey();
   if(S.room && db){
     try{
       const snap = await roomRef().get();
       const d = snap.exists ? (snap.data() || {}) : {};
-      S.dailyQ = (d.dailyQ && typeof d.dailyQ === 'object') ? d.dailyQ : null;
+      S.qState = (d.qState && typeof d.qState === 'object') ? d.qState : S.qState;
+      if(d.wallet && typeof d.wallet.coins === 'number') S.coins = d.wallet.coins;
     }catch(e){}
   }
-  const q = (S.dailyQ && S.dailyQ.date === today) ? S.dailyQ : {date: today, answers: {}};
+  await ensureQuestion();
+  const q = S.qState || {idx: questionIndexFor(todayKey()), started: todayKey(), answers: {}};
   const answers = q.answers || {};
-  $('qText').textContent = questionFor(today);
-  const qt = document.querySelector('#questionModal h3'); if(qt) qt.textContent = '💌 今日の質問' + (diaryRooms().length > 1 ? '（' + talkRoomTitle(myRooms.find(r => r.code === S.room) || {}) + '）' : '');
+  $('qText').textContent = currentQuestionText();
+  const qt = document.querySelector('#questionModal h3'); if(qt) qt.textContent = '💌 今日の質問';
   const body = $('qBody');
   const memberName = (uid) => { const m = (S.members || {})[uid]; return uid === S.uid ? myName() : ((m && m.name) || '相手'); };
   if(answers[S.uid]){
     const rows = Object.keys(answers).map(uid =>
       '<div class="q-answer"><b>' + esc(answers[uid].mood || '💗') + ' ' + esc(memberName(uid)) + '</b><p>' + esc(answers[uid].text) + '</p></div>').join('');
-    const waiting = Object.keys(S.members || {}).filter(u => u !== S.uid && !answers[u]).length;
-    body.innerHTML = rows + (waiting ? '<p class="muted">相手はまだ答えていないよ。答えたらここに見えるようになるね</p>' : '');
+    const waiting = Object.keys(S.members || {}).filter(u => !answers[u]).length;
+    body.innerHTML = rows + (waiting
+      ? '<p class="muted">相手はまだ答えていないよ。みんなが答えるまで次の質問には進まないよ</p>'
+      : '<p class="muted">みんな回答済み！次の質問は明日届くよ</p>');
   }else{
     const moods = ['💗','😊','🥰','😴','🤔','😆','🥺','🔥'];
     body.innerHTML =
@@ -552,22 +617,21 @@ async function openQuestion(){
       moods.map(m => '<button class="dress-chip q-mood' + (m === qMood ? ' sel' : '') + '" data-qmood="' + m + '">' + m + '</button>').join('') + '</div>' +
       '<label class="fld"><span>回答</span><textarea id="qInput" rows="3" maxlength="200" placeholder="ここに書いてね"></textarea></label>' +
       '<button id="qSubmit" class="primary" style="width:100%">回答する（+30円）</button>' +
-      '<p class="muted">みんなが答えるまで、お互いの回答は見えないよ</p>';
+      '<p class="muted">みんなが答えるまで、お互いの回答は見えないし、次の質問にも進まないよ</p>';
     body.querySelectorAll('[data-qmood]').forEach(b => b.onclick = () => { qMood = b.dataset.qmood; openQuestion(); });
     $('qSubmit').onclick = async () => {
       const text = ($('qInput').value || '').trim();
       if(!text){ showToast('回答を書いてね'); return; }
       const myAnswer = {text: text, mood: qMood, ts: Date.now()};
-      const next = {date: today, answers: Object.assign({}, answers)};
-      next.answers[S.uid] = myAnswer;
-      S.dailyQ = next;
+      if(!S.qState) S.qState = q;
+      S.qState.answers = Object.assign({}, S.qState.answers || {});
+      S.qState.answers[S.uid] = myAnswer;
       try{
         const upd = {};
-        upd['dailyQ.date'] = today;
-        upd['dailyQ.answers.' + S.uid] = myAnswer;
+        upd['qState.answers.' + S.uid] = myAnswer;
         await roomRef().update(upd);
       }catch(e){
-        try{ await roomRef().set({dailyQ: next}, {merge: true}); }catch(e2){}
+        try{ await roomRef().set({qState: S.qState}, {merge: true}); }catch(e2){}
       }
       addCoins(30, '今日の質問に回答', false);
       try{ sendPushToOthers(myName(), '💌 今日の質問に答えたよ'); }catch(e){}
@@ -662,12 +726,7 @@ function renderFontBtns(){
 }
 function renderMemberMoney(){
   const box = $('memberMoney'); if(!box) return;
-  const ms = Object.entries(S.members || {});
-  if(!ms.length){ box.innerHTML = ''; return; }
-  box.innerHTML = '<h4 class="coin-h">💰 メンバーの残高</h4>' + ms.map(([u, m]) => {
-    const bal = u === S.uid ? (S.coins || 0) : (m && typeof m.coins === 'number' ? m.coins : null);
-    return '<div class="member-money-row"><span class="set-ava sm">' + userAvaHtml(m && m.avatar, m && m.name) + '</span><span class="mm-name">' + esc((m && m.name) || 'メンバー') + '</span><b>' + (bal === null ? '—' : fmtYen(bal) + '円') + '</b></div>';
-  }).join('');
+  box.innerHTML = '<h4 class="coin-h">💰 ふたりの残高（共有）</h4><div class="member-money-row"><span class="mm-name">みんなで使えるお金</span><b>' + fmtYen(S.coins || 0) + '円</b></div>';
 }
 let dressOpen = {};
 function renderDressUp(){
@@ -1201,7 +1260,16 @@ function applyRemoteRoom(d){
   if(d.typing && typeof d.typing === 'object'){ S.typing = syncMapAuthoritative(S.typing, d.typing); renderTyping(); }
   if(d.coinGifts && typeof d.coinGifts === 'object'){ S.coinGifts = d.coinGifts; renderCoinCard(); }
   if(d.gifts && typeof d.gifts === 'object'){ S.gifts = d.gifts; renderCoinCard(); }
-  if('dailyQ' in d){ S.dailyQ = (d.dailyQ && typeof d.dailyQ === 'object') ? d.dailyQ : null; try{ renderHomeDaily(); }catch(e){} }
+  if('dailyQ' in d){ S.dailyQ = (d.dailyQ && typeof d.dailyQ === 'object') ? d.dailyQ : null; }
+  if('qState' in d){ S.qState = (d.qState && typeof d.qState === 'object') ? d.qState : null; }
+  try{ ensureQuestion(); renderHomeDaily(); }catch(e){}
+  if(d.wallet && typeof d.wallet.coins === 'number'){
+    S.coins = d.wallet.coins;
+    S.walletLog = Array.isArray(d.wallet.log) ? d.wallet.log : [];
+    renderCoinCard();
+  }else if(S.room && db){
+    ensureWallet();
+  }
   saveLocal();
   renderHeader();
   refreshAvatars();
