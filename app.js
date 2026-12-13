@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.0.6';
+const APP_VERSION = '1.0.7';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -27,7 +27,7 @@ function showToast(msg){
 
 /* ---------- 状態 ---------- */
 const LS_KEY = 'genzo_state_v1';
-let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'dark', bgImage:'', room:'', friendCode:'', coins:null, coinLog:[], items:[], frame:'', equipped:{frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}, lastBonus:'', coinGifts:{}, gifts:{}, pet:null, entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
+let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'dark', bgImage:'', room:'', friendCode:'', coins:null, coinLog:[], items:[], frame:'', equipped:{frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}, lastBonus:'', coinGifts:{}, gifts:{}, pet:null, roomPet:null, entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
 function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
 function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', avatar:j.avatar||'', birth:j.birth||'', theme:j.theme||'dark', bgImage:j.bgImage||'', room:j.room||'', friendCode:j.friendCode||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}, reminders:j.reminders||{}, typing:j.typing||{}}; S = Object.assign(S, keep); } }catch(e){} }
 function myName(){ const m = S.members && S.members[S.uid]; return (m && m.name) || S.name || (S.email ? S.email.split('@')[0] : 'あなた'); }
@@ -463,49 +463,58 @@ function petHunger(pet){
   return Math.max(0, Math.min(100, Math.round((typeof pet.hunger === 'number' ? pet.hunger : 80) - hours * 4)));
 }
 async function savePet(){
-  if(!db || !S.uid) return;
-  try{ await db.collection('users').doc(S.uid).set({pet: S.pet}, {merge: true}); }catch(e){}
-  try{ touchMember(true); }catch(e){}
+  if(!db || !S.room || !S.roomPet) return;
+  try{ await roomRef().set({pet: S.roomPet}, {merge: true}); }catch(e){}
+}
+let petMigratedFor = '';
+function ensureRoomPet(){
+  if(S.roomPet || !S.room || !S.pet || petMigratedFor === S.room) return;
+  petMigratedFor = S.room;
+  S.roomPet = Object.assign({}, S.pet);
+  savePet();
 }
 function renderPet(){
   const box = $('petBox'); if(!box) return;
-  if(!S.pet){
-    box.innerHTML = '<p class="muted">ペットを選んでね（あとから変えられるよ）</p><div class="dress-row">' +
+  ensureRoomPet();
+  if(!S.room){ box.innerHTML = '<p class="muted">部屋に入ると、部屋で1匹ペットを飼えるよ</p>'; return; }
+  if(!S.roomPet){
+    box.innerHTML = '<p class="muted">この部屋のペットを選んでね（みんなで1匹を育てるよ。あとから変えられる）</p><div class="dress-row">' +
       PET_SPECIES.map(p => '<button class="dress-chip" data-pet-pick="' + p.id + '"><span class="pet-pick-emoji">' + p.emoji + '</span><span>' + p.label + '</span></button>').join('') + '</div>';
     box.querySelectorAll('[data-pet-pick]').forEach(b => b.onclick = () => {
-      S.pet = {species: b.dataset.petPick, name: '', hunger: 80, exp: 0, lastFed: Date.now()};
-      savePet(); renderPet(); showToast(petEmoji(S.pet.species) + ' ペットを迎えたよ');
+      S.roomPet = {species: b.dataset.petPick, name: '', hunger: 80, exp: 0, lastFed: Date.now()};
+      savePet(); renderPet(); renderHomePet(); showToast(petEmoji(S.roomPet.species) + ' 部屋にペットを迎えたよ');
     });
     return;
   }
-  const hunger = petHunger(S.pet);
-  const level = petLevel(S.pet);
+  const hunger = petHunger(S.roomPet);
+  const level = petLevel(S.roomPet);
   const mood = hunger >= 60 ? '😊 ごきげん' : hunger >= 30 ? '😐 ふつう' : '😢 おなかすいた…';
   box.innerHTML =
-    '<div class="pet-stage"><span class="pet-emoji pet-anim-' + esc(S.pet.species) + '" style="font-size:' + (56 + Math.min(30, level * 3)) + 'px">' + petEmoji(S.pet.species) + '</span></div>' +
-    '<p class="pet-name-line"><b>' + esc(S.pet.name || '名前なし') + '</b>　Lv.' + level + '　<span class="muted">' + mood + '</span></p>' +
+    '<div class="pet-stage3d"><div class="pet-walker"><span class="pet-emoji3d"><span class="pet-species pet-anim-' + esc(S.roomPet.species) + '" style="font-size:' + (72 + Math.min(36, level * 4)) + 'px">' + petEmoji(S.roomPet.species) + '</span></span><span class="pet-shadow"></span></div></div>' +
+    '<p class="pet-name-line"><b>' + esc(S.roomPet.name || '名前なし') + '</b>　Lv.' + level + '　<span class="muted">' + mood + '</span></p>' +
+    (S.roomPet.lastFedBy ? '<p class="muted" style="text-align:center;margin:0 0 8px">最後に餌をあげたのは ' + esc(S.roomPet.lastFedBy) + '</p>' : '') +
     '<div class="pet-bar-label">おなか ' + hunger + '%</div><div class="pet-bar"><div class="pet-bar-fill" style="width:' + hunger + '%"></div></div>' +
-    '<label class="fld"><span>ペットの名前</span><input id="petName" type="text" maxlength="12" value="' + esc(S.pet.name || '') + '" placeholder="名前を付けてね"></label>' +
+    '<label class="fld"><span>ペットの名前</span><input id="petName" type="text" maxlength="12" value="' + esc(S.roomPet.name || '') + '" placeholder="名前を付けてね"></label>' +
     '<button id="petNameSave" class="secondary">名前を保存</button>' +
     '<h5 class="coin-shop-h">🍽 餌を買ってあげる</h5><div class="dress-row">' +
     PET_FOODS.map(f => '<button class="dress-chip" data-pet-feed="' + f.id + '"><span>' + f.emoji + ' ' + f.label + '</span><span class="muted">' + fmtYen(f.price) + '円</span></button>').join('') + '</div>' +
     '<h5 class="coin-shop-h">🔄 ペットを変える</h5><div class="dress-row">' +
-    PET_SPECIES.map(p => '<button class="dress-chip' + (S.pet.species === p.id ? ' sel' : '') + '" data-pet-change="' + p.id + '"><span class="pet-pick-emoji">' + p.emoji + '</span><span>' + p.label + '</span></button>').join('') + '</div>';
+    PET_SPECIES.map(p => '<button class="dress-chip' + (S.roomPet.species === p.id ? ' sel' : '') + '" data-pet-change="' + p.id + '"><span class="pet-pick-emoji">' + p.emoji + '</span><span>' + p.label + '</span></button>').join('') + '</div>';
   const ns = $('petNameSave');
-  if(ns) ns.onclick = () => { S.pet.name = ($('petName').value || '').trim(); savePet(); renderPet(); showToast('名前を保存したよ'); };
+  if(ns) ns.onclick = () => { S.roomPet.name = ($('petName').value || '').trim(); savePet(); renderPet(); showToast('名前を保存したよ'); };
   box.querySelectorAll('[data-pet-feed]').forEach(b => b.onclick = () => {
     const f = PET_FOODS.find(x => x.id === b.dataset.petFeed); if(!f) return;
     if((S.coins || 0) < f.price){ showToast('コインが足りないよ'); return; }
-    S.pet.hunger = Math.min(100, petHunger(S.pet) + f.hunger);
-    S.pet.exp = (S.pet.exp || 0) + f.exp;
-    S.pet.lastFed = Date.now();
+    S.roomPet.hunger = Math.min(100, petHunger(S.roomPet) + f.hunger);
+    S.roomPet.exp = (S.roomPet.exp || 0) + f.exp;
+    S.roomPet.lastFed = Date.now(); S.roomPet.lastFedBy = myName();
     addCoins(-f.price, 'ペットの' + f.label, false);
-    savePet(); renderPet();
-    showToast(petEmoji(S.pet.species) + ' ' + f.emoji + ' よろこんでる！');
+    savePet(); renderPet(); renderHomePet();
+    showToast(petEmoji(S.roomPet.species) + ' ' + f.emoji + ' よろこんでる！');
   });
   box.querySelectorAll('[data-pet-change]').forEach(b => b.onclick = () => {
-    S.pet.species = b.dataset.petChange;
-    savePet(); renderPet(); showToast(petEmoji(S.pet.species) + ' に変えたよ');
+    S.roomPet.species = b.dataset.petChange;
+    savePet(); renderPet(); showToast(petEmoji(S.roomPet.species) + ' に変えたよ');
   });
 }
 function renderMemberMoney(){
@@ -515,7 +524,7 @@ function renderMemberMoney(){
   box.innerHTML = uids.map(u => {
     const m = S.members[u] || {};
     const coins = u === S.uid ? S.coins : m.coins;
-    const pet = u === S.uid ? (S.pet ? {species: S.pet.species, name: S.pet.name, level: petLevel(S.pet)} : null) : m.pet;
+    const pet = null;
     return '<div class="room-item"><div class="chat-ava sm' + (m.frame ? ' ' + esc(m.frame) : '') + '">' + userAvaHtml(m.avatar, m.name) + '</div>' +
       '<div class="room-item-main"><b>' + esc(m.name || 'メンバー') + '</b>' + (u === S.uid ? '（自分）' : '') +
       '<br><span class="muted">🪙 ' + (typeof coins === 'number' ? fmtYen(coins) + '円' : '—') +
@@ -1042,6 +1051,7 @@ function applyRemoteRoom(d){
   if(d.typing && typeof d.typing === 'object'){ S.typing = syncMapAuthoritative(S.typing, d.typing); renderTyping(); }
   if(d.coinGifts && typeof d.coinGifts === 'object'){ S.coinGifts = d.coinGifts; renderCoinCard(); }
   if(d.gifts && typeof d.gifts === 'object'){ S.gifts = d.gifts; renderCoinCard(); }
+  if('pet' in d){ S.roomPet = (d.pet && typeof d.pet === 'object') ? d.pet : null; try{ renderHomePet(); renderPet(); }catch(e){} }
   saveLocal();
   renderHeader();
   refreshAvatars();
@@ -2040,17 +2050,19 @@ function renderCalTimeline(){
 }
 function renderHomePet(){
   const box = $('homePet'); if(!box) return;
-  if(!S.pet){
-    box.innerHTML = '<button class="home-pet-card" id="homePetBtn"><span class="home-pet-emoji">🐾</span><span class="home-pet-main"><b>ペットを迎えよう</b><br><span class="muted">タップして選ぶ</span></span></button>';
+  ensureRoomPet();
+  if(!S.roomPet){
+    box.innerHTML = '<button class="home-pet-card" id="homePetBtn"><span class="home-pet-emoji">🐾</span><span class="home-pet-main"><b>部屋のペットを迎えよう</b><br><span class="muted">タップして選ぶ</span></span></button>';
   }else{
-    const hunger = petHunger(S.pet);
+    const hunger = petHunger(S.roomPet);
     const mood = hunger >= 60 ? '😊 ごきげん' : hunger >= 30 ? '😐 ふつう' : '😢 おなかすいた…';
     box.innerHTML = '<button class="home-pet-card" id="homePetBtn">' +
-      '<span class="home-pet-emoji pet-anim-' + esc(S.pet.species) + '">' + petEmoji(S.pet.species) + '</span>' +
-      '<span class="home-pet-main"><b>' + esc(S.pet.name || 'ペット') + '</b>　Lv.' + petLevel(S.pet) + '　<span class="muted">' + mood + '</span>' +
-      '<span class="pet-bar home-pet-bar"><span class="pet-bar-fill" style="width:' + hunger + '%"></span></span></span></button>';
+      '<span class="home-pet-main"><b>' + esc(S.roomPet.name || 'ペット') + '</b>　Lv.' + petLevel(S.roomPet) + '　<span class="muted">' + mood + '</span>' +
+      '<span class="pet-bar home-pet-bar"><span class="pet-bar-fill" style="width:' + hunger + '%"></span></span></span></button>' +
+      '<div class="pet-stage3d home" id="homePetStage"><div class="pet-walker"><span class="pet-emoji3d"><span class="pet-species pet-anim-' + esc(S.roomPet.species) + '">' + petEmoji(S.roomPet.species) + '</span></span><span class="pet-shadow"></span></div></div>';
   }
   const b = $('homePetBtn'); if(b) b.onclick = () => switchPage('more');
+  const st = $('homePetStage'); if(st) st.onclick = () => switchPage('more');
 }
 async function onNewEntry(){
   await fetchMyRooms();

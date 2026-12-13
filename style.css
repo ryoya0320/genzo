@@ -810,3 +810,22 @@ html[data-theme="neon"]{--bg:#0d0221;--surface:#1a0b38;--surface2:#25124d;--surf
 @keyframes petPenguin{0%,100%{transform:rotate(-9deg) translateX(-3px)}50%{transform:rotate(9deg) translateX(3px)}}
 .pet-anim-dragon{animation:petDragon 2s ease-in-out infinite}
 @keyframes petDragon{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-14px) scale(1.07) rotate(-3deg)}}
+
+/* 1.0.7 room pet 3d stage */
+.pet-stage3d{position:relative;height:150px;border-radius:20px;overflow:hidden;margin:6px 0 10px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--accent,#ff5f9e) 14%,var(--surface2)) 0%,var(--surface2) 62%,color-mix(in srgb,#22c55e 26%,var(--surface2)) 62.5%,color-mix(in srgb,#22c55e 40%,var(--surface2)) 100%);
+  perspective:600px}
+.pet-stage3d.home{height:128px;margin:-4px 0 12px;cursor:pointer}
+.pet-walker{position:absolute;bottom:16px;left:6%;animation:petWalk 9s ease-in-out infinite alternate;transform-style:preserve-3d}
+@keyframes petWalk{0%{left:6%}45%{left:44%}55%{left:50%}100%{left:74%}}
+.pet-emoji3d{display:inline-block;line-height:1.1;font-size:84px;
+  filter:drop-shadow(0 10px 8px rgba(0,0,0,.35));
+  animation:petTurn 4.5s ease-in-out infinite}
+.pet-stage3d.home .pet-emoji3d{font-size:72px}
+@keyframes petTurn{0%,100%{transform:rotateY(-24deg)}50%{transform:rotateY(24deg)}}
+.pet-shadow{display:block;width:72px;height:14px;margin:2px auto 0;border-radius:50%;
+  background:radial-gradient(ellipse at center,rgba(0,0,0,.4),transparent 70%);
+  animation:petShadow 1.6s ease-in-out infinite}
+@keyframes petShadow{0%,100%{transform:scaleX(1);opacity:.85}50%{transform:scaleX(.72);opacity:.55}}
+
+.pet-species{display:inline-block;line-height:1.1}
