@@ -712,3 +712,11 @@ html[data-theme="galaxy"]{--bg:#0a0a1f;--surface:#141433;--surface2:#1d1d47;--su
 /* diary89 top coin */
 .top-coin{display:inline-flex;align-items:center;gap:2px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:800;min-width:76px;justify-content:center;transition:transform .15s}
 .top-coin:active{transform:scale(.92)}
+
+/* diary90 purchase flash fix */
+.shop-item{animation:none}
+#shopList.anim .shop-item{animation:shopPop .45s cubic-bezier(.2,1.4,.4,1) both}
+#shopList .coin-h{animation:none}
+#shopList.anim .coin-h{animation:headSlide .4s ease both}
+.shop-item-name .pill{white-space:nowrap}
+#toast{top:calc(64px + env(safe-area-inset-top))}

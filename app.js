@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-13-diary89';
+const APP_VERSION = '2026-12-13-diary90';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -75,7 +75,7 @@ function switchPage(name){
   if(name === 'home'){ homeAnimPending = true; renderTimeline(); renderHomeRooms(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
   if(name === 'cal'){ calAnimPending = true; renderCalendar(); }
   if(name === 'more'){ renderPinSettings(); renderCoinCard(); fetchMyRooms().then(() => { try{ renderRoomSettings(); }catch(e){} }); ensureFriendCode(); loadFriendsData(); }
-  if(name === 'shop'){ renderShop(); }
+  if(name === 'shop'){ shopAnimPending = true; renderShop(); }
   if(name === 'talks'){ talkAnimPending = true; renderTalkList(); fetchMyRooms().then(() => { try{ renderTalkList(); }catch(e){} }); loadFriendsData().then(() => { try{ renderTalkList(); }catch(e){} }); }
   document.body.classList.toggle('chat-full', name === 'chat');
   if(name === 'chat'){ renderChat(); scrollChatBottom(); markChatRead(); setOtherInputsDisabled(true); renderTyping(); if(typingTimer) clearInterval(typingTimer); typingTimer = setInterval(renderTyping, 2000); }
@@ -436,6 +436,7 @@ function shopDemo(it){
   if(it.type === 'theme') return '<span class="shop-theme-demo theme-demo-' + esc(it.value) + '"></span>';
   return '<span class="coin-demo-title">' + esc(it.value) + '</span>';
 }
+let shopAnimPending = false;
 function renderShop(){
   const bal = $('shopBalance'); if(!bal) return;
   bal.textContent = S.coins === null ? '—' : fmtYen(S.coins);
@@ -445,6 +446,7 @@ function renderShop(){
     giftSel.innerHTML = others.length ? others.map(u => '<option value="' + esc(u) + '">' + esc((S.members[u] && S.members[u].name) || 'メンバー') + '</option>').join('') : '<option value="">（部屋に他のメンバーがいない）</option>';
   }
   const box = $('shopList'); if(!box) return;
+  box.classList.toggle('anim', shopAnimPending); shopAnimPending = false;
   const catalog = shopCatalog();
   box.innerHTML = Object.keys(SHOP_TYPES).map(type => {
     const items = catalog.filter(it => it.type === type);
