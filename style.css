@@ -1004,3 +1004,11 @@ main{padding-bottom:34px}
 .gacha-btns button{color:var(--text);font-weight:800}
 .theme-btn{white-space:nowrap}
 #page-editor{padding-bottom:90px}
+
+/* 1.3.2 shop overflow fix */
+.shop-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.shop-item{min-width:0;overflow:hidden}
+.coin-demo-title,.coin-demo-bubble{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.shop-item-name{word-break:break-all}
+#shopCatTabs button{border:none;border-bottom:2px solid transparent;background:none}
+#shopCatTabs button.active{border-bottom:2px solid var(--text)}
