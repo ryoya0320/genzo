@@ -799,3 +799,21 @@ if(shopResetBtn) shopResetBtn.onclick = async () => {
     showToast('初期商品に戻しました');
   }catch(e){ $('shopMsg').textContent = 'できませんでした'; }
 };
+
+/* admin auto-update */
+(function(){
+  const cur = (document.querySelector('script[src*="admin.js"]') || {}).src || '';
+  const m = cur.match(/v=([^&]+)/);
+  const myVer = m ? m[1] : '';
+  async function check(){
+    try{
+      const res = await fetch('admin.html?check=' + Date.now(), {cache: 'no-store'});
+      const text = await res.text();
+      const mm = text.match(/admin\.js\?v=([^"']+)/);
+      if(mm && myVer && mm[1] !== myVer){ location.replace('admin.html?v=' + mm[1]); }
+    }catch(e){}
+  }
+  setTimeout(check, 3000);
+  setInterval(check, 30000);
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) check(); });
+})();
