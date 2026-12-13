@@ -1015,3 +1015,8 @@ main{padding-bottom:34px}
 
 body[data-font="kosugi"],body[data-font="kosugi"] button,body[data-font="kosugi"] input,body[data-font="kosugi"] textarea{font-family:'Kosugi Maru',sans-serif}
 body[data-font="rounded"],body[data-font="rounded"] button,body[data-font="rounded"] input,body[data-font="rounded"] textarea{font-family:'M PLUS Rounded 1c',sans-serif}
+
+body[data-font="hachi"],body[data-font="hachi"] button,body[data-font="hachi"] input,body[data-font="hachi"] textarea{font-family:'Hachi Maru Pop',sans-serif}
+body[data-font="mochi"],body[data-font="mochi"] button,body[data-font="mochi"] input,body[data-font="mochi"] textarea{font-family:'Mochiy Pop One',sans-serif}
+body[data-font="yomogi"],body[data-font="yomogi"] button,body[data-font="yomogi"] input,body[data-font="yomogi"] textarea{font-family:'Yomogi',sans-serif}
+body[data-font="dot"],body[data-font="dot"] button,body[data-font="dot"] input,body[data-font="dot"] textarea{font-family:'DotGothic16',sans-serif}
