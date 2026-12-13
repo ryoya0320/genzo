@@ -728,3 +728,10 @@ html[data-theme="galaxy"]{--bg:#0a0a1f;--surface:#141433;--surface2:#1d1d47;--su
 .dress-chip.sel{border-color:var(--accent,#ff5f9e);background:var(--surface3)}
 .dress-chip .coin-frame-demo{width:26px;height:26px;font-size:14px}
 .dress-chip .coin-demo-bubble{padding:3px 9px;font-size:12px}
+
+/* 1.0.1 shop category tabs */
+.shop-cat-tabs{display:flex;gap:7px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
+.shop-cat-tabs::-webkit-scrollbar{display:none}
+.shop-cat-tabs button{flex:none;background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:8px 15px;font-size:13px;font-weight:700;transition:transform .15s}
+.shop-cat-tabs button:active{transform:scale(.93)}
+.shop-cat-tabs button.active{background:var(--accent,#ff5f9e);color:#fff;border-color:transparent}

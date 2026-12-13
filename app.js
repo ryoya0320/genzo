@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -467,6 +467,7 @@ function renderDressUp(){
   });
 }
 let shopAnimPending = false;
+let shopCat = 'all';
 function renderShop(){
   const bal = $('shopBalance'); if(!bal) return;
   bal.textContent = S.coins === null ? '—' : fmtYen(S.coins);
@@ -477,8 +478,15 @@ function renderShop(){
   }
   const box = $('shopList'); if(!box) return;
   box.classList.toggle('anim', shopAnimPending); shopAnimPending = false;
+  const tabs = $('shopCatTabs');
+  if(tabs){
+    const labels = {all: '全部', frame: '🖼 フレーム', nameColor: '🎨 名前カラー', bubble: '💬 吹き出し', title: '🏅 称号', gift: '🎁 プレゼント', theme: '🌈 テーマ'};
+    tabs.innerHTML = ['all'].concat(Object.keys(SHOP_TYPES)).map(t =>
+      '<button data-shop-cat="' + t + '"' + (shopCat === t ? ' class="active"' : '') + '>' + labels[t] + '</button>').join('');
+    tabs.querySelectorAll('[data-shop-cat]').forEach(b => b.onclick = () => { shopCat = b.dataset.shopCat; renderShop(); });
+  }
   const catalog = shopCatalog();
-  box.innerHTML = Object.keys(SHOP_TYPES).map(type => {
+  box.innerHTML = Object.keys(SHOP_TYPES).filter(type => shopCat === 'all' || shopCat === type).map(type => {
     const items = catalog.filter(it => it.type === type);
     if(!items.length) return '';
     const giftHead = type === 'gift' ? '<label class="fld"><span>送る相手</span><select id="giftTo"></select></label>' : '';
