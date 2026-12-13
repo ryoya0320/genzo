@@ -1012,3 +1012,6 @@ main{padding-bottom:34px}
 .shop-item-name{word-break:break-all}
 #shopCatTabs button{border:none;border-bottom:2px solid transparent;background:none}
 #shopCatTabs button.active{border-bottom:2px solid var(--text)}
+
+body[data-font="kosugi"],body[data-font="kosugi"] button,body[data-font="kosugi"] input,body[data-font="kosugi"] textarea{font-family:'Kosugi Maru',sans-serif}
+body[data-font="rounded"],body[data-font="rounded"] button,body[data-font="rounded"] input,body[data-font="rounded"] textarea{font-family:'M PLUS Rounded 1c',sans-serif}

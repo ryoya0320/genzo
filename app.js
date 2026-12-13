@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.3.3';
+const APP_VERSION = '1.3.4';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -706,7 +706,9 @@ const FONTS = [
   {id: 'maru', label: 'まるゴシック'},
   {id: 'mincho', label: '明朝'},
   {id: 'tegaki', label: '手書き風'},
-  {id: 'pop', label: 'ポップ'}
+  {id: 'pop', label: 'ポップ'},
+  {id: 'kosugi', label: 'てがき丸'},
+  {id: 'rounded', label: 'まる2'}
 ];
 try{ const savedFont = localStorage.getItem('film_font'); if(savedFont) document.body.dataset.font = savedFont; }catch(e){}
 function applyFont(id){
