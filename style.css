@@ -778,3 +778,12 @@ html[data-theme="neon"]{--bg:#0d0221;--surface:#1a0b38;--surface2:#25124d;--surf
 .pet-bar{height:12px;border-radius:999px;background:var(--surface3);overflow:hidden;margin-bottom:12px}
 .pet-bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#22c55e);transition:width .5s ease}
 .pet-pick-emoji{font-size:20px}
+
+/* 1.0.5 bg pattern on layer */
+#bgLayer[data-pattern]{background-repeat:repeat;background-position:0 0}
+#bgLayer[data-pattern="dots"]{background-image:radial-gradient(color-mix(in srgb,var(--muted) 45%,transparent) 2px,transparent 2.4px);background-size:22px 22px}
+#bgLayer[data-pattern="stripes"]{background-image:repeating-linear-gradient(45deg,transparent 0 14px,color-mix(in srgb,var(--muted) 20%,transparent) 14px 28px);background-size:auto}
+#bgLayer[data-pattern="checker"]{background-image:repeating-conic-gradient(color-mix(in srgb,var(--muted) 16%,transparent) 0% 25%,transparent 0% 50%);background-size:36px 36px}
+#bgLayer[data-pattern="hearts"]{background-image:radial-gradient(circle at 30% 35%,rgba(255,143,171,.5) 5px,transparent 6px),radial-gradient(circle at 70% 70%,rgba(255,183,197,.45) 5px,transparent 6px);background-size:52px 52px}
+#bgLayer[data-pattern="waves"]{background-image:repeating-radial-gradient(circle at 0 50%,transparent 0 18px,color-mix(in srgb,var(--muted) 24%,transparent) 18px 21px);background-size:56px 56px}
+#bgLayer[data-pattern="stars"]{background-color:#0a0a1f;background-image:radial-gradient(rgba(255,255,255,.95) 1.2px,transparent 1.7px),radial-gradient(rgba(196,181,253,.85) 1.2px,transparent 1.7px);background-size:42px 42px,64px 64px;background-position:0 0,21px 32px}

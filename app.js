@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.0.4';
+const APP_VERSION = '1.0.5';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -370,7 +370,9 @@ function applyEquipped(){
   const bub = equippedValue('bubble');
   if(bub) document.body.dataset.bubble = bub; else delete document.body.dataset.bubble;
   const bgp = equippedValue('bg');
-  if(bgp) document.body.dataset.bgpattern = bgp; else delete document.body.dataset.bgpattern;
+  const layer = $('bgLayer');
+  if(layer){ if(bgp) layer.dataset.pattern = bgp; else delete layer.dataset.pattern; }
+  try{ applyBg(); }catch(e){}
   const pv = $('profAvatarPreview');
   if(pv) pv.className = 'chat-ava lg' + (equippedValue('frame') ? ' ' + equippedValue('frame') : '');
   const mv = $('myAvatarPreview');
@@ -803,7 +805,7 @@ function applyBg(){
     document.documentElement.setAttribute('data-bgimg', '1');
   }else{
     layer.style.backgroundImage = '';
-    layer.style.display = 'none';
+    layer.style.display = layer.dataset.pattern ? 'block' : 'none';
     document.documentElement.removeAttribute('data-bgimg');
   }
   const st = $('bgPhotoState'); if(st) st.textContent = S.bgImage ? '背景：写真を設定中' : '背景：写真なし';
