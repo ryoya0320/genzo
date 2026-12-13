@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-13-diary85';
+const APP_VERSION = '2026-12-13-diary86';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -27,7 +27,7 @@ function showToast(msg){
 
 /* ---------- 状態 ---------- */
 const LS_KEY = 'genzo_state_v1';
-let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'dark', bgImage:'', room:'', friendCode:'', coins:null, coinLog:[], items:[], frame:'', equipped:{frame:'',nameColor:'',bubble:'',title:''}, lastBonus:'', coinGifts:{}, entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
+let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'dark', bgImage:'', room:'', friendCode:'', coins:null, coinLog:[], items:[], frame:'', equipped:{frame:'',nameColor:'',bubble:'',title:''}, lastBonus:'', coinGifts:{}, gifts:{}, entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
 function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
 function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', avatar:j.avatar||'', birth:j.birth||'', theme:j.theme||'dark', bgImage:j.bgImage||'', room:j.room||'', friendCode:j.friendCode||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}, reminders:j.reminders||{}, typing:j.typing||{}}; S = Object.assign(S, keep); } }catch(e){} }
 function myName(){ const m = S.members && S.members[S.uid]; return (m && m.name) || S.name || (S.email ? S.email.split('@')[0] : 'あなた'); }
@@ -75,6 +75,7 @@ function switchPage(name){
   if(name === 'home'){ homeAnimPending = true; renderTimeline(); renderHomeRooms(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
   if(name === 'cal'){ calAnimPending = true; renderCalendar(); }
   if(name === 'more'){ renderPinSettings(); renderCoinCard(); fetchMyRooms().then(() => { try{ renderRoomSettings(); }catch(e){} }); ensureFriendCode(); loadFriendsData(); }
+  if(name === 'shop'){ renderShop(); }
   if(name === 'talks'){ talkAnimPending = true; renderTalkList(); fetchMyRooms().then(() => { try{ renderTalkList(); }catch(e){} }); loadFriendsData().then(() => { try{ renderTalkList(); }catch(e){} }); }
   document.body.classList.toggle('chat-full', name === 'chat');
   if(name === 'chat'){ renderChat(); scrollChatBottom(); markChatRead(); setOtherInputsDisabled(true); renderTyping(); if(typingTimer) clearInterval(typingTimer); typingTimer = setInterval(renderTyping, 2000); }
@@ -360,8 +361,8 @@ async function rejectRoomInvite(id){
 
 let coinSettings = {diary: 100, login: 50, welcome: 1000, comment: 10};
 let shopItemsRemote = null;
-const DEFAULT_SHOP = [{"id": "frame-pink", "name": "ピンクフレーム", "price": 300, "type": "frame", "value": "frame-pink", "enabled": true}, {"id": "frame-blue", "name": "ブルーフレーム", "price": 300, "type": "frame", "value": "frame-blue", "enabled": true}, {"id": "frame-green", "name": "グリーンフレーム", "price": 300, "type": "frame", "value": "frame-green", "enabled": true}, {"id": "frame-purple", "name": "パープルフレーム", "price": 400, "type": "frame", "value": "frame-purple", "enabled": true}, {"id": "frame-gold", "name": "ゴールドフレーム", "price": 500, "type": "frame", "value": "frame-gold", "enabled": true}, {"id": "frame-sakura", "name": "さくらフレーム", "price": 600, "type": "frame", "value": "frame-sakura", "enabled": true}, {"id": "frame-neon", "name": "ネオンフレーム", "price": 800, "type": "frame", "value": "frame-neon", "enabled": true}, {"id": "frame-rainbow", "name": "レインボーフレーム", "price": 1000, "type": "frame", "value": "frame-rainbow", "enabled": true}, {"id": "nc-pink", "name": "名前カラー・ピンク", "price": 300, "type": "nameColor", "value": "#ff5f9e", "enabled": true}, {"id": "nc-blue", "name": "名前カラー・ブルー", "price": 300, "type": "nameColor", "value": "#4da3ff", "enabled": true}, {"id": "nc-green", "name": "名前カラー・グリーン", "price": 300, "type": "nameColor", "value": "#2e9e5b", "enabled": true}, {"id": "nc-purple", "name": "名前カラー・パープル", "price": 400, "type": "nameColor", "value": "#8b5cf6", "enabled": true}, {"id": "nc-red", "name": "名前カラー・レッド", "price": 400, "type": "nameColor", "value": "#e5484d", "enabled": true}, {"id": "nc-gold", "name": "名前カラー・ゴールド", "price": 800, "type": "nameColor", "value": "#d4a017", "enabled": true}, {"id": "bub-ocean", "name": "吹き出し・オーシャン", "price": 500, "type": "bubble", "value": "ocean", "enabled": true}, {"id": "bub-sunset", "name": "吹き出し・サンセット", "price": 500, "type": "bubble", "value": "sunset", "enabled": true}, {"id": "bub-mint", "name": "吹き出し・ミント", "price": 500, "type": "bubble", "value": "mint", "enabled": true}, {"id": "bub-sakura", "name": "吹き出し・さくら", "price": 600, "type": "bubble", "value": "sakura", "enabled": true}, {"id": "bub-black", "name": "吹き出し・ブラック", "price": 800, "type": "bubble", "value": "black", "enabled": true}, {"id": "bub-gold", "name": "吹き出し・ゴールド", "price": 1000, "type": "bubble", "value": "gold", "enabled": true}, {"id": "title-cat", "name": "称号・🐱 猫マスター", "price": 500, "type": "title", "value": "🐱 猫マスター", "enabled": true}, {"id": "title-star", "name": "称号・⭐ スター", "price": 800, "type": "title", "value": "⭐ スター", "enabled": true}, {"id": "title-flame", "name": "称号・🔥 炎の使い手", "price": 1000, "type": "title", "value": "🔥 炎の使い手", "enabled": true}, {"id": "title-moon", "name": "称号・🌙 夜の住人", "price": 1000, "type": "title", "value": "🌙 夜の住人", "enabled": true}, {"id": "title-sakura", "name": "称号・🌸 桜の精", "price": 1500, "type": "title", "value": "🌸 桜の精", "enabled": true}, {"id": "title-diamond", "name": "称号・💎 ダイヤモンド", "price": 2000, "type": "title", "value": "💎 ダイヤモンド", "enabled": true}, {"id": "title-king", "name": "称号・👑 王様", "price": 3000, "type": "title", "value": "👑 王様", "enabled": true}];
-const SHOP_TYPES = {frame: '🖼 アイコンフレーム', nameColor: '🎨 名前カラー', bubble: '💬 吹き出し', title: '🏅 称号'};
+const DEFAULT_SHOP = [{"id": "frame-pink", "name": "ピンクフレーム", "price": 300, "type": "frame", "value": "frame-pink", "enabled": true}, {"id": "frame-blue", "name": "ブルーフレーム", "price": 300, "type": "frame", "value": "frame-blue", "enabled": true}, {"id": "frame-green", "name": "グリーンフレーム", "price": 300, "type": "frame", "value": "frame-green", "enabled": true}, {"id": "frame-purple", "name": "パープルフレーム", "price": 400, "type": "frame", "value": "frame-purple", "enabled": true}, {"id": "frame-gold", "name": "ゴールドフレーム", "price": 500, "type": "frame", "value": "frame-gold", "enabled": true}, {"id": "frame-sakura", "name": "さくらフレーム", "price": 600, "type": "frame", "value": "frame-sakura", "enabled": true}, {"id": "frame-neon", "name": "ネオンフレーム", "price": 800, "type": "frame", "value": "frame-neon", "enabled": true}, {"id": "frame-rainbow", "name": "レインボーフレーム", "price": 1000, "type": "frame", "value": "frame-rainbow", "enabled": true}, {"id": "nc-pink", "name": "名前カラー・ピンク", "price": 300, "type": "nameColor", "value": "#ff5f9e", "enabled": true}, {"id": "nc-blue", "name": "名前カラー・ブルー", "price": 300, "type": "nameColor", "value": "#4da3ff", "enabled": true}, {"id": "nc-green", "name": "名前カラー・グリーン", "price": 300, "type": "nameColor", "value": "#2e9e5b", "enabled": true}, {"id": "nc-purple", "name": "名前カラー・パープル", "price": 400, "type": "nameColor", "value": "#8b5cf6", "enabled": true}, {"id": "nc-red", "name": "名前カラー・レッド", "price": 400, "type": "nameColor", "value": "#e5484d", "enabled": true}, {"id": "nc-gold", "name": "名前カラー・ゴールド", "price": 800, "type": "nameColor", "value": "#d4a017", "enabled": true}, {"id": "bub-ocean", "name": "吹き出し・オーシャン", "price": 500, "type": "bubble", "value": "ocean", "enabled": true}, {"id": "bub-sunset", "name": "吹き出し・サンセット", "price": 500, "type": "bubble", "value": "sunset", "enabled": true}, {"id": "bub-mint", "name": "吹き出し・ミント", "price": 500, "type": "bubble", "value": "mint", "enabled": true}, {"id": "bub-sakura", "name": "吹き出し・さくら", "price": 600, "type": "bubble", "value": "sakura", "enabled": true}, {"id": "bub-black", "name": "吹き出し・ブラック", "price": 800, "type": "bubble", "value": "black", "enabled": true}, {"id": "bub-gold", "name": "吹き出し・ゴールド", "price": 1000, "type": "bubble", "value": "gold", "enabled": true}, {"id": "title-cat", "name": "称号・🐱 猫マスター", "price": 500, "type": "title", "value": "🐱 猫マスター", "enabled": true}, {"id": "title-star", "name": "称号・⭐ スター", "price": 800, "type": "title", "value": "⭐ スター", "enabled": true}, {"id": "title-flame", "name": "称号・🔥 炎の使い手", "price": 1000, "type": "title", "value": "🔥 炎の使い手", "enabled": true}, {"id": "title-moon", "name": "称号・🌙 夜の住人", "price": 1000, "type": "title", "value": "🌙 夜の住人", "enabled": true}, {"id": "title-sakura", "name": "称号・🌸 桜の精", "price": 1500, "type": "title", "value": "🌸 桜の精", "enabled": true}, {"id": "title-diamond", "name": "称号・💎 ダイヤモンド", "price": 2000, "type": "title", "value": "💎 ダイヤモンド", "enabled": true}, {"id": "title-king", "name": "称号・👑 王様", "price": 3000, "type": "title", "value": "👑 王様", "enabled": true}, {"id": "frame-heart", "name": "ハートフレーム", "price": 900, "type": "frame", "value": "frame-heart", "enabled": true}, {"id": "frame-ice", "name": "アイスフレーム", "price": 900, "type": "frame", "value": "frame-ice", "enabled": true}, {"id": "frame-fire", "name": "炎フレーム", "price": 1200, "type": "frame", "value": "frame-fire", "enabled": true}, {"id": "frame-thunder", "name": "雷フレーム", "price": 1200, "type": "frame", "value": "frame-thunder", "enabled": true}, {"id": "frame-sparkle", "name": "キラキラフレーム", "price": 1500, "type": "frame", "value": "frame-sparkle", "enabled": true}, {"id": "nc-grad-sunset", "name": "名前グラデ・サンセット", "price": 1200, "type": "nameColor", "value": "grad-sunset", "enabled": true}, {"id": "nc-grad-ocean", "name": "名前グラデ・オーシャン", "price": 1200, "type": "nameColor", "value": "grad-ocean", "enabled": true}, {"id": "nc-grad-rainbow", "name": "名前グラデ・レインボー", "price": 1500, "type": "nameColor", "value": "grad-rainbow", "enabled": true}, {"id": "bub-candy", "name": "吹き出し・キャンディ", "price": 700, "type": "bubble", "value": "candy", "enabled": true}, {"id": "bub-forest", "name": "吹き出し・フォレスト", "price": 700, "type": "bubble", "value": "forest", "enabled": true}, {"id": "bub-galaxy", "name": "吹き出し・ギャラクシー", "price": 900, "type": "bubble", "value": "galaxy", "enabled": true}, {"id": "bub-fire", "name": "吹き出し・ファイア", "price": 1200, "type": "bubble", "value": "fire", "enabled": true}, {"id": "title-ramen", "name": "称号・🍜 ラーメン王", "price": 700, "type": "title", "value": "🍜 ラーメン王", "enabled": true}, {"id": "title-gamer", "name": "称号・🎮 ゲーマー", "price": 800, "type": "title", "value": "🎮 ゲーマー", "enabled": true}, {"id": "title-cupid", "name": "称号・💘 恋のキューピッド", "price": 1200, "type": "title", "value": "💘 恋のキューピッド", "enabled": true}, {"id": "title-alien", "name": "称号・👽 宇宙人", "price": 1500, "type": "title", "value": "👽 宇宙人", "enabled": true}, {"id": "title-unicorn", "name": "称号・🦄 ユニコーン", "price": 1500, "type": "title", "value": "🦄 ユニコーン", "enabled": true}, {"id": "title-dragon", "name": "称号・🐉 ドラゴン", "price": 2000, "type": "title", "value": "🐉 ドラゴン", "enabled": true}, {"id": "title-snow", "name": "称号・❄️ 雪の女王", "price": 2000, "type": "title", "value": "❄️ 雪の女王", "enabled": true}, {"id": "title-magma", "name": "称号・🌋 マグマ", "price": 2500, "type": "title", "value": "🌋 マグマ", "enabled": true}, {"id": "gift-star", "name": "⭐ 星を送る", "price": 100, "type": "gift", "value": "⭐", "enabled": true}, {"id": "gift-choco", "name": "🍫 チョコを送る", "price": 200, "type": "gift", "value": "🍫", "enabled": true}, {"id": "gift-flower", "name": "💐 花束を送る", "price": 300, "type": "gift", "value": "💐", "enabled": true}, {"id": "gift-cake", "name": "🎂 ケーキを送る", "price": 500, "type": "gift", "value": "🎂", "enabled": true}, {"id": "gift-ring", "name": "💍 指輪を送る", "price": 2000, "type": "gift", "value": "💍", "enabled": true}, {"id": "theme-sunset", "name": "テーマ・🌇 夕焼け", "price": 1500, "type": "theme", "value": "sunset", "enabled": true}, {"id": "theme-forest", "name": "テーマ・🌲 森", "price": 1500, "type": "theme", "value": "forest", "enabled": true}, {"id": "theme-galaxy", "name": "テーマ・🌌 銀河", "price": 2000, "type": "theme", "value": "galaxy", "enabled": true}];
+const SHOP_TYPES = {frame: '🖼 アイコンフレーム', nameColor: '🎨 名前カラー', bubble: '💬 吹き出し', title: '🏅 称号', gift: '🎁 プレゼントを送る', theme: '🌈 プレミアムテーマ'};
 function shopCatalog(){ return (shopItemsRemote && shopItemsRemote.length ? shopItemsRemote : DEFAULT_SHOP).filter(it => it && it.enabled !== false); }
 function shopItem(id){ return shopCatalog().find(it => it.id === id) || DEFAULT_SHOP.find(it => it.id === id) || null; }
 function equippedValue(type){ const it = S.equipped && S.equipped[type] ? shopItem(S.equipped[type]) : null; return it ? it.value : ''; }
@@ -388,44 +389,6 @@ function renderCoinCard(){
   bal.textContent = S.coins === null ? '—' : fmtYen(S.coins);
   const earn = $('coinEarnText');
   if(earn) earn.textContent = '日記を書くと +' + fmtYen(coinSettings.diary) + '円、毎日のログインで +' + fmtYen(coinSettings.login) + '円、コメントで +' + fmtYen(coinSettings.comment) + '円もらえるよ（アプリ内だけのお金）。';
-  const shop = $('coinShop');
-  if(shop){
-    const catalog = shopCatalog();
-    shop.innerHTML = Object.keys(SHOP_TYPES).map(type => {
-      const items = catalog.filter(it => it.type === type);
-      if(!items.length) return '';
-      return '<h5 class="coin-shop-h">' + SHOP_TYPES[type] + '</h5>' + items.map(it => {
-        const owned = (S.items || []).indexOf(it.id) >= 0;
-        const equipped = S.equipped && S.equipped[type] === it.id;
-        const demo = type === 'frame' ? '<span class="coin-frame-demo ' + esc(it.value) + '">🙂</span>'
-          : type === 'nameColor' ? '<span class="coin-demo-name" style="color:' + esc(it.value) + '">' + esc(myName()) + '</span>'
-          : type === 'bubble' ? '<span class="coin-demo-bubble bub-' + esc(it.value) + '">やっほー</span>'
-          : '<span class="coin-demo-title">' + esc(it.value) + '</span>';
-        const btn = equipped ? '<button class="small secondary" data-item-off="' + type + '">外す</button>'
-          : owned ? '<button class="small secondary" data-item-on="' + esc(it.id) + '">付ける</button>'
-          : '<button class="small" data-item-buy="' + esc(it.id) + '">' + fmtYen(it.price) + '円で買う</button>';
-        return '<div class="room-item">' + demo + '<div class="room-item-main"><b>' + esc(it.name) + '</b>' + (equipped ? ' <span class="pill">装備中</span>' : '') + '</div>' + btn + '</div>';
-      }).join('');
-    }).join('');
-    shop.querySelectorAll('[data-item-buy]').forEach(b => b.onclick = () => {
-      const it = shopItem(b.dataset.itemBuy); if(!it) return;
-      if((S.coins || 0) < it.price){ showToast('コインが足りないよ'); return; }
-      S.items = (S.items || []).concat([it.id]);
-      if(!S.equipped) S.equipped = {frame:'',nameColor:'',bubble:'',title:''};
-      S.equipped[it.type] = it.id;
-      addCoins(-it.price, it.name + 'を購入', false);
-      applyEquipped(); touchMember(); showToast('🛍 ' + it.name + 'を買って付けたよ');
-    });
-    shop.querySelectorAll('[data-item-on]').forEach(b => b.onclick = () => {
-      const it = shopItem(b.dataset.itemOn); if(!it) return;
-      if(!S.equipped) S.equipped = {frame:'',nameColor:'',bubble:'',title:''};
-      S.equipped[it.type] = it.id; saveCoins(); applyEquipped(); touchMember(); renderCoinCard();
-    });
-    shop.querySelectorAll('[data-item-off]').forEach(b => b.onclick = () => {
-      if(S.equipped) S.equipped[b.dataset.itemOff] = '';
-      saveCoins(); applyEquipped(); touchMember(); renderCoinCard();
-    });
-  }
   const sel = $('coinSendTo');
   if(sel){
     const others = otherUids();
@@ -434,7 +397,17 @@ function renderCoinCard(){
   const gifts = $('coinGifts');
   if(gifts){
     const mine = Object.keys(S.coinGifts || {}).map(id => Object.assign({id: id}, S.coinGifts[id])).filter(g => g.to === S.uid && !g.claimed);
-    gifts.innerHTML = mine.map(g => '<div class="room-item"><div class="room-item-main">💰 <b>' + esc(g.fromName || 'メンバー') + '</b> から <b>' + fmtYen(g.amount) + '円</b> 届いてるよ</div><button class="small" data-gift-claim="' + esc(g.id) + '">受け取る</button></div>').join('');
+    const myGifts = Object.keys(S.gifts || {}).map(id => Object.assign({id: id}, S.gifts[id])).filter(g => g.to === S.uid && !g.claimed);
+    gifts.innerHTML = myGifts.map(g => '<div class="room-item"><div class="room-item-main">🎁 <b>' + esc(g.fromName || 'メンバー') + '</b> から ' + esc(g.emoji || '🎁') + ' <b>' + esc(g.name || 'プレゼント') + '</b> が届いてるよ</div><button class="small" data-present-claim="' + esc(g.id) + '">受け取る</button></div>').join('') + mine.map(g => '<div class="room-item"><div class="room-item-main">💰 <b>' + esc(g.fromName || 'メンバー') + '</b> から <b>' + fmtYen(g.amount) + '円</b> 届いてるよ</div><button class="small" data-gift-claim="' + esc(g.id) + '">受け取る</button></div>').join('');
+    gifts.querySelectorAll('[data-present-claim]').forEach(b => b.onclick = async () => {
+      const g = (S.gifts || {})[b.dataset.presentClaim]; if(!g || g.claimed) return;
+      try{
+        const upd = {}; upd['gifts.' + b.dataset.presentClaim + '.claimed'] = true;
+        await roomRef().update(upd);
+        if(S.gifts[b.dataset.presentClaim]) S.gifts[b.dataset.presentClaim].claimed = true;
+        addCoins(0, '🎁 ' + (g.fromName || 'メンバー') + 'から' + (g.emoji || '') + (g.name || 'プレゼント') + 'をもらった', true);
+      }catch(e){ showToast('受け取れなかった。もう一度試してね'); }
+    });
     gifts.querySelectorAll('[data-gift-claim]').forEach(b => b.onclick = async () => {
       const g = (S.coinGifts || {})[b.dataset.giftClaim]; if(!g || g.claimed) return;
       try{
@@ -450,6 +423,111 @@ function renderCoinCard(){
     '<div class="coin-log-row"><span>' + esc(l.label) + '</span><span class="' + (l.amount >= 0 ? 'coin-plus' : 'coin-minus') + '">' + (l.amount >= 0 ? '+' : '') + fmtYen(l.amount) + '円</span></div>'
   ).join('') : '<p class="muted">まだ履歴はないよ</p>';
   applyEquipped();
+}
+function shopDemo(it){
+  if(it.type === 'frame') return '<span class="coin-frame-demo big ' + esc(it.value) + '">🙂</span>';
+  if(it.type === 'nameColor') return it.value.indexOf('grad-') === 0
+    ? '<span class="coin-demo-name nc-' + esc(it.value) + '">' + esc(myName()) + '</span>'
+    : '<span class="coin-demo-name" style="color:' + esc(it.value) + '">' + esc(myName()) + '</span>';
+  if(it.type === 'bubble') return '<span class="coin-demo-bubble bub-' + esc(it.value) + '">やっほー</span>';
+  if(it.type === 'gift') return '<span class="shop-gift-emoji">' + esc(it.value) + '</span>';
+  if(it.type === 'theme') return '<span class="shop-theme-demo theme-demo-' + esc(it.value) + '"></span>';
+  return '<span class="coin-demo-title">' + esc(it.value) + '</span>';
+}
+function renderShop(){
+  const bal = $('shopBalance'); if(!bal) return;
+  bal.textContent = S.coins === null ? '—' : fmtYen(S.coins);
+  const giftSel = $('giftTo');
+  if(giftSel){
+    const others = otherUids();
+    giftSel.innerHTML = others.length ? others.map(u => '<option value="' + esc(u) + '">' + esc((S.members[u] && S.members[u].name) || 'メンバー') + '</option>').join('') : '<option value="">（部屋に他のメンバーがいない）</option>';
+  }
+  const box = $('shopList'); if(!box) return;
+  const catalog = shopCatalog();
+  box.innerHTML = Object.keys(SHOP_TYPES).map(type => {
+    const items = catalog.filter(it => it.type === type);
+    if(!items.length) return '';
+    const giftHead = type === 'gift' ? '<label class="fld"><span>送る相手</span><select id="giftTo"></select></label>' : '';
+    return '<h4 class="coin-h">' + SHOP_TYPES[type] + '</h4>' + giftHead + '<div class="shop-grid">' + items.map(it => {
+      const owned = (S.items || []).indexOf(it.id) >= 0;
+      const equipped = type === 'theme' ? S.theme === it.value : (S.equipped && S.equipped[type] === it.id);
+      let btn;
+      if(type === 'gift') btn = '<button class="small shop-buy" data-gift-send="' + esc(it.id) + '">' + fmtYen(it.price) + '円で送る</button>';
+      else if(equipped) btn = type === 'theme' ? '<button class="small secondary shop-buy" disabled>使用中</button>' : '<button class="small secondary shop-buy" data-item-off="' + type + '">外す</button>';
+      else if(owned) btn = '<button class="small secondary shop-buy" data-item-on="' + esc(it.id) + '">付ける</button>';
+      else btn = '<button class="small shop-buy" data-item-buy="' + esc(it.id) + '">' + fmtYen(it.price) + '円</button>';
+      return '<div class="shop-item">' + shopDemo(it) + '<div class="shop-item-name">' + esc(it.name) + (equipped ? ' <span class="pill">装備中</span>' : owned && type !== 'gift' ? ' <span class="pill">所有</span>' : '') + '</div>' + btn + '</div>';
+    }).join('') + '</div>';
+  }).join('');
+  const gs = $('giftTo');
+  if(gs){
+    const others = otherUids();
+    gs.innerHTML = others.length ? others.map(u => '<option value="' + esc(u) + '">' + esc((S.members[u] && S.members[u].name) || 'メンバー') + '</option>').join('') : '<option value="">（部屋に他のメンバーがいない）</option>';
+  }
+  box.querySelectorAll('[data-item-buy]').forEach(b => b.onclick = () => {
+    const it = shopItem(b.dataset.itemBuy); if(!it) return;
+    if((S.coins || 0) < it.price){ showToast('コインが足りないよ'); return; }
+    S.items = (S.items || []).concat([it.id]);
+    if(it.type === 'theme'){ S.theme = it.value; saveLocal(); saveUserProfile(); applyTheme(); }
+    else { if(!S.equipped) S.equipped = {frame:'',nameColor:'',bubble:'',title:''}; S.equipped[it.type] = it.id; }
+    addCoins(-it.price, it.name + 'を購入', false);
+    applyEquipped(); touchMember(); renderShop(); showToast('🛍 ' + it.name + 'を買ったよ');
+  });
+  box.querySelectorAll('[data-item-on]').forEach(b => b.onclick = () => {
+    const it = shopItem(b.dataset.itemOn); if(!it) return;
+    if(it.type === 'theme'){ S.theme = it.value; saveLocal(); saveUserProfile(); applyTheme(); }
+    else { if(!S.equipped) S.equipped = {frame:'',nameColor:'',bubble:'',title:''}; S.equipped[it.type] = it.id; saveCoins(); }
+    applyEquipped(); touchMember(); renderShop();
+  });
+  box.querySelectorAll('[data-item-off]').forEach(b => b.onclick = () => {
+    if(S.equipped) S.equipped[b.dataset.itemOff] = '';
+    saveCoins(); applyEquipped(); touchMember(); renderShop();
+  });
+  box.querySelectorAll('[data-gift-send]').forEach(b => b.onclick = async () => {
+    const it = shopItem(b.dataset.giftSend); if(!it) return;
+    const to = gs ? gs.value : '';
+    if(!to){ showToast('送る相手がいないよ'); return; }
+    if((S.coins || 0) < it.price){ showToast('コインが足りないよ'); return; }
+    try{
+      const gid = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      const upd = {}; upd['gifts.' + gid] = {from: S.uid, fromName: myName(), to: to, emoji: it.value, name: it.name.replace(/を送る$/, ''), ts: Date.now(), claimed: false};
+      await roomRef().update(upd);
+      addCoins(-it.price, ((S.members[to] && S.members[to].name) || 'メンバー') + 'に' + it.value + 'を送った', false);
+      renderShop();
+      showToast(it.value + ' を送ったよ');
+      try{ sendPushToUser(to, myName(), '🎁 ' + it.value + ' プレゼントが届いてるよ。設定のコインから受け取ってね'); }catch(e){}
+    }catch(e){ showToast('送れなかった。もう一度試してね'); }
+  });
+}
+function runGacha(times){
+  const cost = times === 10 ? 2700 : 300;
+  if((S.coins || 0) < cost){ showToast('コインが足りないよ'); return; }
+  const pool = shopCatalog().filter(it => it.type !== 'gift' && (S.items || []).indexOf(it.id) < 0);
+  const results = [];
+  let coinBack = 0;
+  for(let i = 0; i < times; i++){
+    const r = Math.random();
+    if(pool.length && r < 0.55){
+      const weights = pool.map(it => 1000 / Math.max(100, it.price));
+      const total = weights.reduce((a, b) => a + b, 0);
+      let x = Math.random() * total, pick = pool[0];
+      for(let j = 0; j < pool.length; j++){ x -= weights[j]; if(x <= 0){ pick = pool[j]; break; } }
+      pool.splice(pool.indexOf(pick), 1);
+      S.items = (S.items || []).concat([pick.id]);
+      results.push({label: pick.name, rare: pick.price >= 2000 ? '🌟スーパーレア' : pick.price >= 1000 ? '✨レア' : ''});
+    }else{
+      const prizes = [50, 50, 100, 100, 100, 300, 500, 1000];
+      const p = prizes[Math.floor(Math.random() * prizes.length)];
+      coinBack += p;
+      results.push({label: '🪙 ' + fmtYen(p) + '円', rare: p >= 500 ? '✨レア' : ''});
+    }
+  }
+  addCoins(-cost + coinBack, 'ガチャ' + (times === 10 ? '10連' : ''), false);
+  saveCoins(); renderShop(); renderCoinCard();
+  const box = $('gachaResult');
+  if(box) box.innerHTML = '<div class="gacha-results">' + results.map(r =>
+    '<div class="gacha-result">' + (r.rare ? '<span class="gacha-rare">' + r.rare + '</span> ' : '') + esc(r.label) + '</div>').join('') + '</div>';
+  showToast('🎰 ガチャ結果が出たよ');
 }
 async function saveUserProfile(){
   if(!db || !S.uid) return;
@@ -481,7 +559,7 @@ async function loadUserProfile(){
     saveLocal(); renderCoinCard(); }
   }catch(e){ /* 読めなくても手元の情報で続行 */ }
 }
-const THEME_COLORS = {dark: '#000000', light: '#f2f2f7', pink: '#fff5f8', blue: '#edf3fa'};
+const THEME_COLORS = {dark: '#000000', light: '#f2f2f7', pink: '#fff5f8', blue: '#edf3fa', sunset: '#1d0f14', forest: '#0c1710', galaxy: '#0a0a1f'};
 function applyTheme(){
   const t = S.theme || 'dark';
   document.documentElement.setAttribute('data-theme', t);
@@ -825,6 +903,7 @@ function applyRemoteRoom(d){
   if(d.lastRead && typeof d.lastRead === 'object'){ S.lastRead = syncMapAuthoritative(S.lastRead, d.lastRead); }
   if(d.typing && typeof d.typing === 'object'){ S.typing = syncMapAuthoritative(S.typing, d.typing); renderTyping(); }
   if(d.coinGifts && typeof d.coinGifts === 'object'){ S.coinGifts = d.coinGifts; renderCoinCard(); }
+  if(d.gifts && typeof d.gifts === 'object'){ S.gifts = d.gifts; renderCoinCard(); }
   saveLocal();
   renderHeader();
   refreshAvatars();
@@ -1754,7 +1833,9 @@ function fmtTalkTime(ts){
 }
 function talkNameStyle(r){
   const others = Object.keys(r.members || {}).filter(u => u !== S.uid);
-  if(others.length === 1){ const m = r.members[others[0]] || {}; if(m.nameColor) return ' style="color:' + esc(m.nameColor) + '"'; }
+  if(others.length === 1){ const m = r.members[others[0]] || {};
+    if(m.nameColor && m.nameColor.indexOf('grad-') === 0) return ' class="talk-name nc-' + esc(m.nameColor) + '" data-grad="1"';
+    if(m.nameColor) return ' style="color:' + esc(m.nameColor) + '"'; }
   return '';
 }
 function talkRoomTitle(r){
@@ -1871,7 +1952,7 @@ function renderTalkList(){
     const unread = !!(lm && lm.by !== S.uid && (lm.ts || 0) > ((r.lastRead || {})[S.uid] || 0));
     return '<div class="talk-row' + (anim ? ' card-in' : '') + '" data-talk-room="' + esc(r.code) + '">' +
       '<div class="talk-ava">' + talkRoomAvatarHtml(r) + '</div>' +
-      '<div class="talk-main"><div class="talk-name"' + talkNameStyle(r) + '>' + esc(talkRoomTitle(r)) + '</div>' +
+      '<div class="talk-main"><div' + (talkNameStyle(r).indexOf('data-grad') >= 0 ? talkNameStyle(r) : ' class="talk-name"' + talkNameStyle(r)) + '>' + esc(talkRoomTitle(r)) + '</div>' +
       '<div class="talk-preview' + (unread ? ' unread' : '') + '">' + esc(preview) + '</div></div>' +
       '<div class="talk-side"><div class="talk-time">' + esc(fmtTalkTime(lm ? lm.ts : 0)) + '</div>' +
       (unread ? '<span class="talk-unread-dot"></span>' : '') + '</div></div>';
@@ -1943,7 +2024,8 @@ function renderChat(){
     }
     const sName = m.name || memberLabel(m.by);
     const sm = (S.members || {})[m.by] || {};
-    const nameHtml = isGroup() ? '<div class="chat-sname"' + (sm.nameColor ? ' style="color:' + esc(sm.nameColor) + '"' : '') + '>' + esc(sName) + (sm.title ? ' <span class="chat-title">' + esc(sm.title) + '</span>' : '') + '</div>' : '';
+    const ncAttr = sm.nameColor ? (sm.nameColor.indexOf('grad-') === 0 ? ' class="chat-sname nc-' + esc(sm.nameColor) + '"' : ' class="chat-sname" style="color:' + esc(sm.nameColor) + '"') : ' class="chat-sname"';
+    const nameHtml = isGroup() ? '<div' + ncAttr + '>' + esc(sName) + (sm.title ? ' <span class="chat-title">' + esc(sm.title) + '</span>' : '') + '</div>' : '';
     return '<div class="chat-row partner"><div class="chat-ava sm">' + avaInner(m.by, sName) + '</div><div class="chat-col">' + nameHtml + bub + '</div>' +
       '<div class="chat-meta"><span>' + fmtChatTime(m.ts) + '</span></div></div>';
   }).join('');
@@ -2298,10 +2380,17 @@ function init(){
   }
   const bpc = $('bgPhotoClear'); if(bpc) bpc.onclick = () => { S.bgImage = ''; saveLocal(); saveUserProfile(); applyBg(); showToast('背景をやめたよ'); };
   document.querySelectorAll('.theme-btn').forEach(b => b.addEventListener('click', () => {
-    S.theme = b.dataset.themeValue || 'dark';
+    const tv = b.dataset.themeValue || 'dark';
+    if(['sunset', 'forest', 'galaxy'].indexOf(tv) >= 0 && (S.items || []).indexOf('theme-' + tv) < 0){
+      showToast('🔒 ショップで解放してね'); switchPage('shop'); return;
+    }
+    S.theme = tv;
     saveLocal(); saveUserProfile(); applyTheme();
     showToast('テーマを変更したよ');
   }));
+  const g1 = $('gacha1'); if(g1) g1.onclick = () => runGacha(1);
+  const g10 = $('gacha10'); if(g10) g10.onclick = () => runGacha(10);
+  const osb = $('openShopBtn'); if(osb) osb.onclick = () => switchPage('shop');
   const csb = $('coinSendBtn');
   if(csb) csb.onclick = async () => {
     const msg = $('coinMsg');

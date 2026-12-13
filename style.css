@@ -649,3 +649,39 @@ button:active{transform:scale(.95)}
 .bub-black,body[data-bubble="black"] .chat-row.me .bubble{background:#111;border:1px solid #444}
 .bub-gold,body[data-bubble="gold"] .chat-row.me .bubble{background:linear-gradient(135deg,#f59e0b,#d97706)}
 .chat-title{font-size:11px;opacity:.85}
+
+/* diary86 shop page */
+.shop-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px}
+.shop-item{background:var(--surface2);border:1px solid var(--border);border-radius:16px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;gap:9px;text-align:center}
+.shop-item-name{font-size:13px;font-weight:700;line-height:1.35}
+.shop-buy{min-width:96px}
+.coin-frame-demo.big{width:52px;height:52px;font-size:26px}
+.shop-gift-emoji{font-size:40px;line-height:1.2}
+.shop-theme-demo{display:block;width:64px;height:40px;border-radius:10px;border:1px solid var(--border)}
+.theme-demo-sunset{background:linear-gradient(160deg,#3b1226,#b23a48 60%,#f2a65a)}
+.theme-demo-forest{background:linear-gradient(160deg,#0c1710,#1d4a2c 60%,#57a773)}
+.theme-demo-galaxy{background:linear-gradient(160deg,#0a0a1f,#2b2a6e 55%,#7c3aed)}
+.gacha-btns{display:flex;gap:10px}
+.gacha-btns button{flex:1}
+.gacha-results{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+.gacha-result{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:9px 12px;font-weight:700;font-size:14px}
+.gacha-rare{color:#d4a017}
+.frame-heart{box-shadow:0 0 0 3px #ff5f9e;animation:framePulse 1.2s ease-in-out infinite}
+.frame-ice{box-shadow:0 0 0 3px #a5e3ff,0 0 12px rgba(165,227,255,.9)}
+.frame-fire{box-shadow:0 0 0 3px #f97316;animation:frameFire .7s ease-in-out infinite alternate}
+.frame-thunder{box-shadow:0 0 0 3px #facc15;animation:frameThunder .5s steps(2) infinite}
+.frame-sparkle{box-shadow:0 0 0 3px #e9d5ff;animation:frameSparkle 1s ease-in-out infinite}
+@keyframes framePulse{0%,100%{box-shadow:0 0 0 3px #ff5f9e}50%{box-shadow:0 0 0 5px #ff8fb8,0 0 14px rgba(255,95,158,.8)}}
+@keyframes frameFire{from{box-shadow:0 0 0 3px #f97316,0 0 6px rgba(249,115,22,.7)}to{box-shadow:0 0 0 4px #ef4444,0 0 16px rgba(239,68,68,.95)}}
+@keyframes frameThunder{0%,100%{box-shadow:0 0 0 3px #facc15,0 0 4px rgba(250,204,21,.6)}50%{box-shadow:0 0 0 3px #fef08a,0 0 16px rgba(250,204,21,1)}}
+@keyframes frameSparkle{0%,100%{box-shadow:0 0 0 3px #e9d5ff,0 0 4px rgba(233,213,255,.6)}50%{box-shadow:0 0 0 4px #fff,0 0 18px rgba(255,255,255,.95)}}
+.nc-grad-rainbow{background:linear-gradient(90deg,#ef4444,#f59e0b,#22c55e,#3b82f6,#a855f7);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nc-grad-sunset{background:linear-gradient(90deg,#f97316,#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nc-grad-ocean{background:linear-gradient(90deg,#22d3ee,#2563eb);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bub-candy,body[data-bubble="candy"] .chat-row.me .bubble{background:linear-gradient(135deg,#f9a8d4,#c084fc)}
+.bub-forest,body[data-bubble="forest"] .chat-row.me .bubble{background:linear-gradient(135deg,#166534,#65a30d)}
+.bub-galaxy,body[data-bubble="galaxy"] .chat-row.me .bubble{background:linear-gradient(135deg,#1e1b4b,#7c3aed 60%,#db2777)}
+.bub-fire,body[data-bubble="fire"] .chat-row.me .bubble{background:linear-gradient(135deg,#dc2626,#f97316)}
+html[data-theme="sunset"]{--bg:#1d0f14;--surface:#2b1620;--surface2:#3a1e2b;--surface3:#4a2738;--text:#ffe9ec;--muted:#d8a7b4;--border:#552f42;--navbg:rgba(29,15,20,.92);--ava:#4a2738}
+html[data-theme="forest"]{--bg:#0c1710;--surface:#14231a;--surface2:#1b2f23;--surface3:#243d2e;--text:#e6f4ea;--muted:#9fc4ab;--border:#2c4a38;--navbg:rgba(12,23,16,.92);--ava:#243d2e}
+html[data-theme="galaxy"]{--bg:#0a0a1f;--surface:#141433;--surface2:#1d1d47;--surface3:#28285e;--text:#eceaff;--muted:#a5a3d8;--border:#34347a;--navbg:rgba(10,10,31,.92);--ava:#28285e}
