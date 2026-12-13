@@ -955,3 +955,33 @@ body[data-font="maru"],body[data-font="maru"] button,body[data-font="maru"] inpu
 body[data-font="mincho"],body[data-font="mincho"] button,body[data-font="mincho"] input,body[data-font="mincho"] textarea{font-family:'Shippori Mincho','Hiragino Mincho ProN',serif}
 body[data-font="tegaki"],body[data-font="tegaki"] button,body[data-font="tegaki"] input,body[data-font="tegaki"] textarea{font-family:'Kaisei Decol',serif}
 body[data-font="pop"],body[data-font="pop"] button,body[data-font="pop"] input,body[data-font="pop"] textarea{font-family:'Yusei Magic',sans-serif}
+
+/* 1.2.6 shop redesign */
+#shopCatTabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--border);margin:10px 0 4px;padding:0 2px;scrollbar-width:none}
+#shopCatTabs::-webkit-scrollbar{display:none}
+#shopCatTabs button{background:none;color:var(--muted);font-size:13px;font-weight:600;padding:9px 12px;border-radius:0;white-space:nowrap;border-bottom:2px solid transparent}
+#shopCatTabs button.active{color:var(--text);border-bottom-color:var(--text)}
+.shop-grid{grid-template-columns:repeat(3,1fr);gap:8px}
+.shop-item{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:10px 6px 8px;gap:5px}
+.shop-item-name{font-size:11px;line-height:1.35;min-height:2.7em;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px}
+.shop-buy{font-size:11.5px;padding:5px 10px;background:var(--surface2);color:var(--text);border:1px solid var(--border);min-width:0}
+.shop-buy:not(.secondary){font-weight:800}
+.coin-frame-demo{width:40px;height:40px}
+.shop-gift-emoji{font-size:34px}
+#page-shop .coin-h{font-size:14px;margin:16px 0 8px}
+
+/* 1.2.7 bugfix pass */
+.view{overflow-y:auto}
+.auth-box{max-width:420px;margin:0 auto;padding:32px 22px calc(28px + env(safe-area-inset-bottom))}
+.auth-box .logo{font-size:34px;font-weight:800;text-align:center;margin:18px 0 22px;letter-spacing:.04em}
+#page-chat.active{padding-top:calc(8px + env(safe-area-inset-top))}
+#calRooms{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+.link-btn{background:none;color:var(--accent,#ff5f9e);font-size:13px;padding:8px;width:100%;text-align:center}
+@keyframes sheetUp{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
+.chat-input,#searchInput,.cmt-form input{font-size:16px}
+.dress-cur{min-width:0}
+select{width:100%;padding:10px 12px;font-size:15px;border-radius:12px;border:1px solid var(--border);background:var(--surface2);color:var(--text)}
+main{padding-bottom:34px}
+.member-money-row{display:flex;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px solid var(--border)}
+.member-money-row .mm-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.set-ava.sm{width:32px;height:32px;font-size:15px}

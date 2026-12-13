@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.2.5';
+const APP_VERSION = '1.2.7';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -72,9 +72,9 @@ function switchPage(name){
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
   document.querySelectorAll('.bottomnav button').forEach(b => b.classList.toggle('active', b.dataset.page === name || (name === 'chat' && b.dataset.page === 'talks') || (name === 'shop' && b.dataset.page === 'more')));
   document.querySelector('main').scrollTop = 0;
-  if(name === 'home'){ homeAnimPending = true; renderTimeline(); renderHomeRooms(); renderHomeDaily(); fetchMyRooms().then(() => { try{ renderHomeDaily(); renderHomeRooms(); }catch(e){} }); maybeShowBonus(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
+  if(name === 'home'){ homeAnimPending = true; renderTimeline(); renderHomeRooms(); renderHomeDaily(); fetchMyRooms().then(() => { try{ renderHomeDaily(); renderHomeRooms(); }catch(e){} }); maybeShowBonus(); }
   if(name === 'cal'){ calAnimPending = true; renderCalendar(); renderHomeRooms(); renderCalTimeline(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
-  if(name === 'more'){ renderSettingsHead(); renderFontBtns(); renderPinSettings(); renderCoinCard(); renderDressUp(); renderMemberMoney(); fetchMyRooms().then(() => { try{ renderRoomSettings(); }catch(e){} }); ensureFriendCode(); loadFriendsData(); }
+  if(name === 'more'){ renderSettingsHead(); renderFontBtns(); renderPinSettings(); renderCoinCard(); renderDressUp(); renderMemberMoney(); fetchMyRooms().then(() => { try{ renderRoomSettings(); renderSettingsHead(); }catch(e){} }); ensureFriendCode(); loadFriendsData(); }
   if(name === 'shop'){ shopAnimPending = true; renderShop(); }
   if(name === 'talks'){ talkAnimPending = true; renderTalkList(); fetchMyRooms().then(() => { try{ renderTalkList(); }catch(e){} }); loadFriendsData().then(() => { try{ renderTalkList(); }catch(e){} }); }
   document.body.classList.toggle('chat-full', name === 'chat');
@@ -164,7 +164,7 @@ function nextMainRoom(excludeCode){
 }
 function activateRoom(code){
   stopSync();
-  S.room = code; S.entries = []; S.members = {}; S.pushSubs = {}; S.lastRead = {}; S.typing = {}; S.reminders = {}; chatMessages = [];
+  S.room = code; S.entries = []; S.members = {}; S.pushSubs = {}; S.lastRead = {}; S.typing = {}; S.reminders = {}; S.dailyQ = null; S.coinGifts = {}; S.gifts = {}; chatMessages = [];
   skipKickCheckUntil = Date.now() + 20000;
   saveLocal();
   enterMain();
@@ -432,7 +432,7 @@ function renderCoinCard(){
   ).join('') : '<p class="muted">まだ履歴はないよ</p>';
   applyEquipped();
 }
-function shopDemo(it){
+function shopDemo(it){ it = Object.assign({}, it, {value: it.value || ''});
   if(it.type === 'frame') return '<span class="coin-frame-demo big ' + esc(it.value) + '">🙂</span>';
   if(it.type === 'nameColor') return it.value.indexOf('grad-') === 0
     ? '<span class="coin-demo-name nc-' + esc(it.value) + '">' + esc(myName()) + '</span>'
@@ -534,8 +534,15 @@ function renderHomeDaily(){
   });
 }
 let qMood = '💗';
-function openQuestion(){
+async function openQuestion(){
   const today = todayKey();
+  if(S.room && db){
+    try{
+      const snap = await roomRef().get();
+      const d = snap.exists ? (snap.data() || {}) : {};
+      S.dailyQ = (d.dailyQ && typeof d.dailyQ === 'object') ? d.dailyQ : null;
+    }catch(e){}
+  }
   const q = (S.dailyQ && S.dailyQ.date === today) ? S.dailyQ : {date: today, answers: {}};
   const answers = q.answers || {};
   $('qText').textContent = questionFor(today);
@@ -559,10 +566,18 @@ function openQuestion(){
     $('qSubmit').onclick = async () => {
       const text = ($('qInput').value || '').trim();
       if(!text){ showToast('回答を書いてね'); return; }
+      const myAnswer = {text: text, mood: qMood, ts: Date.now()};
       const next = {date: today, answers: Object.assign({}, answers)};
-      next.answers[S.uid] = {text: text, mood: qMood, ts: Date.now()};
+      next.answers[S.uid] = myAnswer;
       S.dailyQ = next;
-      try{ await roomRef().set({dailyQ: next}, {merge: true}); }catch(e){}
+      try{
+        const upd = {};
+        upd['dailyQ.date'] = today;
+        upd['dailyQ.answers.' + S.uid] = myAnswer;
+        await roomRef().update(upd);
+      }catch(e){
+        try{ await roomRef().set({dailyQ: next}, {merge: true}); }catch(e2){}
+      }
       addCoins(30, '今日の質問に回答', false);
       try{ sendPushToOthers(myName(), '💌 今日の質問に答えたよ'); }catch(e){}
       renderHomeDaily(); openQuestion();
@@ -629,6 +644,7 @@ const FONTS = [
   {id: 'tegaki', label: '手書き風'},
   {id: 'pop', label: 'ポップ'}
 ];
+try{ const savedFont = localStorage.getItem('film_font'); if(savedFont) document.body.dataset.font = savedFont; }catch(e){}
 function applyFont(id){
   if(id) document.body.dataset.font = id; else delete document.body.dataset.font;
   try{ localStorage.setItem('film_font', id || ''); }catch(e){}
@@ -643,6 +659,15 @@ function renderFontBtns(){
     if(db && S.uid) db.collection('users').doc(S.uid).set({font: b.dataset.fontPick}, {merge: true}).catch(() => {});
     showToast('フォントを変えたよ');
   });
+}
+function renderMemberMoney(){
+  const box = $('memberMoney'); if(!box) return;
+  const ms = Object.entries(S.members || {});
+  if(!ms.length){ box.innerHTML = ''; return; }
+  box.innerHTML = '<h4 class="coin-h">💰 メンバーの残高</h4>' + ms.map(([u, m]) => {
+    const bal = u === S.uid ? (S.coins || 0) : (m && typeof m.coins === 'number' ? m.coins : null);
+    return '<div class="member-money-row"><span class="set-ava sm">' + userAvaHtml(m && m.avatar, m && m.name) + '</span><span class="mm-name">' + esc((m && m.name) || 'メンバー') + '</span><b>' + (bal === null ? '—' : fmtYen(bal) + '円') + '</b></div>';
+  }).join('');
 }
 let dressOpen = {};
 function renderDressUp(){
@@ -719,8 +744,10 @@ function renderShop(){
   }).join('');
   const gs = $('giftTo');
   if(gs){
+    const prevSel = gs.value;
     const others = otherUids();
     gs.innerHTML = others.length ? others.map(u => '<option value="' + esc(u) + '">' + esc((S.members[u] && S.members[u].name) || 'メンバー') + '</option>').join('') : '<option value="">（部屋に他のメンバーがいない）</option>';
+    if(prevSel && others.includes(prevSel)) gs.value = prevSel;
   }
   box.querySelectorAll('[data-item-buy]').forEach(b => b.onclick = () => {
     const it = shopItem(b.dataset.itemBuy); if(!it) return;
@@ -819,6 +846,13 @@ async function loadUserProfile(){
     const today = dateStrOf(new Date());
     if(S.lastBonus !== today){ S.lastBonus = today; addCoins(coinSettings.login, 'ログインボーナス', true); }
     saveLocal(); renderCoinCard(); }
+    else{
+      S.coins = 0; S.coinLog = []; S.items = [];
+      addCoins(coinSettings.welcome, 'はじめましてボーナス', false);
+      S.lastBonus = dateStrOf(new Date());
+      addCoins(coinSettings.login, 'ログインボーナス', true);
+      saveLocal(); renderCoinCard();
+    }
   }catch(e){ /* 読めなくても手元の情報で続行 */ }
 }
 const THEME_COLORS = {dark: '#000000', light: '#f2f2f7', pink: '#fff5f8', blue: '#edf3fa', sunset: '#1d0f14', forest: '#0c1710', galaxy: '#0a0a1f', matcha: '#101a10', coffee: '#171009', neon: '#0d0221'};
