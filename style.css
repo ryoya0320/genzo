@@ -1028,3 +1028,7 @@ html,body{background:var(--bg,#000)}
 
 /* 1.3.9 top blur fix */
 .topbar{backdrop-filter:none;-webkit-backdrop-filter:none;background:color-mix(in srgb, var(--bg) 92%, transparent)}
+
+/* 1.4.1 title blur + theme lock overflow */
+.topbar-title{left:0;right:0;text-align:center;transform:none;pointer-events:none}
+.theme-btn{flex:1 1 calc(33.333% - 8px);min-width:0;padding:8px 4px;overflow:hidden;text-overflow:ellipsis}
