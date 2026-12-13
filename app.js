@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.1.1';
+const APP_VERSION = '1.2.0';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -27,7 +27,7 @@ function showToast(msg){
 
 /* ---------- 状態 ---------- */
 const LS_KEY = 'genzo_state_v1';
-let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'dark', bgImage:'', room:'', friendCode:'', coins:null, coinLog:[], items:[], frame:'', equipped:{frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}, lastBonus:'', coinGifts:{}, gifts:{}, roomMascot:null, entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
+let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'dark', bgImage:'', room:'', friendCode:'', coins:null, coinLog:[], items:[], frame:'', equipped:{frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}, lastBonus:'', coinGifts:{}, gifts:{}, roomMascot:null, dailyQ:null, loginBonus:null, entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
 function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
 function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', avatar:j.avatar||'', birth:j.birth||'', theme:j.theme||'dark', bgImage:j.bgImage||'', room:j.room||'', friendCode:j.friendCode||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}, reminders:j.reminders||{}, typing:j.typing||{}}; S = Object.assign(S, keep); } }catch(e){} }
 function myName(){ const m = S.members && S.members[S.uid]; return (m && m.name) || S.name || (S.email ? S.email.split('@')[0] : 'あなた'); }
@@ -72,7 +72,7 @@ function switchPage(name){
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
   document.querySelectorAll('.bottomnav button').forEach(b => b.classList.toggle('active', b.dataset.page === name || (name === 'chat' && b.dataset.page === 'talks') || (name === 'shop' && b.dataset.page === 'more')));
   document.querySelector('main').scrollTop = 0;
-  if(name === 'home'){ homeAnimPending = true; renderTimeline(); renderHomeRooms(); renderHomeMascot(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
+  if(name === 'home'){ homeAnimPending = true; renderTimeline(); renderHomeRooms(); renderHomeMascot(); renderHomeDaily(); maybeShowBonus(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
   if(name === 'cal'){ calAnimPending = true; renderCalendar(); renderHomeRooms(); renderCalTimeline(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
   if(name === 'more'){ renderPinSettings(); renderCoinCard(); renderDressUp(); renderMascot(); renderMemberMoney(); fetchMyRooms().then(() => { try{ renderRoomSettings(); }catch(e){} }); ensureFriendCode(); loadFriendsData(); }
   if(name === 'shop'){ shopAnimPending = true; renderShop(); }
@@ -505,6 +505,19 @@ const MASCOT_FOODS = [
   {id: 'feast', emoji: '🍖', label: 'ごちそう', price: 800, hunger: 100, exp: 100}
 ];
 function mascotLevel(m){ return Math.floor(Math.sqrt(((m && m.exp) || 0) / 100)) + 1; }
+function mascotStage(m){
+  const lv = mascotLevel(m);
+  if(lv >= 10) return {label: '大人', scale: 1.18, acc: '👑'};
+  if(lv >= 6) return {label: '少年', scale: 1.05, acc: '🎀'};
+  if(lv >= 3) return {label: 'こども', scale: 0.92, acc: '🌱'};
+  return {label: '赤ちゃん', scale: 0.78, acc: '🍼'};
+}
+function mascotExpPct(m){
+  const exp = (m && m.exp) || 0;
+  const lv = mascotLevel(m);
+  const cur = Math.pow(lv - 1, 2) * 100, next = Math.pow(lv, 2) * 100;
+  return Math.max(0, Math.min(100, Math.round((exp - cur) / (next - cur) * 100)));
+}
 function mascotHunger(m){
   if(!m) return 0;
   const hours = (Date.now() - (m.lastFed || Date.now())) / 3600000;
@@ -525,8 +538,8 @@ function renderHomeMascot(){
     const days = curRoom && curRoom.createdAt ? Math.max(1, Math.floor((Date.now() - curRoom.createdAt) / 86400000) + 1) : 0;
     const lines = hunger < 30 ? ['おなかすいたよ〜', 'ごはんほしいな…'] : ['今日も日記書こう！', 'あそぼあそぼ！', 'いい天気だね', 'なでて〜', 'だいすき！'];
     const line = lines[Math.floor(Date.now() / 3600000) % lines.length];
-    box.innerHTML = '<div class="mascot-stage" id="homeMascotStage"><div class="mascot-speech">' + esc(line) + '</div><div class="mascot-walker" id="mascotWalker">' + mascotSvg(S.roomMascot.species) + '<span class="pet-shadow"></span></div>' +
-      '<div class="mascot-info"><b>' + esc(S.roomMascot.name || 'マスコット') + '</b>　Lv.' + mascotLevel(S.roomMascot) + (days ? '　<span class="mascot-days">💕 ' + days + '日目</span>' : '') + '<br><span class="muted">' + mascotMood(S.roomMascot) + '</span>' +
+    box.innerHTML = '<div class="mascot-stage" id="homeMascotStage"><div class="mascot-speech">' + esc(line) + '</div><div class="mascot-walker" id="mascotWalker" style="width:' + Math.round(86 * mascotStage(S.roomMascot).scale) + 'px"><span class="mascot-acc">' + mascotStage(S.roomMascot).acc + '</span>' + mascotSvg(S.roomMascot.species) + '<span class="pet-shadow"></span></div>' +
+      '<div class="mascot-info"><b>' + esc(S.roomMascot.name || 'マスコット') + '</b>　Lv.' + mascotLevel(S.roomMascot) + ' ' + mascotStage(S.roomMascot).label + (days ? '　<span class="mascot-days">💕 ' + days + '日目</span>' : '') + '<br><span class="muted">' + mascotMood(S.roomMascot) + '</span>' +
       '<span class="pet-bar home-pet-bar"><span class="pet-bar-fill" style="width:' + hunger + '%"></span></span></div></div>';
   }
   const b = $('homeMascotBtn'); if(b) b.onclick = () => switchPage('more');
@@ -557,8 +570,9 @@ function renderMascot(){
   }
   const hunger = mascotHunger(S.roomMascot);
   box.innerHTML =
-    '<div class="mascot-stage big"><div class="mascot-walker">' + mascotSvg(S.roomMascot.species) + '<span class="pet-shadow"></span></div></div>' +
-    '<p class="pet-name-line"><b>' + esc(S.roomMascot.name || '名前なし') + '</b>　Lv.' + mascotLevel(S.roomMascot) + '　<span class="muted">' + mascotMood(S.roomMascot) + '</span></p>' +
+    '<div class="mascot-stage big"><div class="mascot-walker" style="width:' + Math.round(108 * mascotStage(S.roomMascot).scale) + 'px"><span class="mascot-acc">' + mascotStage(S.roomMascot).acc + '</span>' + mascotSvg(S.roomMascot.species) + '<span class="pet-shadow"></span></div></div>' +
+    '<p class="pet-name-line"><b>' + esc(S.roomMascot.name || '名前なし') + '</b>　Lv.' + mascotLevel(S.roomMascot) + ' ' + mascotStage(S.roomMascot).label + '　<span class="muted">' + mascotMood(S.roomMascot) + '</span></p>' +
+    '<div class="pet-bar-label">経験値 ' + mascotExpPct(S.roomMascot) + '%（次のレベルまで）</div><div class="pet-bar"><div class="pet-bar-fill exp" style="width:' + mascotExpPct(S.roomMascot) + '%"></div></div>' +
     (S.roomMascot.lastFedBy ? '<p class="muted" style="text-align:center;margin:0 0 8px">最後に餌をあげたのは ' + esc(S.roomMascot.lastFedBy) + '</p>' : '') +
     '<div class="pet-bar-label">おなか ' + hunger + '%</div><div class="pet-bar"><div class="pet-bar-fill" style="width:' + hunger + '%"></div></div>' +
     '<label class="fld"><span>マスコットの名前</span><input id="mascotName" type="text" maxlength="12" value="' + esc(S.roomMascot.name || '') + '" placeholder="名前を付けてね"></label>' +
@@ -583,6 +597,155 @@ function renderMascot(){
     S.roomMascot.species = b.dataset.mascotChange;
     saveMascot(); renderMascot(); renderHomeMascot(); showToast('マスコットを変えたよ');
   });
+}
+const DAILY_QUESTIONS = [
+  '恋人からプレゼント！すぐ開ける vs 当日まで我慢、どちらにしますか？',
+  '休みの日は家でまったり派？外で遊ぶ派？',
+  '今いちばん食べたいものは？',
+  '最近いちばん笑ったことは？',
+  '朝型？夜型？',
+  '旅行するなら海と山どっち？',
+  '好きな季節とその理由は？',
+  '今の気分を色で表すと？',
+  '子どもの頃の夢はなんだった？',
+  '最近買ってよかったものは？',
+  '理想のデートプランは？',
+  '苦手な食べ物は？',
+  '好きな映画やアニメは？',
+  '今ほしいものベスト3は？',
+  '得意な料理は？作ってほしい料理は？',
+  '雨の日は何して過ごす？',
+  '最近がんばったことは？',
+  '将来住みたい場所は？',
+  '好きな音楽のジャンルは？',
+  '一週間休みがあったら何する？',
+  '朝ごはんはパン派？ごはん派？',
+  '好きな動物は？',
+  '最近の小さな幸せは？',
+  '記念日にしたいことは？',
+  'タイムマシンがあったらいつに行く？',
+  '宝くじが当たったら何する？',
+  '好きなコンビニスイーツは？',
+  '運動するなら何がいい？',
+  '今の悩みをひとつ言うなら？',
+  '相手の好きなところをひとつ！',
+  '一緒にやってみたいことは？',
+  '好きな飲み物は？',
+  '冬の楽しみは？',
+  '夏の楽しみは？',
+  '最近覚えた言葉や知識は？',
+  '部屋の模様替えするならどうしたい？',
+  '好きなゲームは？',
+  'カラオケで歌う曲は？',
+  '理想の朝の過ごし方は？',
+  '寝る前にすることルーティンは？',
+  '最近見た夢を覚えてる？',
+  '好きな香りは？',
+  '無人島にひとつだけ持っていくなら？',
+  '今の自分に点数をつけるなら何点？理由も！',
+  '相手に直してほしいところ、ある？',
+  'ふたりの思い出で一番好きなのは？',
+  '来年の目標は？',
+  '好きな花は？',
+  'お風呂はシャワー派？湯船派？',
+  'スマホの待ち受けは何？',
+  '最近ハマってることは？',
+  '好きな曜日は？',
+  '誕生日にほしいものは？',
+  '一緒に住むならどんな家？',
+  '好きな教科だったのは？',
+  '怖いものはある？',
+  '今いちばん行きたい場所は？',
+  '相手に言われて嬉しかった言葉は？',
+  '休日の理想の起きる時間は？',
+  '好きな味付けは？甘い・辛い・しょっぱい'
+];
+function todayKey(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function questionFor(dateKey){
+  let h = 0; for(const c of dateKey) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return DAILY_QUESTIONS[h % DAILY_QUESTIONS.length];
+}
+function renderHomeDaily(){
+  const box = $('homeDaily'); if(!box) return;
+  if(!S.room){ box.innerHTML = ''; return; }
+  const today = todayKey();
+  const q = (S.dailyQ && S.dailyQ.date === today) ? S.dailyQ : null;
+  const answers = (q && q.answers) || {};
+  const mine = !!answers[S.uid];
+  const others = Object.keys(answers).filter(u => u !== S.uid).length;
+  const state = mine ? (others ? '💕 みんなの回答が見れるよ' : '⏳ 相手の回答待ち…') : '💌 今日の質問が届いたよ';
+  box.innerHTML = '<button class="home-pet-card" id="homeDailyBtn"><span class="home-daily-ic">💌</span><span class="home-pet-main"><b>今日の質問</b><br><span class="muted">' + state + '</span></span><span class="muted">›</span></button>';
+  const b = $('homeDailyBtn'); if(b) b.onclick = openQuestion;
+}
+let qMood = '💗';
+function openQuestion(){
+  const today = todayKey();
+  const q = (S.dailyQ && S.dailyQ.date === today) ? S.dailyQ : {date: today, answers: {}};
+  const answers = q.answers || {};
+  $('qText').textContent = questionFor(today);
+  const body = $('qBody');
+  const memberName = (uid) => { const m = (S.members || {})[uid]; return uid === S.uid ? myName() : ((m && m.name) || '相手'); };
+  if(answers[S.uid]){
+    const rows = Object.keys(answers).map(uid =>
+      '<div class="q-answer"><b>' + esc(answers[uid].mood || '💗') + ' ' + esc(memberName(uid)) + '</b><p>' + esc(answers[uid].text) + '</p></div>').join('');
+    const waiting = Object.keys(S.members || {}).filter(u => u !== S.uid && !answers[u]).length;
+    body.innerHTML = rows + (waiting ? '<p class="muted">相手はまだ答えていないよ。答えたらここに見えるようになるね</p>' : '');
+  }else{
+    const moods = ['💗','😊','🥰','😴','🤔','😆','🥺','🔥'];
+    body.innerHTML =
+      '<p class="muted">まず今日の気分を選んでね</p><div class="dress-row" id="qMoods">' +
+      moods.map(m => '<button class="dress-chip q-mood' + (m === qMood ? ' sel' : '') + '" data-qmood="' + m + '">' + m + '</button>').join('') + '</div>' +
+      '<label class="fld"><span>回答</span><textarea id="qInput" rows="3" maxlength="200" placeholder="ここに書いてね"></textarea></label>' +
+      '<button id="qSubmit" class="primary" style="width:100%">回答する（+30円）</button>' +
+      '<p class="muted">みんなが答えるまで、お互いの回答は見えないよ</p>';
+    body.querySelectorAll('[data-qmood]').forEach(b => b.onclick = () => { qMood = b.dataset.qmood; openQuestion(); });
+    $('qSubmit').onclick = async () => {
+      const text = ($('qInput').value || '').trim();
+      if(!text){ showToast('回答を書いてね'); return; }
+      const next = {date: today, answers: Object.assign({}, answers)};
+      next.answers[S.uid] = {text: text, mood: qMood, ts: Date.now()};
+      S.dailyQ = next;
+      try{ await roomRef().set({dailyQ: next}, {merge: true}); }catch(e){}
+      addCoins(30, '今日の質問に回答', false);
+      if(S.roomMascot){ S.roomMascot.exp = (S.roomMascot.exp || 0) + 15; saveMascot(); renderHomeMascot(); }
+      try{ sendPushToOthers(myName(), '💌 今日の質問に答えたよ'); }catch(e){}
+      renderHomeDaily(); openQuestion();
+      showToast('回答したよ');
+    };
+  }
+  $('questionModal').classList.remove('hidden');
+}
+const BONUS_REWARDS = [50, 50, 100, 100, 150, 200, 300];
+function bonusWeekKey(){
+  const d = new Date(); const day = (d.getDay() + 6) % 7;
+  const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day);
+  return mon.getFullYear() + '-' + String(mon.getMonth() + 1).padStart(2, '0') + '-' + String(mon.getDate()).padStart(2, '0');
+}
+function bonusState(){
+  const week = bonusWeekKey();
+  if(!S.loginBonus || S.loginBonus.week !== week) return {week: week, days: []};
+  return S.loginBonus;
+}
+let bonusShownFor = '';
+function maybeShowBonus(){
+  if(!S.uid || !S.room) return;
+  const st = bonusState();
+  const todayIdx = (new Date().getDay() + 6) % 7;
+  if(st.days.includes(todayIdx)) return;
+  if(bonusShownFor === todayKey()) return;
+  bonusShownFor = todayKey();
+  renderBonus();
+  $('bonusModal').classList.remove('hidden');
+}
+function renderBonus(){
+  const st = bonusState();
+  const todayIdx = (new Date().getDay() + 6) % 7;
+  const labels = ['月','火','水','木','金','土','日'];
+  $('bonusStamps').innerHTML = BONUS_REWARDS.map((r, i) => {
+    const got = st.days.includes(i);
+    const cls = got ? 'got' : (i === todayIdx ? 'today' : '');
+    return '<div class="bonus-stamp ' + cls + '"><span class="bonus-ic">' + (got ? '✅' : '🎁') + '</span><span>' + labels[i] + '</span><b>' + r + '円</b></div>';
+  }).join('');
 }
 let dressOpen = {};
 function renderDressUp(){
@@ -751,6 +914,8 @@ async function loadUserProfile(){
     S.items = Array.isArray(d.items) ? d.items : [];
     S.frame = d.frame || ''; S.lastBonus = d.lastBonus || '';
     S.equipped = (d.equipped && typeof d.equipped === 'object') ? Object.assign({frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}, d.equipped) : {frame: S.frame || '', nameColor:'', bubble:'', title:''};
+    S.loginBonus = (d.loginBonus && typeof d.loginBonus === 'object') ? d.loginBonus : null;
+    try{ maybeShowBonus(); }catch(e){}
     if(typeof d.coins === 'number'){ S.coins = d.coins; }
     else{ S.coins = 0; addCoins(coinSettings.welcome, 'はじめましてボーナス', false); }
     const today = dateStrOf(new Date());
@@ -1104,6 +1269,7 @@ function applyRemoteRoom(d){
   if(d.coinGifts && typeof d.coinGifts === 'object'){ S.coinGifts = d.coinGifts; renderCoinCard(); }
   if(d.gifts && typeof d.gifts === 'object'){ S.gifts = d.gifts; renderCoinCard(); }
   if('mascot' in d){ S.roomMascot = (d.mascot && typeof d.mascot === 'object') ? d.mascot : null; try{ renderHomeMascot(); renderMascot(); }catch(e){} }
+  if('dailyQ' in d){ S.dailyQ = (d.dailyQ && typeof d.dailyQ === 'object') ? d.dailyQ : null; try{ renderHomeDaily(); }catch(e){} }
   saveLocal();
   renderHeader();
   refreshAvatars();
@@ -2450,6 +2616,21 @@ function init(){
   const rpB = $('rpBackdrop'); if(rpB) rpB.onclick = () => $('roomPick').classList.add('hidden');
   $('calPrev').onclick = () => { if(calCursor){ calCursor.setMonth(calCursor.getMonth() - 1); calAnimPending = true; renderCalendar(); } };
   $('calNext').onclick = () => { if(calCursor){ calCursor.setMonth(calCursor.getMonth() + 1); calAnimPending = true; renderCalendar(); } };
+  $('bonusClose').onclick = () => $('bonusModal').classList.add('hidden');
+  $('qClose').onclick = () => $('questionModal').classList.add('hidden');
+  $('bonusClaim').onclick = async () => {
+    const st = bonusState();
+    const todayIdx = (new Date().getDay() + 6) % 7;
+    if(st.days.includes(todayIdx)){ $('bonusModal').classList.add('hidden'); return; }
+    st.days = st.days.concat([todayIdx]);
+    S.loginBonus = st;
+    try{ await db.collection('users').doc(S.uid).set({loginBonus: st}, {merge: true}); }catch(e){}
+    addCoins(BONUS_REWARDS[todayIdx], 'ログインボーナス', false);
+    if(S.roomMascot){ S.roomMascot.exp = (S.roomMascot.exp || 0) + 10; saveMascot(); renderHomeMascot(); }
+    renderBonus();
+    showToast('🎁 ' + BONUS_REWARDS[todayIdx] + '円もらったよ');
+    setTimeout(() => $('bonusModal').classList.add('hidden'), 700);
+  };
   const smb = $('summaryBtn'); if(smb) smb.onclick = openSummary;
   document.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => lockKey(b.dataset.pin));
   const psb = $('pinSetBtn'); if(psb) psb.onclick = () => {

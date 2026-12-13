@@ -901,3 +901,20 @@ button.small,.small{font-size:12.5px;padding:6px 11px}
 @keyframes mascotJump{0%{transform:translateY(0) scaleY(.92)}40%{transform:translateY(-30px) scaleY(1.05) rotate(-4deg)}70%{transform:translateY(0) scaleY(.9)}100%{transform:translateY(0)}}
 .mascot-heart{position:absolute;font-size:22px;pointer-events:none;animation:mascotHeart 1.1s ease-out forwards;z-index:3}
 @keyframes mascotHeart{0%{opacity:0;transform:translateY(6px) scale(.6)}25%{opacity:1}100%{opacity:0;transform:translateY(-52px) scale(1.25) rotate(10deg)}}
+
+/* 1.2.0 growth, bonus, daily question */
+.mascot-acc{position:absolute;top:-14px;right:2px;font-size:20px;z-index:2;animation:mascotSpeech 2.2s ease-in-out infinite}
+.mascot-walker{position:absolute}
+.pet-bar-fill.exp{background:linear-gradient(90deg,#f59e0b,#ff5f9e)}
+.home-daily-ic{font-size:26px;flex:none}
+.bonus-card{text-align:center}
+.bonus-stamps{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:14px 0}
+.bonus-stamp{display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--surface2);border:2px solid var(--border);border-radius:12px;padding:8px 2px;font-size:11px;color:var(--muted)}
+.bonus-stamp b{color:var(--text);font-size:11.5px}
+.bonus-stamp.today{border-color:var(--accent,#ff5f9e);animation:mascotSpeech 1.6s ease-in-out infinite}
+.bonus-stamp.got{opacity:.75}
+.bonus-ic{font-size:20px}
+.q-text{font-size:16px;font-weight:700;line-height:1.6}
+.q-answer{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:10px 12px;margin:8px 0}
+.q-answer p{margin:4px 0 0;white-space:pre-wrap}
+.q-mood{font-size:17px;padding:6px 11px}
