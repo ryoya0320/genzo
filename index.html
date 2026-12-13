@@ -16,7 +16,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261213a">
+<link rel="stylesheet" href="style.css?v=20261213b">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -306,9 +306,9 @@
       <div class="card">
         <h3>🪙 コイン</h3>
         <p class="coin-balance"><span id="coinBalance">—</span> 円</p>
-        <p class="muted">日記を書くと +100円、毎日のログインで +50円もらえるよ（アプリ内だけのお金）。</p>
+        <p class="muted" id="coinEarnText">日記やログインでコインがもらえるよ（アプリ内だけのお金）。</p>
         <div id="coinGifts"></div>
-        <h4 class="coin-h">🛍 ショップ（アイコンフレーム）</h4>
+        <h4 class="coin-h">🛍 ショップ</h4>
         <div id="coinShop"></div>
         <h4 class="coin-h">💸 部屋のメンバーに送る</h4>
         <label class="fld"><span>送る相手</span><select id="coinSendTo"></select></label>
@@ -421,6 +421,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261213a"></script>
+<script src="app.js?v=20261213b"></script>
 </body>
 </html>

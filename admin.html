@@ -72,6 +72,7 @@
     <button data-sec="users">👥 ユーザー</button>
     <button data-sec="notice">📢 お知らせ</button>
     <button data-sec="inquiry">📩 問い合わせ</button>
+    <button data-sec="coin">🪙 コイン</button>
     <button data-sec="maint">🔧 メンテナンス</button>
     <button data-sec="files">📝 ファイル編集</button>
   </nav>
@@ -120,6 +121,28 @@
   <div class="admin-sec hidden" id="sec-inquiry">
     <div class="card"><h2>📩 問い合わせ</h2>
       <div id="inquiryList"><p class="muted">読み込み中…</p></div>
+    </div>
+  </div>
+
+  <div class="admin-sec hidden" id="sec-coin">
+    <div class="card"><h2>🪙 コイン獲得量の設定</h2>
+      <label class="fld"><span>日記を書いたとき（円）</span><input id="csDiary" type="number" min="0"></label>
+      <label class="fld"><span>毎日のログインボーナス（円）</span><input id="csLogin" type="number" min="0"></label>
+      <label class="fld"><span>はじめましてボーナス（円）</span><input id="csWelcome" type="number" min="0"></label>
+      <label class="fld"><span>コメントしたとき（円）</span><input id="csComment" type="number" min="0"></label>
+      <button id="csSave">獲得量を保存する</button>
+      <p id="csMsg" class="muted"></p>
+    </div>
+    <div class="card"><h2>🛍 ショップ商品の管理</h2>
+      <p class="muted">種類：frame=アイコンフレーム（値: frame-pink / frame-blue / frame-green / frame-purple / frame-gold / frame-sakura / frame-neon / frame-rainbow）、nameColor=名前カラー（値: #ff5f9e のような色コード）、bubble=吹き出し（値: ocean / sunset / mint / sakura / black / gold）、title=称号（値: 表示したい文字）。チェックを外すとショップから消えます。</p>
+      <div id="shopEditor"></div>
+      <button id="shopAdd" class="secondary">＋ 商品を追加</button>
+      <button id="shopSave">商品を保存する</button>
+      <p id="shopMsg" class="muted"></p>
+    </div>
+    <div class="card"><h2>👤 ユーザー別コイン管理</h2>
+      <p class="muted">残高の増減は、そのユーザーが次にアプリを開いたとき（再ログイン時）に反映されます。</p>
+      <div id="coinUsers"><p class="muted">読み込み中…</p></div>
     </div>
   </div>
 
@@ -182,6 +205,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="admin.js?v=20261212b"></script>
+<script src="admin.js?v=20261213a"></script>
 </body>
 </html>

@@ -632,3 +632,20 @@ button:active{transform:scale(.95)}
 .frame-blue{box-shadow:0 0 0 3px #4da3ff}
 .frame-gold{box-shadow:0 0 0 3px #f5c542,0 0 10px rgba(245,197,66,.7)}
 .frame-rainbow{box-shadow:0 0 0 3px #ff5f6d,0 0 0 5px #ffc371,0 0 0 7px #47cf73,0 0 0 9px #4da3ff}
+
+/* diary85 shop */
+.coin-shop-h{margin:14px 0 6px;font-size:14px;color:var(--muted)}
+.coin-demo-name{font-weight:800;min-width:64px;text-align:center}
+.coin-demo-title{font-size:13px;background:var(--surface2,#eee);border-radius:999px;padding:4px 10px;white-space:nowrap}
+.coin-demo-bubble{color:#fff;border-radius:14px;padding:5px 11px;font-size:13px;white-space:nowrap}
+.frame-green{box-shadow:0 0 0 3px #3ecf6e}
+.frame-purple{box-shadow:0 0 0 3px #a855f7}
+.frame-sakura{box-shadow:0 0 0 3px #ffb7c5,0 0 0 5px #ff8fab}
+.frame-neon{box-shadow:0 0 0 2px #22d3ee,0 0 12px rgba(34,211,238,.9)}
+.bub-ocean,body[data-bubble="ocean"] .chat-row.me .bubble{background:linear-gradient(135deg,#0ea5e9,#2563eb)}
+.bub-sunset,body[data-bubble="sunset"] .chat-row.me .bubble{background:linear-gradient(135deg,#f97316,#ec4899)}
+.bub-mint,body[data-bubble="mint"] .chat-row.me .bubble{background:linear-gradient(135deg,#10b981,#14b8a6)}
+.bub-sakura,body[data-bubble="sakura"] .chat-row.me .bubble{background:linear-gradient(135deg,#f9a8d4,#fb7185)}
+.bub-black,body[data-bubble="black"] .chat-row.me .bubble{background:#111;border:1px solid #444}
+.bub-gold,body[data-bubble="gold"] .chat-row.me .bubble{background:linear-gradient(135deg,#f59e0b,#d97706)}
+.chat-title{font-size:11px;opacity:.85}

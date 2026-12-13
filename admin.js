@@ -16,6 +16,10 @@ try{ if(firebase.apps.length === 0) firebase.initializeApp(firebaseConfig); auth
 
 let roomsData = []; // [{code, data}]
 let inquiriesData = [];
+let coinCfg = {diary: 100, login: 50, welcome: 1000, comment: 10};
+let shopCfg = null;
+let coinUsersData = [];
+const ADMIN_DEFAULT_SHOP = [{"id": "frame-pink", "name": "ピンクフレーム", "price": 300, "type": "frame", "value": "frame-pink", "enabled": true}, {"id": "frame-blue", "name": "ブルーフレーム", "price": 300, "type": "frame", "value": "frame-blue", "enabled": true}, {"id": "frame-green", "name": "グリーンフレーム", "price": 300, "type": "frame", "value": "frame-green", "enabled": true}, {"id": "frame-purple", "name": "パープルフレーム", "price": 400, "type": "frame", "value": "frame-purple", "enabled": true}, {"id": "frame-gold", "name": "ゴールドフレーム", "price": 500, "type": "frame", "value": "frame-gold", "enabled": true}, {"id": "frame-sakura", "name": "さくらフレーム", "price": 600, "type": "frame", "value": "frame-sakura", "enabled": true}, {"id": "frame-neon", "name": "ネオンフレーム", "price": 800, "type": "frame", "value": "frame-neon", "enabled": true}, {"id": "frame-rainbow", "name": "レインボーフレーム", "price": 1000, "type": "frame", "value": "frame-rainbow", "enabled": true}, {"id": "nc-pink", "name": "名前カラー・ピンク", "price": 300, "type": "nameColor", "value": "#ff5f9e", "enabled": true}, {"id": "nc-blue", "name": "名前カラー・ブルー", "price": 300, "type": "nameColor", "value": "#4da3ff", "enabled": true}, {"id": "nc-green", "name": "名前カラー・グリーン", "price": 300, "type": "nameColor", "value": "#2e9e5b", "enabled": true}, {"id": "nc-purple", "name": "名前カラー・パープル", "price": 400, "type": "nameColor", "value": "#8b5cf6", "enabled": true}, {"id": "nc-red", "name": "名前カラー・レッド", "price": 400, "type": "nameColor", "value": "#e5484d", "enabled": true}, {"id": "nc-gold", "name": "名前カラー・ゴールド", "price": 800, "type": "nameColor", "value": "#d4a017", "enabled": true}, {"id": "bub-ocean", "name": "吹き出し・オーシャン", "price": 500, "type": "bubble", "value": "ocean", "enabled": true}, {"id": "bub-sunset", "name": "吹き出し・サンセット", "price": 500, "type": "bubble", "value": "sunset", "enabled": true}, {"id": "bub-mint", "name": "吹き出し・ミント", "price": 500, "type": "bubble", "value": "mint", "enabled": true}, {"id": "bub-sakura", "name": "吹き出し・さくら", "price": 600, "type": "bubble", "value": "sakura", "enabled": true}, {"id": "bub-black", "name": "吹き出し・ブラック", "price": 800, "type": "bubble", "value": "black", "enabled": true}, {"id": "bub-gold", "name": "吹き出し・ゴールド", "price": 1000, "type": "bubble", "value": "gold", "enabled": true}, {"id": "title-cat", "name": "称号・🐱 猫マスター", "price": 500, "type": "title", "value": "🐱 猫マスター", "enabled": true}, {"id": "title-star", "name": "称号・⭐ スター", "price": 800, "type": "title", "value": "⭐ スター", "enabled": true}, {"id": "title-flame", "name": "称号・🔥 炎の使い手", "price": 1000, "type": "title", "value": "🔥 炎の使い手", "enabled": true}, {"id": "title-moon", "name": "称号・🌙 夜の住人", "price": 1000, "type": "title", "value": "🌙 夜の住人", "enabled": true}, {"id": "title-sakura", "name": "称号・🌸 桜の精", "price": 1500, "type": "title", "value": "🌸 桜の精", "enabled": true}, {"id": "title-diamond", "name": "称号・💎 ダイヤモンド", "price": 2000, "type": "title", "value": "💎 ダイヤモンド", "enabled": true}, {"id": "title-king", "name": "称号・👑 王様", "price": 3000, "type": "title", "value": "👑 王様", "enabled": true}];
 let roomEntries = {}; // code -> entries[]
 let bans = {uids: [], rooms: [], uidUntil: {}};
 let maint = {maintenance: false, message: ''};
@@ -42,6 +46,7 @@ document.querySelectorAll('.nav button').forEach(b => b.onclick = () => {
   if(b.dataset.sec === 'rooms') renderRooms();
   if(b.dataset.sec === 'users') renderUsers();
   if(b.dataset.sec === 'inquiry') renderInquiries();
+  if(b.dataset.sec === 'coin') renderCoinAdmin();
 });
 
 async function loadAll(){
@@ -66,12 +71,18 @@ async function loadAll(){
     maint = ms.exists ? (ms.data() || {maintenance: false, message: ''}) : {maintenance: false, message: ''};
     const md = ms.exists ? (ms.data() || {}) : {};
     evCfg = {events: Array.isArray(md.events) ? md.events : [], hiddenEvents: Array.isArray(md.hiddenEvents) ? md.hiddenEvents : []};
+    coinCfg = Object.assign({diary: 100, login: 50, welcome: 1000, comment: 10}, (md.coinSettings && typeof md.coinSettings === 'object') ? md.coinSettings : {});
+    shopCfg = (Array.isArray(md.shopItems) && md.shopItems.length) ? md.shopItems : null;
   }catch(e){ console.warn('maint load failed', e); }
   try{
     const iq = await db.collection('inquiries').orderBy('ts', 'desc').limit(100).get();
     inquiriesData = iq.docs.map(d => Object.assign({id: d.id}, d.data()));
   }catch(e){ console.warn('inquiries load failed', e); inquiriesData = []; }
-  renderDash(); renderRooms(); renderUsers(); renderBans(); renderMaint(); renderEvents(); renderInquiries();
+  try{
+    const us = await db.collection('users').get();
+    coinUsersData = us.docs.map(d => Object.assign({uid: d.id}, d.data())).filter(u => !u.wiped);
+  }catch(e){ console.warn('users load failed', e); coinUsersData = []; }
+  renderDash(); renderRooms(); renderUsers(); renderBans(); renderMaint(); renderEvents(); renderInquiries(); renderCoinAdmin();
 }
 document.querySelectorAll('[data-atheme]').forEach(b => b.onclick = () => {
   document.documentElement.dataset.theme = b.dataset.atheme;
@@ -364,6 +375,76 @@ function renderInquiries(){
     }catch(e){ showToast('削除できませんでした'); }
   });
 }
+function shopEditorItems(){ return (shopCfg && shopCfg.length ? shopCfg : ADMIN_DEFAULT_SHOP).map(it => Object.assign({}, it)); }
+function renderCoinAdmin(){
+  if(!$('csDiary')) return;
+  $('csDiary').value = coinCfg.diary; $('csLogin').value = coinCfg.login;
+  $('csWelcome').value = coinCfg.welcome; $('csComment').value = coinCfg.comment;
+  renderShopEditor(shopEditorItems());
+  const box = $('coinUsers');
+  box.innerHTML = coinUsersData.length ? coinUsersData.map(u =>
+    '<div class="item">👤 <b>' + esc(u.name || '（名前なし）') + '</b>　<span class="muted">' + esc(u.email || '') + '</span>' +
+    '<br>残高：<b>' + (typeof u.coins === 'number' ? u.coins.toLocaleString('ja-JP') : '未設定') + '円</b>　所有アイテム：' + ((u.items || []).length) + '個' +
+    '<br><input type="number" placeholder="増減（例: 500 / -200）" data-coin-amt="' + esc(u.uid) + '" style="width:170px"> ' +
+    '<button class="small" data-coin-apply="' + esc(u.uid) + '">残高を変更</button> ' +
+    '<button class="small danger" data-coin-wipe="' + esc(u.uid) + '">アイテム没収</button></div>'
+  ).join('') : '<p class="muted">ユーザーがいません</p>';
+  box.querySelectorAll('[data-coin-apply]').forEach(b => b.onclick = async () => {
+    const uid = b.dataset.coinApply;
+    const inp = box.querySelector('[data-coin-amt="' + uid + '"]');
+    const delta = Math.floor(Number(inp.value));
+    if(!delta){ showToast('金額を入れてください'); return; }
+    const u = coinUsersData.find(x => x.uid === uid); if(!u) return;
+    const next = Math.max(0, (typeof u.coins === 'number' ? u.coins : 0) + delta);
+    const log = [{label: '運営からの調整', amount: delta, ts: Date.now()}].concat(Array.isArray(u.coinLog) ? u.coinLog : []).slice(0, 30);
+    try{
+      await db.collection('users').doc(uid).set({coins: next, coinLog: log}, {merge: true});
+      u.coins = next; u.coinLog = log; inp.value = '';
+      renderCoinAdmin(); showToast('残高を ' + next.toLocaleString('ja-JP') + '円 にしました');
+    }catch(e){ showToast('変更できませんでした'); }
+  });
+  box.querySelectorAll('[data-coin-wipe]').forEach(b => b.onclick = async () => {
+    const uid = b.dataset.coinWipe;
+    if(!confirm('このユーザーの所有アイテムと装備をすべて取り消しますか？')) return;
+    try{
+      await db.collection('users').doc(uid).set({items: [], equipped: {frame:'',nameColor:'',bubble:'',title:''}, frame: ''}, {merge: true});
+      const u = coinUsersData.find(x => x.uid === uid); if(u){ u.items = []; u.equipped = {}; }
+      renderCoinAdmin(); showToast('アイテムを没収しました');
+    }catch(e){ showToast('できませんでした'); }
+  });
+}
+function renderShopEditor(items){
+  const el = $('shopEditor'); if(!el) return;
+  const types = ['frame', 'nameColor', 'bubble', 'title'];
+  el.innerHTML = items.map((it, i) =>
+    '<div class="item" data-shop-row="' + i + '">' +
+    '<input type="checkbox" data-f="enabled"' + (it.enabled !== false ? ' checked' : '') + ' title="販売中"> ' +
+    '<input type="text" data-f="name" value="' + esc(it.name || '') + '" placeholder="商品名" style="width:190px"> ' +
+    '<input type="number" data-f="price" value="' + (it.price || 0) + '" min="0" style="width:90px">円 ' +
+    '<select data-f="type">' + types.map(t => '<option value="' + t + '"' + (it.type === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select> ' +
+    '<input type="text" data-f="value" value="' + esc(it.value || '') + '" placeholder="値" style="width:150px"> ' +
+    '<input type="hidden" data-f="id" value="' + esc(it.id || '') + '">' +
+    '<button class="small danger" data-shop-del="' + i + '">削除</button></div>'
+  ).join('');
+  el.querySelectorAll('[data-shop-del]').forEach(b => b.onclick = () => {
+    const cur = collectShopEditor();
+    cur.splice(Number(b.dataset.shopDel), 1);
+    renderShopEditor(cur);
+  });
+}
+function collectShopEditor(){
+  return Array.from(document.querySelectorAll('[data-shop-row]')).map(row => {
+    const get = f => row.querySelector('[data-f="' + f + '"]');
+    return {
+      id: get('id').value || ('item-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)),
+      name: get('name').value.trim(),
+      price: Math.max(0, Math.floor(Number(get('price').value) || 0)),
+      type: get('type').value,
+      value: get('value').value.trim(),
+      enabled: get('enabled').checked
+    };
+  }).filter(it => it.name && it.value);
+}
 function renderBans(){
   const el = $('banList');
   const items = [];
@@ -626,3 +707,34 @@ $('fileSave').onclick = async () => {
   }catch(e){ msgEl.textContent = '保存できませんでした（' + e.message + '）'; }
 };
 renderGhTokenState();
+
+const csSaveBtn = $('csSave');
+if(csSaveBtn) csSaveBtn.onclick = async () => {
+  coinCfg = {
+    diary: Math.max(0, Math.floor(Number($('csDiary').value) || 0)),
+    login: Math.max(0, Math.floor(Number($('csLogin').value) || 0)),
+    welcome: Math.max(0, Math.floor(Number($('csWelcome').value) || 0)),
+    comment: Math.max(0, Math.floor(Number($('csComment').value) || 0))
+  };
+  try{
+    await db.collection('config').doc('diary').set({coinSettings: coinCfg}, {merge: true});
+    $('csMsg').textContent = '保存しました。アプリ側にすぐ反映されます';
+    showToast('獲得量を保存しました');
+  }catch(e){ $('csMsg').textContent = '保存できませんでした'; }
+};
+const shopAddBtn = $('shopAdd');
+if(shopAddBtn) shopAddBtn.onclick = () => {
+  const cur = collectShopEditor();
+  cur.push({id: 'item-' + Date.now().toString(36), name: '新しい商品', price: 500, type: 'frame', value: 'frame-pink', enabled: true});
+  renderShopEditor(cur);
+};
+const shopSaveBtn = $('shopSave');
+if(shopSaveBtn) shopSaveBtn.onclick = async () => {
+  const items = collectShopEditor();
+  try{
+    await db.collection('config').doc('diary').set({shopItems: items}, {merge: true});
+    shopCfg = items;
+    $('shopMsg').textContent = '保存しました（' + items.length + '商品）。アプリ側にすぐ反映されます';
+    showToast('商品を保存しました');
+  }catch(e){ $('shopMsg').textContent = '保存できませんでした'; }
+};
