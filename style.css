@@ -708,3 +708,7 @@ html[data-theme="galaxy"]{--bg:#0a0a1f;--surface:#141433;--surface2:#1d1d47;--su
 .entry-card:active,.talk-row:active,.home-room-card:active{transform:scale(.975)}
 .theme-btn{transition:transform .15s}
 .theme-btn:active{transform:scale(.93)}
+
+/* diary89 top coin */
+.top-coin{display:inline-flex;align-items:center;gap:2px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:800;min-width:76px;justify-content:center;transition:transform .15s}
+.top-coin:active{transform:scale(.92)}

@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-13-diary88';
+const APP_VERSION = '2026-12-13-diary89';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -382,12 +382,13 @@ function addCoins(amount, label, toast){
   S.coins += amount;
   S.coinLog = [{label: label, amount: amount, ts: Date.now()}].concat(S.coinLog || []).slice(0, 30);
   saveCoins(); renderCoinCard();
-  ['coinBalance', 'shopBalance'].forEach(id => { const el = $(id); if(el){ el.classList.remove('coin-pop'); void el.offsetWidth; el.classList.add('coin-pop'); } });
+  ['coinBalance', 'shopBalance', 'topCoin'].forEach(id => { const el = $(id); if(el){ el.classList.remove('coin-pop'); void el.offsetWidth; el.classList.add('coin-pop'); } });
   if(toast) showToast('🪙 ' + label + ' +' + fmtYen(amount) + '円（残高 ' + fmtYen(S.coins) + '円）');
 }
 function renderCoinCard(){
   const bal = $('coinBalance'); if(!bal) return;
   bal.textContent = S.coins === null ? '—' : fmtYen(S.coins);
+  const tc = $('topCoin'); if(tc) tc.textContent = S.coins === null ? '—' : fmtYen(S.coins);
   const earn = $('coinEarnText');
   if(earn) earn.textContent = '日記を書くと +' + fmtYen(coinSettings.diary) + '円、毎日のログインで +' + fmtYen(coinSettings.login) + '円、コメントで +' + fmtYen(coinSettings.comment) + '円もらえるよ（アプリ内だけのお金）。';
   const sel = $('coinSendTo');
@@ -2393,6 +2394,7 @@ function init(){
   const g1 = $('gacha1'); if(g1) g1.onclick = () => runGacha(1);
   const g10 = $('gacha10'); if(g10) g10.onclick = () => runGacha(10);
   const osb = $('openShopBtn'); if(osb) osb.onclick = () => switchPage('shop');
+  const tcb = $('topCoinBtn'); if(tcb) tcb.onclick = () => switchPage('shop');
   const sbk = $('shopBack'); if(sbk) sbk.onclick = () => switchPage('more');
   const csb = $('coinSendBtn');
   if(csb) csb.onclick = async () => {
