@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.2.7';
+const APP_VERSION = '1.2.8';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -69,6 +69,7 @@ function showView(name){
   ['splash','auth','profile','room','main'].forEach(v => $('view-' + v).classList.toggle('hidden', v !== name));
 }
 function switchPage(name){
+  if(name === 'talks') name = 'chat';
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
   document.querySelectorAll('.bottomnav button').forEach(b => b.classList.toggle('active', b.dataset.page === name || (name === 'chat' && b.dataset.page === 'talks') || (name === 'shop' && b.dataset.page === 'more')));
   document.querySelector('main').scrollTop = 0;
@@ -513,25 +514,15 @@ function questionFor(dateKey){
 }
 function renderHomeDaily(){
   const box = $('homeDaily'); if(!box) return;
-  const rooms = diaryRooms();
-  if(!rooms.length){ box.innerHTML = ''; return; }
+  if(!S.room){ box.innerHTML = ''; return; }
   const today = todayKey();
-  box.innerHTML = rooms.map(r => {
-    const q = (r.code === S.room)
-      ? ((S.dailyQ && S.dailyQ.date === today) ? S.dailyQ : null)
-      : ((r.dailyQ && r.dailyQ.date === today) ? r.dailyQ : null);
-    const answers = (q && q.answers) || {};
-    const mine = !!answers[S.uid];
-    const others = Object.keys(answers).filter(u => u !== S.uid).length;
-    const state = mine ? (others ? '💕 みんなの回答が見れるよ' : '⏳ 相手の回答待ち…') : '💌 今日の質問が届いたよ';
-    const title = rooms.length > 1 ? '今日の質問（' + esc(talkRoomTitle(r)) + '）' : '今日の質問';
-    return '<button class="home-pet-card" data-daily-room="' + esc(r.code) + '"><span class="home-daily-ic">💌</span><span class="home-pet-main"><b>' + title + '</b><br><span class="muted">' + state + '</span></span><span class="muted">›</span></button>';
-  }).join('');
-  box.querySelectorAll('[data-daily-room]').forEach(b => b.onclick = () => {
-    const code = b.dataset.dailyRoom;
-    if(code !== S.room) activateRoom(code);
-    setTimeout(openQuestion, code !== S.room ? 350 : 0);
-  });
+  const q = (S.dailyQ && S.dailyQ.date === today) ? S.dailyQ : null;
+  const answers = (q && q.answers) || {};
+  const mine = !!answers[S.uid];
+  const others = Object.keys(answers).filter(u => u !== S.uid).length;
+  const state = mine ? (others ? '💕 みんなの回答が見れるよ' : '⏳ 相手の回答待ち…') : '💌 今日の質問が届いたよ';
+  box.innerHTML = '<button class="home-pet-card" id="homeDailyBtn"><span class="home-daily-ic">💌</span><span class="home-pet-main"><b>今日の質問</b><br><span class="muted">' + state + '</span></span><span class="muted">›</span></button>';
+  const b = $('homeDailyBtn'); if(b) b.onclick = () => openQuestion();
 }
 let qMood = '💗';
 async function openQuestion(){
@@ -632,9 +623,18 @@ function renderSettingsHead(){
 }
 function openNotices(){
   const list = (appConfig.announcements || []).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
-  $('noticeList').innerHTML = list.length
-    ? list.map(n => '<div class="q-answer"><b>📢 管理者からのお知らせ</b><div class="muted" style="font-size:11.5px">' + esc(new Date(n.ts || 0).toLocaleString('ja-JP')) + '</div><p>' + esc(n.text || '') + '</p></div>').join('')
-    : '<p class="muted">まだお知らせはないよ</p>';
+  const replies = (S.inquiryReplies || []).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  let html = '';
+  if(replies.length){
+    html += '<h4 class="coin-h">📩 問い合わせの返事</h4>' + replies.map(r =>
+      '<div class="q-answer"><div class="muted" style="font-size:11.5px">' + esc(new Date(r.ts || 0).toLocaleString('ja-JP')) + '</div>' +
+      (r.q ? '<p class="muted">あなたの問い合わせ：' + esc(r.q) + '</p>' : '') +
+      '<p><b>運営からの返事：</b>' + esc(r.text || '') + '</p></div>').join('');
+  }
+  html += '<h4 class="coin-h">📢 管理者からのお知らせ</h4>' + (list.length
+    ? list.map(n => '<div class="q-answer"><div class="muted" style="font-size:11.5px">' + esc(new Date(n.ts || 0).toLocaleString('ja-JP')) + '</div><p>' + esc(n.text || '') + '</p></div>').join('')
+    : '<p class="muted">まだお知らせはないよ</p>');
+  $('noticeList').innerHTML = html;
   $('noticeModal').classList.remove('hidden');
 }
 const FONTS = [
@@ -840,6 +840,7 @@ async function loadUserProfile(){
     S.equipped = (d.equipped && typeof d.equipped === 'object') ? Object.assign({frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}, d.equipped) : {frame: S.frame || '', nameColor:'', bubble:'', title:''};
     S.loginBonus = (d.loginBonus && typeof d.loginBonus === 'object') ? d.loginBonus : null;
     if(typeof d.font === 'string') applyFont(d.font);
+    S.inquiryReplies = Array.isArray(d.inquiryReplies) ? d.inquiryReplies : [];
     try{ maybeShowBonus(); }catch(e){}
     if(typeof d.coins === 'number'){ S.coins = d.coins; }
     else{ S.coins = 0; addCoins(coinSettings.welcome, 'はじめましてボーナス', false); }
@@ -2159,24 +2160,7 @@ function roomAvasHtml(r){
   return '<span class="home-room-avas">' + (shown || '<span class="home-room-ava">🎞</span>') + '</span>';
 }
 function renderHomeRooms(){
-  const rooms = diaryRooms();
-  const anim = homeAnimPending; homeAnimPending = false;
-  const html = !rooms.length ? '' : rooms.map(r => {
-    const total = Object.keys(r.members || {}).length;
-    const cur = r.code === S.room;
-    return '<button class="home-room-card' + (cur ? ' cur' : '') + (anim ? ' card-in' : '') + '" data-home-room="' + esc(r.code) + '">' +
-      roomAvasHtml(r) +
-      '<div class="home-room-title">' + esc(talkRoomTitle(r)) + '</div>' +
-      '<div class="home-room-sub">' + (r.roomType ? esc(roomTypeLabel(r.roomType)) + '　' : '') + 'メンバー' + total + '人' + (cur ? '　<span class="home-room-badge">表示中</span>' : '　タップで開く') + '</div>' +
-    '</button>';
-  }).join('');
-  ['homeRooms', 'calRooms'].forEach(id => {
-    const box = $(id); if(!box) return;
-    box.innerHTML = html;
-    box.querySelectorAll('[data-home-room]').forEach(b => b.onclick = () => {
-      if(b.dataset.homeRoom !== S.room){ activateRoom(b.dataset.homeRoom); }
-    });
-  });
+  ['homeRooms', 'calRooms'].forEach(id => { const box = $(id); if(box) box.innerHTML = ''; });
 }
 function renderCalTimeline(){
   const el = $('calTimeline'); if(!el) return;
@@ -2197,21 +2181,7 @@ function renderCalTimeline(){
     getMediaMeta(img.dataset.thumb).then(m => { if(m && m.thumb) img.src = m.thumb; }).catch(() => {});
   });
 }
-async function onNewEntry(){
-  await fetchMyRooms();
-  const rooms = diaryRooms();
-  if(rooms.length <= 1){ openEditor(null); return; }
-  const list = $('rpList');
-  list.innerHTML = rooms.map(r =>
-    '<button class="cm-item rp-item" data-rp="' + esc(r.code) + '">' + roomAvasHtml(r) + '<span>' + esc(talkRoomTitle(r)) + (r.code === S.room ? '（表示中）' : '') + '</span></button>'
-  ).join('');
-  list.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => {
-    $('roomPick').classList.add('hidden');
-    if(b.dataset.rp !== S.room) activateRoom(b.dataset.rp);
-    openEditor(null);
-  });
-  $('roomPick').classList.remove('hidden');
-}
+function onNewEntry(){ openEditor(null); }
 function dmCodeFor(a, b){
   const key = [a, b].sort().join('|');
   let h1 = 5381, h2 = 52711;
@@ -2816,7 +2786,7 @@ function init(){
       msg.textContent = 'パスワードを変更したよ';
     }catch(err){ msg.textContent = authErrText(err); }
   };
-  const cbk = $('chatBack'); if(cbk) cbk.onclick = () => switchPage('talks');
+  const cbk = $('chatBack'); if(cbk) cbk.style.display = 'none';
   const tnr = $('talkNewRoom'); if(tnr) tnr.onclick = () => switchPage('more');
   const cmb = $('cmBackdrop'); if(cmb) cmb.onclick = closeChatMenu;
   const cmc = $('cmCancel'); if(cmc) cmc.onclick = closeChatMenu;

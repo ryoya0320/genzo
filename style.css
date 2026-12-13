@@ -985,3 +985,7 @@ main{padding-bottom:34px}
 .member-money-row{display:flex;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px solid var(--border)}
 .member-money-row .mm-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .set-ava.sm{width:32px;height:32px;font-size:15px}
+
+/* 1.2.8 single room */
+#addTalkBtn{display:none}
+#homeRooms,#calRooms{display:none}

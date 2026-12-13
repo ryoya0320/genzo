@@ -357,9 +357,31 @@ function renderInquiries(){
     '<div class="item">📩 <b>' + esc(q.name || '（名前なし）') + '</b>　<span class="muted">' + esc(q.email || '') + ' ／ ' + esc(new Date(q.ts || 0).toLocaleString('ja-JP')) + '</span>' +
     (q.status === 'done' ? ' <span class="pill">対応済み</span>' : ' <span class="pill">未対応</span>') +
     '<br>' + esc(q.text || '').replace(/\n/g, '<br>') +
-    '<br>' + (q.status === 'done' ? '' : '<button class="small secondary" data-inq-done="' + esc(q.id) + '">対応済みにする</button>') +
+    (q.reply ? '<br><b>返事：</b>' + esc(q.reply).replace(/\n/g, '<br>') : '') +
+    '<br><textarea data-inq-reply-text="' + esc(q.id) + '" rows="2" placeholder="返事を書く（お知らせに表示されます）" style="width:100%;margin:6px 0"></textarea>' +
+    '<button class="small" data-inq-reply="' + esc(q.id) + '">返信する</button>' +
+    (q.status === 'done' ? '' : '<button class="small secondary" data-inq-done="' + esc(q.id) + '">対応済みにする</button>') +
     '<button class="small danger" data-inq-del="' + esc(q.id) + '">削除</button></div>'
   ).join('') : '<p class="muted">問い合わせはありません</p>';
+  el.querySelectorAll('[data-inq-reply]').forEach(b => b.onclick = async () => {
+    const q = inquiriesData.find(x => x.id === b.dataset.inqReply); if(!q) return;
+    const ta = el.querySelector('[data-inq-reply-text="' + q.id + '"]');
+    const text = ta ? ta.value.trim() : '';
+    if(!text){ showToast('返事を書いてね'); return; }
+    try{
+      await db.collection('inquiries').doc(q.id).update({reply: text, status: 'done'});
+      if(q.uid){
+        const uRef = db.collection('users').doc(q.uid);
+        const uSnap = await uRef.get();
+        const u = uSnap.exists ? (uSnap.data() || {}) : {};
+        const reps = Array.isArray(u.inquiryReplies) ? u.inquiryReplies : [];
+        reps.push({text: text, q: q.text || '', ts: Date.now()});
+        await uRef.set({inquiryReplies: reps.slice(-20)}, {merge: true});
+      }
+      q.reply = text; q.status = 'done';
+      renderInquiries(); showToast('返信しました（お知らせに表示されます）');
+    }catch(e){ showToast('返信できませんでした'); }
+  });
   el.querySelectorAll('[data-inq-done]').forEach(b => b.onclick = async () => {
     try{
       await db.collection('inquiries').doc(b.dataset.inqDone).update({status: 'done'});
