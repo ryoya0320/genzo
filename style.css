@@ -918,3 +918,13 @@ button.small,.small{font-size:12.5px;padding:6px 11px}
 .q-answer{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:10px 12px;margin:8px 0}
 .q-answer p{margin:4px 0 0;white-space:pre-wrap}
 .q-mood{font-size:17px;padding:6px 11px}
+
+/* 1.2.2 modal + compact question */
+.modal{position:fixed;inset:0;z-index:160;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px}
+.modal.hidden{display:none}
+.modal-card{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:16px;width:100%;max-width:340px;max-height:84vh;overflow-y:auto;animation:sheetUp .3s ease both}
+.modal-card h3{margin:0 0 6px;text-align:center;font-size:16px}
+.q-text{font-size:14.5px}
+.q-answer{padding:8px 10px;font-size:13.5px}
+#homeDaily .home-pet-card{padding:9px 12px;margin:0 0 8px;gap:10px;font-size:13px}
+.home-daily-ic{font-size:20px}
