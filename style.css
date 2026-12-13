@@ -768,3 +768,13 @@ body[data-bgpattern="stars"]{background-image:radial-gradient(rgba(255,255,255,.
 html[data-theme="matcha"]{--bg:#101a10;--surface:#182618;--surface2:#20331f;--surface3:#2a4229;--text:#ecf5e4;--muted:#a9c49a;--border:#35522f;--navbg:rgba(16,26,16,.92);--ava:#2a4229}
 html[data-theme="coffee"]{--bg:#171009;--surface:#241810;--surface2:#2f2015;--surface3:#3d2a1b;--text:#f7ead9;--muted:#c9a87f;--border:#4d3620;--navbg:rgba(23,16,9,.92);--ava:#3d2a1b}
 html[data-theme="neon"]{--bg:#0d0221;--surface:#1a0b38;--surface2:#25124d;--surface3:#311763;--text:#f3eaff;--muted:#b79ced;--border:#472a8a;--navbg:rgba(13,2,33,.92);--ava:#311763}
+
+/* 1.0.4 pet */
+.pet-stage{text-align:center;padding:10px 0 2px}
+.pet-emoji{display:inline-block;animation:petBounce 1.6s ease-in-out infinite}
+@keyframes petBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+.pet-name-line{text-align:center;margin:4px 0 10px}
+.pet-bar-label{font-size:12px;color:var(--muted);margin-bottom:4px}
+.pet-bar{height:12px;border-radius:999px;background:var(--surface3);overflow:hidden;margin-bottom:12px}
+.pet-bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#22c55e);transition:width .5s ease}
+.pet-pick-emoji{font-size:20px}
