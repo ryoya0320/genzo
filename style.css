@@ -1025,3 +1025,6 @@ body[data-font="dot"],body[data-font="dot"] button,body[data-font="dot"] input,b
 body[data-font="mushin"],body[data-font="mushin"] button,body[data-font="mushin"] input,body[data-font="mushin"] textarea{font-family:'Mushin',sans-serif}
 
 html,body{background:var(--bg,#000)}
+
+/* 1.3.9 top blur fix */
+.topbar{backdrop-filter:none;-webkit-backdrop-filter:none;background:color-mix(in srgb, var(--bg) 92%, transparent)}
