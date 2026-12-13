@@ -1045,3 +1045,7 @@ button,.dress-chip,.theme-btn,.shop-item,.card,input,textarea,select{border-radi
 /* 1.4.5 auth input first-tap fix */
 #view-auth .auth-wrap{animation:none !important;transform:none !important}
 #view-auth input{font-size:16px}
+
+/* 1.4.6 nav selected pill round */
+.bottomnav button{border-radius:999px !important}
+.bottomnav{border-radius:999px}
