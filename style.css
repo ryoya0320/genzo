@@ -1032,3 +1032,8 @@ html,body{background:var(--bg,#000)}
 /* 1.4.1 title blur + theme lock overflow */
 .topbar-title{left:0;right:0;text-align:center;transform:none;pointer-events:none}
 .theme-btn{flex:1 1 calc(33.333% - 8px);min-width:0;padding:8px 4px;overflow:hidden;text-overflow:ellipsis}
+
+/* 1.4.2 borderless buttons */
+button{border:none !important}
+.theme-btn.sel,.dress-chip.sel,.shop-cat-btn.active{box-shadow:inset 0 0 0 2px #ff5f9e}
+input,textarea,select{border:none !important}
