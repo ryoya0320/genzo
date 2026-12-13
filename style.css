@@ -928,3 +928,23 @@ button.small,.small{font-size:12.5px;padding:6px 11px}
 .q-answer{padding:8px 10px;font-size:13.5px}
 #homeDaily .home-pet-card{padding:9px 12px;margin:0 0 8px;gap:10px;font-size:13px}
 .home-daily-ic{font-size:20px}
+
+/* 1.2.3 settings redesign */
+.set-head{display:flex;align-items:center;gap:6px;padding:14px 2px 16px}
+.set-ava{width:46px;height:46px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--surface2);font-size:20px;flex:none;border:2px solid var(--surface)}
+.set-ava + .set-ava{margin-left:-14px}
+.set-ava img{width:100%;height:100%;object-fit:cover;display:block}
+.set-head-main{flex:1;min-width:0;margin-left:8px}
+.set-names{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.set-days{color:var(--muted);font-size:12.5px;margin-top:2px}
+.set-coin{font-weight:800;font-size:13px;background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:6px 11px;flex:none}
+.shortcut-grid{display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:12px 4px;margin:0 0 14px}
+.shortcut-grid button{background:none;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:4px 0;border-radius:12px}
+.shortcut-grid button + button{border-left:1px solid var(--border);border-radius:0}
+.shortcut-grid button:active{transform:scale(.93)}
+.sc-ic{font-size:26px;line-height:1.1}
+#page-more .card{background:transparent;border:none;border-bottom:1px solid var(--border);border-radius:0;padding:13px 2px;margin:0}
+#page-more .acc h3{font-size:14.5px;font-weight:600}
+#page-more .acc h3::after{content:'›';font-size:20px;color:var(--muted);transition:transform .2s}
+#page-more .acc.open h3::after{transform:rotate(90deg)}
+#page-more .acc-body{margin-top:12px}
