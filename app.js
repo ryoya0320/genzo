@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-13-diary86';
+const APP_VERSION = '2026-12-13-diary87';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -70,7 +70,7 @@ function showView(name){
 }
 function switchPage(name){
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
-  document.querySelectorAll('.bottomnav button').forEach(b => b.classList.toggle('active', b.dataset.page === name || (name === 'chat' && b.dataset.page === 'talks')));
+  document.querySelectorAll('.bottomnav button').forEach(b => b.classList.toggle('active', b.dataset.page === name || (name === 'chat' && b.dataset.page === 'talks') || (name === 'shop' && b.dataset.page === 'more')));
   document.querySelector('main').scrollTop = 0;
   if(name === 'home'){ homeAnimPending = true; renderTimeline(); renderHomeRooms(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
   if(name === 'cal'){ calAnimPending = true; renderCalendar(); }
@@ -2391,6 +2391,7 @@ function init(){
   const g1 = $('gacha1'); if(g1) g1.onclick = () => runGacha(1);
   const g10 = $('gacha10'); if(g10) g10.onclick = () => runGacha(10);
   const osb = $('openShopBtn'); if(osb) osb.onclick = () => switchPage('shop');
+  const sbk = $('shopBack'); if(sbk) sbk.onclick = () => switchPage('more');
   const csb = $('coinSendBtn');
   if(csb) csb.onclick = async () => {
     const msg = $('coinMsg');
