@@ -418,12 +418,17 @@ function renderCoinAdmin(){
     const delta = Math.floor(Number(inp.value));
     if(!delta){ showToast('金額を入れてください'); return; }
     const u = coinUsersData.find(x => x.uid === uid); if(!u) return;
-    const next = Math.max(0, (typeof u.coins === 'number' ? u.coins : 0) + delta);
-    const log = [{label: '運営からの調整', amount: delta, ts: Date.now()}].concat(Array.isArray(u.coinLog) ? u.coinLog : []).slice(0, 30);
     try{
-      await db.collection('users').doc(uid).set({coins: next, coinLog: log}, {merge: true});
-      u.coins = next; u.coinLog = log; inp.value = '';
-      renderCoinAdmin(); showToast('残高を ' + next.toLocaleString('ja-JP') + '円 にしました');
+      const qs = await db.collection('diaryrooms').where('members.' + uid + '.lastSeen', '>', 0).get();
+      const rooms = qs.docs.filter(d => !(d.data() || {}).deletedAt);
+      const target = rooms.find(d => (d.data() || {}).type !== 'dm') || rooms[0];
+      if(!target){ showToast('このユーザーの部屋が見つかりません'); return; }
+      const entry = {label: '運営からの調整', amount: delta, by: '運営', ts: Date.now()};
+      await target.ref.update({'wallet.coins': firebase.firestore.FieldValue.increment(delta), 'wallet.log': firebase.firestore.FieldValue.arrayUnion(entry)});
+      const snap = await target.ref.get();
+      const bal = ((snap.data() || {}).wallet || {}).coins;
+      inp.value = '';
+      showToast('共有残高を ' + (typeof bal === 'number' ? bal.toLocaleString('ja-JP') : '?') + '円 にしました');
     }catch(e){ showToast('変更できませんでした'); }
   });
   box.querySelectorAll('[data-coin-wipe]').forEach(b => b.onclick = async () => {
