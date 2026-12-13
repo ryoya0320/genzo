@@ -16,7 +16,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261213y">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Kaisei+Decol:wght@500;700&family=Yusei+Magic&family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=20261213z">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -238,11 +239,10 @@
     </section>
     <section class="page" id="page-more">
       <div id="settingsHead"></div>
-      <div class="shortcut-grid">
-        <button id="scMemo"><span class="sc-ic">📝</span><span>メモ</span></button>
-        <button id="scDiary"><span class="sc-ic">📖</span><span>日記</span></button>
+      <div class="shortcut-grid three">
         <button id="scShop"><span class="sc-ic">🎒</span><span>ショップ</span></button>
         <button id="scQuestion"><span class="sc-ic">💌</span><span>今日の質問</span></button>
+        <button id="scNotice"><span class="sc-ic">📢</span><span>お知らせ</span></button>
       </div>
       <div class="card">
         <h3>👤 プロフィール</h3>
@@ -369,6 +369,11 @@
     <button id="bonusClaim" class="primary" style="width:100%">受け取る</button>
     <button id="bonusClose" class="link-btn">あとで</button>
   </div></div>
+  <div id="noticeModal" class="modal hidden"><div class="modal-card">
+    <h3>📢 お知らせ</h3>
+    <div id="noticeList"></div>
+    <button id="noticeClose" class="link-btn">閉じる</button>
+  </div></div>
   <div id="questionModal" class="modal hidden"><div class="modal-card">
     <h3>💌 今日の質問</h3>
     <p id="qText" class="q-text"></p>
@@ -469,6 +474,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261213y"></script>
+<script src="app.js?v=20261213z"></script>
 </body>
 </html>

@@ -550,6 +550,14 @@ $('noticeSend').onclick = async () => {
       if(res.ok) ok++; else ng++;
     }catch(e){ ng++; }
   }
+  try{
+    const cfgRef = db.collection('config').doc('diary');
+    const cfgSnap = await cfgRef.get();
+    const cfg = cfgSnap.exists ? (cfgSnap.data() || {}) : {};
+    const anns = Array.isArray(cfg.announcements) ? cfg.announcements : [];
+    anns.push({text: body, ts: Date.now()});
+    await cfgRef.set({announcements: anns.slice(-20)}, {merge: true});
+  }catch(e){ console.warn('announcement save failed', e); }
   $('noticeMsg').textContent = '送信しました（成功 ' + ok + '件 ／ 失敗 ' + ng + '件）';
   showToast('お知らせを送信しました');
 };

@@ -948,3 +948,10 @@ button.small,.small{font-size:12.5px;padding:6px 11px}
 #page-more .acc h3::after{content:'›';font-size:20px;color:var(--muted);transition:transform .2s}
 #page-more .acc.open h3::after{transform:rotate(90deg)}
 #page-more .acc-body{margin-top:12px}
+
+/* 1.2.5 shortcuts 3 + fonts */
+.shortcut-grid.three{grid-template-columns:repeat(3,1fr)}
+body[data-font="maru"],body[data-font="maru"] button,body[data-font="maru"] input,body[data-font="maru"] textarea{font-family:'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif}
+body[data-font="mincho"],body[data-font="mincho"] button,body[data-font="mincho"] input,body[data-font="mincho"] textarea{font-family:'Shippori Mincho','Hiragino Mincho ProN',serif}
+body[data-font="tegaki"],body[data-font="tegaki"] button,body[data-font="tegaki"] input,body[data-font="tegaki"] textarea{font-family:'Kaisei Decol',serif}
+body[data-font="pop"],body[data-font="pop"] button,body[data-font="pop"] input,body[data-font="pop"] textarea{font-family:'Yusei Magic',sans-serif}
