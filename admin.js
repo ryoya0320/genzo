@@ -40,8 +40,9 @@ auth.onAuthStateChanged(async user => {
 });
 $('loginBtn').onclick = async () => { try{ await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }catch(e){ $('loginMsg').textContent = 'ログインできませんでした（' + ((e && e.code) || 'error') + '）'; } };
 $('logoutBtn').onclick = () => auth.signOut();
-document.querySelectorAll('.nav button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('.nav button').forEach(x => x.classList.toggle('active', x === b));
+document.querySelectorAll('.nav button, .bottomnav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.nav button, .bottomnav button').forEach(x => x.classList.toggle('active', x.dataset.sec === b.dataset.sec));
+  window.scrollTo(0, 0);
   document.querySelectorAll('.admin-sec').forEach(s => s.classList.toggle('hidden', s.id !== 'sec-' + b.dataset.sec));
   if(b.dataset.sec === 'rooms') renderRooms();
   if(b.dataset.sec === 'users') renderUsers();
@@ -413,11 +414,23 @@ function renderCoinAdmin(){
     }catch(e){ showToast('できませんでした'); }
   });
 }
+let shopTabFilter = 'all';
 function renderShopEditor(items){
   const el = $('shopEditor'); if(!el) return;
   const types = ['frame', 'nameColor', 'bubble', 'title', 'gift', 'theme'];
+  const typeLabels = {all: '全部', frame: '🖼 フレーム', nameColor: '🎨 名前カラー', bubble: '💬 吹き出し', title: '🏅 称号', gift: '🎁 プレゼント', theme: '🌈 テーマ'};
+  const tabs = $('shopTabs');
+  if(tabs){
+    tabs.innerHTML = ['all'].concat(types).map(t =>
+      '<button data-shop-tab="' + t + '"' + (shopTabFilter === t ? ' class="active"' : '') + '>' + typeLabels[t] + '（' + (t === 'all' ? items.length : items.filter(it => it.type === t).length) + '）</button>'
+    ).join('');
+    tabs.querySelectorAll('[data-shop-tab]').forEach(b => b.onclick = () => {
+      shopTabFilter = b.dataset.shopTab;
+      renderShopEditor(collectShopEditor());
+    });
+  }
   el.innerHTML = items.map((it, i) =>
-    '<div class="item" data-shop-row="' + i + '">' +
+    '<div class="item" data-shop-row="' + i + '"' + (shopTabFilter !== 'all' && it.type !== shopTabFilter ? ' style="display:none"' : '') + '>' +
     '<input type="checkbox" data-f="enabled"' + (it.enabled !== false ? ' checked' : '') + ' title="販売中"> ' +
     '<input type="text" data-f="name" value="' + esc(it.name || '') + '" placeholder="商品名" style="width:190px"> ' +
     '<input type="number" data-f="price" value="' + (it.price || 0) + '" min="0" style="width:90px">円 ' +

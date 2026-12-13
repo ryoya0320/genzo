@@ -34,6 +34,14 @@
   a.fblink{display:inline-block;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 13px;font-size:13px;text-decoration:none}
   .nav button{background:var(--surface2);color:var(--muted);border:1px solid var(--border);font-weight:400}
   .nav button.active{background:var(--accent);color:var(--accent-text);font-weight:700}
+  body{padding-bottom:86px}
+  .bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;overflow-x:auto;background:var(--surface);border-top:1px solid var(--border);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  .bottomnav button{flex:1 0 auto;min-width:64px;background:none;border:none;color:var(--muted);font-size:11px;font-weight:400;padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:12px}
+  .bottomnav button .tab-ic{font-size:20px;line-height:1}
+  .bottomnav button.active{color:var(--accent);font-weight:700}
+  .shop-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .shop-tabs button{background:var(--surface2);color:var(--muted);border:1px solid var(--border);font-weight:400}
+  .shop-tabs button.active{background:var(--accent);color:var(--accent-text);font-weight:700}
   .msg-viewer{max-height:440px;overflow-y:auto;border:1px solid var(--border);border-radius:16px;padding:10px;background:var(--surface2);margin-bottom:10px}
   .msg-line{padding:6px 4px;border-bottom:1px dashed var(--border);font-size:14px;line-height:1.5;word-break:break-word}
   .msg-line:last-child{border-bottom:none}
@@ -135,6 +143,7 @@
     </div>
     <div class="card"><h2>🛍 ショップ商品の管理</h2>
       <p class="muted">種類：frame=アイコンフレーム（値: frame-pink / frame-blue / frame-green / frame-purple / frame-gold / frame-sakura / frame-neon / frame-rainbow）、nameColor=名前カラー（値: #ff5f9e のような色コード）、bubble=吹き出し（値: ocean / sunset / mint / sakura / black / gold / candy / forest / galaxy / fire）、title=称号（値: 表示したい文字）、gift=プレゼント（値: 絵文字）、theme=プレミアムテーマ（値: sunset / forest / galaxy）。名前カラーの値は grad-rainbow / grad-sunset / grad-ocean でグラデーションにもできます。チェックを外すとショップから消えます。</p>
+      <div class="shop-tabs" id="shopTabs"></div>
       <div id="shopEditor"></div>
       <button id="shopAdd" class="secondary">＋ 商品を追加</button>
       <button id="shopSave">商品を保存する</button>
@@ -201,11 +210,22 @@
   </div>
 </section>
 
+<nav class="bottomnav" id="adminBottomNav">
+  <button data-sec="dash" class="active"><span class="tab-ic">📊</span><span>ホーム</span></button>
+  <button data-sec="rooms"><span class="tab-ic">🏠</span><span>部屋</span></button>
+  <button data-sec="users"><span class="tab-ic">👥</span><span>ユーザー</span></button>
+  <button data-sec="inquiry"><span class="tab-ic">📩</span><span>問い合わせ</span></button>
+  <button data-sec="coin"><span class="tab-ic">🪙</span><span>コイン</span></button>
+  <button data-sec="notice"><span class="tab-ic">📢</span><span>お知らせ</span></button>
+  <button data-sec="maint"><span class="tab-ic">🔧</span><span>メンテ</span></button>
+  <button data-sec="files"><span class="tab-ic">📝</span><span>ファイル</span></button>
+</nav>
+
 <div id="toast" class="hidden"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="admin.js?v=20261213b"></script>
+<script src="admin.js?v=20261213c"></script>
 </body>
 </html>
