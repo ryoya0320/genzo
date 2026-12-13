@@ -1041,3 +1041,7 @@ input,textarea,select{border:none !important}
 /* 1.4.3 rounded-rect buttons */
 button,.dress-chip,.theme-btn,.shop-item,.card,input,textarea,select{border-radius:14px !important}
 .top-coin,.round-btn{border-radius:999px !important}
+
+/* 1.4.5 auth input first-tap fix */
+#view-auth .auth-wrap{animation:none !important;transform:none !important}
+#view-auth input{font-size:16px}

@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Kaisei+Decol:wght@500;700&family=Yusei+Magic&family=Shippori+Mincho:wght@500;700&family=Kosugi+Maru&family=M+PLUS+Rounded+1c:wght@500;700;800&family=Hachi+Maru+Pop&family=Mochiy+Pop+One&family=Yomogi&family=DotGothic16&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261214t">
+<link rel="stylesheet" href="style.css?v=20261214u">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -39,7 +39,7 @@
       <button id="tabSignup" class="secondary" style="flex:1">新規登録</button>
     </div>
     <div class="card" id="cardLogin">
-      <label class="fld"><span>メールアドレス</span><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com"></label>
+      <label class="fld"><span>メールアドレス</span><input id="authEmail" type="email" inputmode="email" autocapitalize="off" autocorrect="off" autocomplete="email" placeholder="you@example.com"></label>
       <label class="fld"><span>パスワード</span><input id="authPass" type="password" autocomplete="current-password" placeholder="6文字以上"></label>
       <button id="authLogin" class="primary">ログイン</button>
       <button id="authGoogle" class="secondary">Googleでログイン</button>
@@ -47,7 +47,7 @@
     </div>
     <div class="card hidden" id="cardSignup">
       <label class="fld"><span>名前</span><input id="suName" type="text" maxlength="20" placeholder="名前を入れてね"></label>
-      <label class="fld"><span>メールアドレス</span><input id="suEmail" type="email" autocomplete="email" placeholder="you@example.com"></label>
+      <label class="fld"><span>メールアドレス</span><input id="suEmail" type="email" inputmode="email" autocapitalize="off" autocorrect="off" autocomplete="email" placeholder="you@example.com"></label>
       <label class="fld"><span>パスワード</span><input id="suPass" type="password" autocomplete="new-password" placeholder="6文字以上"></label>
       <label class="fld"><span>パスワード（再確認）</span><input id="suPass2" type="password" autocomplete="new-password" placeholder="もう一度入れてね"></label>
       <label class="fld"><span>誕生日（任意）</span><input id="suBirth" type="date"></label>
@@ -477,6 +477,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261214t"></script>
+<script src="app.js?v=20261214u"></script>
 </body>
 </html>
