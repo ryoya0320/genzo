@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '2026-12-13-diary90';
+const APP_VERSION = '2026-12-13-diary91';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -74,7 +74,7 @@ function switchPage(name){
   document.querySelector('main').scrollTop = 0;
   if(name === 'home'){ homeAnimPending = true; renderTimeline(); renderHomeRooms(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
   if(name === 'cal'){ calAnimPending = true; renderCalendar(); }
-  if(name === 'more'){ renderPinSettings(); renderCoinCard(); fetchMyRooms().then(() => { try{ renderRoomSettings(); }catch(e){} }); ensureFriendCode(); loadFriendsData(); }
+  if(name === 'more'){ renderPinSettings(); renderCoinCard(); renderDressUp(); fetchMyRooms().then(() => { try{ renderRoomSettings(); }catch(e){} }); ensureFriendCode(); loadFriendsData(); }
   if(name === 'shop'){ shopAnimPending = true; renderShop(); }
   if(name === 'talks'){ talkAnimPending = true; renderTalkList(); fetchMyRooms().then(() => { try{ renderTalkList(); }catch(e){} }); loadFriendsData().then(() => { try{ renderTalkList(); }catch(e){} }); }
   document.body.classList.toggle('chat-full', name === 'chat');
@@ -371,6 +371,8 @@ function applyEquipped(){
   if(bub) document.body.dataset.bubble = bub; else delete document.body.dataset.bubble;
   const pv = $('profAvatarPreview');
   if(pv) pv.className = 'chat-ava lg' + (equippedValue('frame') ? ' ' + equippedValue('frame') : '');
+  const mv = $('myAvatarPreview');
+  if(mv) mv.className = 'chat-ava lg' + (equippedValue('frame') ? ' ' + equippedValue('frame') : '');
 }
 function fmtYen(n){ return (n || 0).toLocaleString('ja-JP'); }
 async function saveCoins(){
@@ -435,6 +437,34 @@ function shopDemo(it){
   if(it.type === 'gift') return '<span class="shop-gift-emoji">' + esc(it.value) + '</span>';
   if(it.type === 'theme') return '<span class="shop-theme-demo theme-demo-' + esc(it.value) + '"></span>';
   return '<span class="coin-demo-title">' + esc(it.value) + '</span>';
+}
+function renderDressUp(){
+  const box = $('dressUp'); if(!box) return;
+  const types = ['frame', 'nameColor', 'bubble', 'title'];
+  const owned = shopCatalog().filter(it => types.indexOf(it.type) >= 0 && (S.items || []).indexOf(it.id) >= 0);
+  if(!owned.length){
+    box.innerHTML = '<p class="muted">まだアイテムを持ってないよ。ショップやガチャで手に入れてね。</p><button class="secondary" id="dressShopBtn">🛍 ショップを開く</button>';
+    const b = $('dressShopBtn'); if(b) b.onclick = () => switchPage('shop');
+    return;
+  }
+  box.innerHTML = types.map(type => {
+    const items = owned.filter(it => it.type === type);
+    if(!items.length) return '';
+    const cur = S.equipped ? S.equipped[type] : '';
+    return '<h5 class="coin-shop-h">' + SHOP_TYPES[type] + '</h5><div class="dress-row">' +
+      '<button class="dress-chip' + (!cur ? ' sel' : '') + '" data-dress-off="' + type + '">なし</button>' +
+      items.map(it => '<button class="dress-chip' + (cur === it.id ? ' sel' : '') + '" data-dress-on="' + esc(it.id) + '">' + shopDemo(it) + '<span>' + esc(it.name) + '</span></button>').join('') +
+      '</div>';
+  }).join('');
+  box.querySelectorAll('[data-dress-on]').forEach(b => b.onclick = () => {
+    const it = shopItem(b.dataset.dressOn); if(!it) return;
+    if(!S.equipped) S.equipped = {frame:'',nameColor:'',bubble:'',title:''};
+    S.equipped[it.type] = it.id; saveCoins(); applyEquipped(); touchMember(); renderDressUp();
+  });
+  box.querySelectorAll('[data-dress-off]').forEach(b => b.onclick = () => {
+    if(S.equipped) S.equipped[b.dataset.dressOff] = '';
+    saveCoins(); applyEquipped(); touchMember(); renderDressUp();
+  });
 }
 let shopAnimPending = false;
 function renderShop(){

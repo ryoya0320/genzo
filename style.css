@@ -720,3 +720,11 @@ html[data-theme="galaxy"]{--bg:#0a0a1f;--surface:#141433;--surface2:#1d1d47;--su
 #shopList.anim .coin-h{animation:headSlide .4s ease both}
 .shop-item-name .pill{white-space:nowrap}
 #toast{top:calc(64px + env(safe-area-inset-top))}
+
+/* diary91 dress up */
+.dress-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.dress-chip{display:inline-flex;align-items:center;gap:7px;background:var(--surface2);border:2px solid var(--border);color:var(--text);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:700;transition:transform .15s}
+.dress-chip:active{transform:scale(.94)}
+.dress-chip.sel{border-color:var(--accent,#ff5f9e);background:var(--surface3)}
+.dress-chip .coin-frame-demo{width:26px;height:26px;font-size:14px}
+.dress-chip .coin-demo-bubble{padding:3px 9px;font-size:12px}
