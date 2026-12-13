@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.3.2';
+const APP_VERSION = '1.3.3';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -716,6 +716,9 @@ function applyFont(id){
 }
 function renderFontBtns(){
   const box = $('fontBtns'); if(!box) return;
+  const head = box.previousElementSibling;
+  if(!isOwner()){ box.innerHTML = ''; box.style.display = 'none'; if(head) head.style.display = 'none'; return; }
+  box.style.display = ''; if(head) head.style.display = '';
   const cur = document.body.dataset.font || '';
   box.innerHTML = FONTS.map(f => '<button class="dress-chip' + (f.id === cur ? ' sel' : '') + '" data-font-pick="' + f.id + '">' + f.label + '</button>').join('');
   box.querySelectorAll('[data-font-pick]').forEach(b => b.onclick = () => {
@@ -898,7 +901,7 @@ async function loadUserProfile(){
     S.frame = d.frame || ''; S.lastBonus = d.lastBonus || '';
     S.equipped = (d.equipped && typeof d.equipped === 'object') ? Object.assign({frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}, d.equipped) : {frame: S.frame || '', nameColor:'', bubble:'', title:''};
     S.loginBonus = (d.loginBonus && typeof d.loginBonus === 'object') ? d.loginBonus : null;
-    if(typeof d.font === 'string') applyFont(d.font);
+    if(typeof d.font === 'string' && isOwner()) applyFont(d.font);
     S.inquiryReplies = Array.isArray(d.inquiryReplies) ? d.inquiryReplies : [];
     try{ maybeShowBonus(); }catch(e){}
     if(typeof d.coins === 'number'){ S.coins = d.coins; }
