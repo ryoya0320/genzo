@@ -410,7 +410,8 @@ function renderCoinAdmin(){
     '<br>残高：<b>' + (typeof u.coins === 'number' ? u.coins.toLocaleString('ja-JP') : '未設定') + '円</b>　所有アイテム：' + ((u.items || []).length) + '個' +
     '<br><input type="number" placeholder="増減（例: 500 / -200）" data-coin-amt="' + esc(u.uid) + '" style="width:170px"> ' +
     '<button class="small" data-coin-apply="' + esc(u.uid) + '">残高を変更</button> ' +
-    '<button class="small danger" data-coin-wipe="' + esc(u.uid) + '">アイテム没収</button></div>'
+    '<button class="small danger" data-coin-wipe="' + esc(u.uid) + '">アイテム没収</button> ' +
+    '<button class="small danger" data-coin-reset="' + esc(u.uid) + '">コインを0にリセット</button></div>'
   ).join('') : '<p class="muted">ユーザーがいません</p>';
   box.querySelectorAll('[data-coin-apply]').forEach(b => b.onclick = async () => {
     const uid = b.dataset.coinApply;
@@ -430,6 +431,17 @@ function renderCoinAdmin(){
       inp.value = '';
       showToast('共有残高を ' + (typeof bal === 'number' ? bal.toLocaleString('ja-JP') : '?') + '円 にしました');
     }catch(e){ showToast('変更できませんでした'); }
+  });
+  box.querySelectorAll('[data-coin-reset]').forEach(b => b.onclick = async () => {
+    const uid = b.dataset.coinReset;
+    if(!confirm('共有残高を0円にリセットしますか？履歴も消えます。')) return;
+    try{
+      const qs = await db.collection('diaryrooms').where('members.' + uid + '.lastSeen', '>', 0).get();
+      const rooms = qs.docs.filter(d => !(d.data() || {}).deletedAt);
+      for(const r of rooms){ await r.ref.update({'wallet.coins': 0, 'wallet.log': [{label: '運営がリセット', amount: 0, by: '運営', ts: Date.now()}]}); }
+      await db.collection('users').doc(uid).set({coins: 0, coinLog: []}, {merge: true});
+      showToast('コインを0円にリセットしました');
+    }catch(e){ showToast('リセットできませんでした'); }
   });
   box.querySelectorAll('[data-coin-wipe]').forEach(b => b.onclick = async () => {
     const uid = b.dataset.coinWipe;
