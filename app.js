@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.2.3';
+const APP_VERSION = '1.2.4';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -72,7 +72,7 @@ function switchPage(name){
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
   document.querySelectorAll('.bottomnav button').forEach(b => b.classList.toggle('active', b.dataset.page === name || (name === 'chat' && b.dataset.page === 'talks') || (name === 'shop' && b.dataset.page === 'more')));
   document.querySelector('main').scrollTop = 0;
-  if(name === 'home'){ homeAnimPending = true; renderTimeline(); renderHomeRooms(); renderHomeDaily(); maybeShowBonus(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
+  if(name === 'home'){ homeAnimPending = true; renderTimeline(); renderHomeRooms(); renderHomeDaily(); fetchMyRooms().then(() => { try{ renderHomeDaily(); renderHomeRooms(); }catch(e){} }); maybeShowBonus(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
   if(name === 'cal'){ calAnimPending = true; renderCalendar(); renderHomeRooms(); renderCalTimeline(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
   if(name === 'more'){ renderSettingsHead(); renderPinSettings(); renderCoinCard(); renderDressUp(); renderMemberMoney(); fetchMyRooms().then(() => { try{ renderRoomSettings(); }catch(e){} }); ensureFriendCode(); loadFriendsData(); }
   if(name === 'shop'){ shopAnimPending = true; renderShop(); }
@@ -150,7 +150,7 @@ let homeAnimPending = true, talkAnimPending = true, calAnimPending = true;
 async function fetchMyRooms(){
   try{
     const q = await db.collection('diaryrooms').where('members.' + S.uid + '.lastSeen', '>', 0).get();
-    myRooms = q.docs.filter(d => !(d.data() || {}).deletedAt).map(d => { const data = d.data() || {}; return {code: d.id, owner: data.owner || '', members: data.members || {}, createdAt: data.createdAt || 0, updatedAt: data.updatedAt || 0, lastMsg: data.lastMsg || null, lastRead: data.lastRead || {}, type: data.type || '', roomType: data.roomType || ''}; });
+    myRooms = q.docs.filter(d => !(d.data() || {}).deletedAt).map(d => { const data = d.data() || {}; return {code: d.id, owner: data.owner || '', members: data.members || {}, createdAt: data.createdAt || 0, updatedAt: data.updatedAt || 0, lastMsg: data.lastMsg || null, lastRead: data.lastRead || {}, type: data.type || '', roomType: data.roomType || '', dailyQ: data.dailyQ || null}; });
     myRooms.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   }catch(e){ /* ignore */ }
   return myRooms;
@@ -513,15 +513,25 @@ function questionFor(dateKey){
 }
 function renderHomeDaily(){
   const box = $('homeDaily'); if(!box) return;
-  if(!S.room){ box.innerHTML = ''; return; }
+  const rooms = diaryRooms();
+  if(!rooms.length){ box.innerHTML = ''; return; }
   const today = todayKey();
-  const q = (S.dailyQ && S.dailyQ.date === today) ? S.dailyQ : null;
-  const answers = (q && q.answers) || {};
-  const mine = !!answers[S.uid];
-  const others = Object.keys(answers).filter(u => u !== S.uid).length;
-  const state = mine ? (others ? '💕 みんなの回答が見れるよ' : '⏳ 相手の回答待ち…') : '💌 今日の質問が届いたよ';
-  box.innerHTML = '<button class="home-pet-card" id="homeDailyBtn"><span class="home-daily-ic">💌</span><span class="home-pet-main"><b>今日の質問</b><br><span class="muted">' + state + '</span></span><span class="muted">›</span></button>';
-  const b = $('homeDailyBtn'); if(b) b.onclick = openQuestion;
+  box.innerHTML = rooms.map(r => {
+    const q = (r.code === S.room)
+      ? ((S.dailyQ && S.dailyQ.date === today) ? S.dailyQ : null)
+      : ((r.dailyQ && r.dailyQ.date === today) ? r.dailyQ : null);
+    const answers = (q && q.answers) || {};
+    const mine = !!answers[S.uid];
+    const others = Object.keys(answers).filter(u => u !== S.uid).length;
+    const state = mine ? (others ? '💕 みんなの回答が見れるよ' : '⏳ 相手の回答待ち…') : '💌 今日の質問が届いたよ';
+    const title = rooms.length > 1 ? '今日の質問（' + esc(talkRoomTitle(r)) + '）' : '今日の質問';
+    return '<button class="home-pet-card" data-daily-room="' + esc(r.code) + '"><span class="home-daily-ic">💌</span><span class="home-pet-main"><b>' + title + '</b><br><span class="muted">' + state + '</span></span><span class="muted">›</span></button>';
+  }).join('');
+  box.querySelectorAll('[data-daily-room]').forEach(b => b.onclick = () => {
+    const code = b.dataset.dailyRoom;
+    if(code !== S.room) activateRoom(code);
+    setTimeout(openQuestion, code !== S.room ? 350 : 0);
+  });
 }
 let qMood = '💗';
 function openQuestion(){
@@ -529,6 +539,7 @@ function openQuestion(){
   const q = (S.dailyQ && S.dailyQ.date === today) ? S.dailyQ : {date: today, answers: {}};
   const answers = q.answers || {};
   $('qText').textContent = questionFor(today);
+  const qt = document.querySelector('#questionModal h3'); if(qt) qt.textContent = '💌 今日の質問' + (diaryRooms().length > 1 ? '（' + talkRoomTitle(myRooms.find(r => r.code === S.room) || {}) + '）' : '');
   const body = $('qBody');
   const memberName = (uid) => { const m = (S.members || {})[uid]; return uid === S.uid ? myName() : ((m && m.name) || '相手'); };
   if(answers[S.uid]){
