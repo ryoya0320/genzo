@@ -620,3 +620,15 @@ button:active{transform:scale(.95)}
 
 #roomTypePick{position:fixed;inset:0;z-index:150}
 #roomTypePick.hidden{display:none}
+
+/* diary84 coins */
+.coin-balance{font-size:32px;font-weight:800;margin:6px 0}
+.coin-h{margin:16px 0 8px;font-size:15px}
+.coin-log-row{display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1px solid var(--border);font-size:14px}
+.coin-plus{color:#2e9e5b;font-weight:700}
+.coin-minus{color:#d9534f;font-weight:700}
+.coin-frame-demo{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--surface2,#eee);font-size:20px;flex:none}
+.frame-pink{box-shadow:0 0 0 3px #ff7eb6}
+.frame-blue{box-shadow:0 0 0 3px #4da3ff}
+.frame-gold{box-shadow:0 0 0 3px #f5c542,0 0 10px rgba(245,197,66,.7)}
+.frame-rainbow{box-shadow:0 0 0 3px #ff5f6d,0 0 0 5px #ffc371,0 0 0 7px #47cf73,0 0 0 9px #4da3ff}
