@@ -1023,3 +1023,5 @@ body[data-font="dot"],body[data-font="dot"] button,body[data-font="dot"] input,b
 
 @font-face{font-family:'Mushin';src:url('mushin.woff2') format('woff2');font-display:swap}
 body[data-font="mushin"],body[data-font="mushin"] button,body[data-font="mushin"] input,body[data-font="mushin"] textarea{font-family:'Mushin',sans-serif}
+
+html,body{background:var(--bg,#000)}
