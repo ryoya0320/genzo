@@ -829,3 +829,35 @@ html[data-theme="neon"]{--bg:#0d0221;--surface:#1a0b38;--surface2:#25124d;--surf
 @keyframes petShadow{0%,100%{transform:scaleX(1);opacity:.85}50%{transform:scaleX(.72);opacity:.55}}
 
 .pet-species{display:inline-block;line-height:1.1}
+
+/* 1.0.9 compact UI */
+button{font-size:14px;padding:9px 16px}
+button.small,.small{font-size:12.5px;padding:6px 11px}
+.card{padding:13px;margin:10px 0;border-radius:16px}
+.card h3{font-size:15px;margin:0 0 10px}
+.coin-h{font-size:13.5px;margin:13px 0 7px}
+.coin-balance{font-size:24px}
+.entry-card{padding:9px 11px;margin:7px 0}
+.entry-title{font-size:15px}
+.entry-body{font-size:13.5px}
+.entry-date{font-size:12px}
+.shop-item{padding:10px 8px;gap:6px;border-radius:14px}
+.shop-item-name{font-size:12px}
+.coin-frame-demo{width:34px;height:34px;font-size:17px}
+.coin-frame-demo.big{width:42px;height:42px;font-size:21px}
+.shop-gift-emoji{font-size:30px}
+.dress-chip{padding:5px 10px;font-size:12px;gap:5px}
+.dress-head{padding:9px 12px;font-size:13px;border-radius:12px}
+.topbar-title{font-size:19px}
+.top-coin{font-size:13px;padding:5px 10px;min-width:64px}
+.round-btn{width:38px;height:38px}
+.bottomnav{padding:4px 6px}
+.tab-ic{font-size:17px}
+.bottomnav button{font-size:10.5px;gap:1px}
+.talk-row{padding:9px 10px}
+.bubble{font-size:14px;padding:8px 12px}
+.room-item{padding:8px 10px;margin:6px 0}
+.home-room-card{padding:10px 12px}
+.theme-btn{font-size:13px;padding:8px 12px}
+.fld{margin:9px 0}
+.fld span{font-size:12.5px}
