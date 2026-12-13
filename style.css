@@ -889,3 +889,15 @@ button.small,.small{font-size:12.5px;padding:6px 11px}
 .mascot-pick:active{transform:scale(.94)}
 .mascot-pick.sel{border-color:var(--accent,#ff5f9e)}
 .mascot-pick .mascot-svg{width:52px}
+
+/* 1.1.1 title center + mascot speech */
+.topbar{position:relative}
+.topbar-title{position:absolute;left:50%;transform:translateX(-50%)}
+.mascot-speech{position:absolute;top:10px;right:14px;background:#fff;color:#333;border-radius:16px;padding:7px 13px;font-size:13px;font-weight:700;box-shadow:0 3px 10px rgba(0,0,0,.14);animation:mascotSpeech 2.6s ease-in-out infinite;z-index:2}
+.mascot-speech::after{content:'';position:absolute;left:18px;bottom:-6px;border:7px solid transparent;border-top-color:#fff;border-bottom:none}
+@keyframes mascotSpeech{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.mascot-days{background:rgba(255,95,158,.16);color:#e5488c;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:800}
+.mascot-jump .mascot-svg{animation:mascotJump .65s cubic-bezier(.3,1.8,.5,1)}
+@keyframes mascotJump{0%{transform:translateY(0) scaleY(.92)}40%{transform:translateY(-30px) scaleY(1.05) rotate(-4deg)}70%{transform:translateY(0) scaleY(.9)}100%{transform:translateY(0)}}
+.mascot-heart{position:absolute;font-size:22px;pointer-events:none;animation:mascotHeart 1.1s ease-out forwards;z-index:3}
+@keyframes mascotHeart{0%{opacity:0;transform:translateY(6px) scale(.6)}25%{opacity:1}100%{opacity:0;transform:translateY(-52px) scale(1.25) rotate(10deg)}}

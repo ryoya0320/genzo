@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.1.1';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -150,7 +150,7 @@ let homeAnimPending = true, talkAnimPending = true, calAnimPending = true;
 async function fetchMyRooms(){
   try{
     const q = await db.collection('diaryrooms').where('members.' + S.uid + '.lastSeen', '>', 0).get();
-    myRooms = q.docs.filter(d => !(d.data() || {}).deletedAt).map(d => { const data = d.data() || {}; return {code: d.id, owner: data.owner || '', members: data.members || {}, updatedAt: data.updatedAt || 0, lastMsg: data.lastMsg || null, lastRead: data.lastRead || {}, type: data.type || '', roomType: data.roomType || ''}; });
+    myRooms = q.docs.filter(d => !(d.data() || {}).deletedAt).map(d => { const data = d.data() || {}; return {code: d.id, owner: data.owner || '', members: data.members || {}, createdAt: data.createdAt || 0, updatedAt: data.updatedAt || 0, lastMsg: data.lastMsg || null, lastRead: data.lastRead || {}, type: data.type || '', roomType: data.roomType || ''}; });
     myRooms.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   }catch(e){ /* ignore */ }
   return myRooms;
@@ -521,12 +521,27 @@ function renderHomeMascot(){
     box.innerHTML = '<button class="home-pet-card" id="homeMascotBtn"><span class="home-mascot-mini">' + mascotSvg('cat') + '</span><span class="home-pet-main"><b>部屋のマスコットを迎えよう</b><br><span class="muted">タップして選ぶ</span></span></button>';
   }else{
     const hunger = mascotHunger(S.roomMascot);
-    box.innerHTML = '<div class="mascot-stage" id="homeMascotStage"><div class="mascot-walker">' + mascotSvg(S.roomMascot.species) + '<span class="pet-shadow"></span></div>' +
-      '<div class="mascot-info"><b>' + esc(S.roomMascot.name || 'マスコット') + '</b>　Lv.' + mascotLevel(S.roomMascot) + '　<span class="muted">' + mascotMood(S.roomMascot) + '</span>' +
+    const curRoom = myRooms.find(r => r.code === S.room);
+    const days = curRoom && curRoom.createdAt ? Math.max(1, Math.floor((Date.now() - curRoom.createdAt) / 86400000) + 1) : 0;
+    const lines = hunger < 30 ? ['おなかすいたよ〜', 'ごはんほしいな…'] : ['今日も日記書こう！', 'あそぼあそぼ！', 'いい天気だね', 'なでて〜', 'だいすき！'];
+    const line = lines[Math.floor(Date.now() / 3600000) % lines.length];
+    box.innerHTML = '<div class="mascot-stage" id="homeMascotStage"><div class="mascot-speech">' + esc(line) + '</div><div class="mascot-walker" id="mascotWalker">' + mascotSvg(S.roomMascot.species) + '<span class="pet-shadow"></span></div>' +
+      '<div class="mascot-info"><b>' + esc(S.roomMascot.name || 'マスコット') + '</b>　Lv.' + mascotLevel(S.roomMascot) + (days ? '　<span class="mascot-days">💕 ' + days + '日目</span>' : '') + '<br><span class="muted">' + mascotMood(S.roomMascot) + '</span>' +
       '<span class="pet-bar home-pet-bar"><span class="pet-bar-fill" style="width:' + hunger + '%"></span></span></div></div>';
   }
   const b = $('homeMascotBtn'); if(b) b.onclick = () => switchPage('more');
-  const st = $('homeMascotStage'); if(st) st.onclick = () => switchPage('more');
+  const st = $('homeMascotStage');
+  if(st) st.onclick = (ev) => {
+    const w = $('mascotWalker');
+    if(w){ w.classList.remove('mascot-jump'); void w.offsetWidth; w.classList.add('mascot-jump'); }
+    const heart = document.createElement('span');
+    heart.className = 'mascot-heart'; heart.textContent = '💗';
+    const rect = st.getBoundingClientRect();
+    heart.style.left = ((ev.clientX || rect.left + rect.width / 2) - rect.left - 12) + 'px';
+    heart.style.top = ((ev.clientY || rect.top + 40) - rect.top - 12) + 'px';
+    st.appendChild(heart);
+    setTimeout(() => heart.remove(), 1100);
+  };
 }
 function renderMascot(){
   const box = $('mascotBox'); if(!box) return;
