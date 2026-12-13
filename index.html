@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Kaisei+Decol:wght@500;700&family=Yusei+Magic&family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261214f">
+<link rel="stylesheet" href="style.css?v=20261214g">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -347,11 +347,7 @@
         <p class="muted" id="coinEarnText">日記やログインでコインがもらえるよ（アプリ内だけのお金）。</p>
         <div id="coinGifts"></div>
         <button id="openShopBtn" class="primary">🛍 ショップを開く</button>
-        <h4 class="coin-h">💸 部屋のメンバーに送る</h4>
-        <label class="fld"><span>送る相手</span><select id="coinSendTo"></select></label>
-        <label class="fld"><span>金額（円）</span><input id="coinSendAmt" type="number" inputmode="numeric" min="1" placeholder="例：500"></label>
-        <button id="coinSendBtn" class="primary">送る</button>
-        <p id="coinMsg" class="muted"></p>
+        <p class="muted">残高はふたりで共有だよ。どちらが稼いでも、どちらが使っても同じ残高から増減するよ。</p>
         <h4 class="coin-h">🧾 履歴</h4>
         <div id="coinLog"></div>
       </div>
@@ -476,6 +472,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261214f"></script>
+<script src="app.js?v=20261214g"></script>
 </body>
 </html>
