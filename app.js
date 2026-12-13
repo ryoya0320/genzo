@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.0.5';
+const APP_VERSION = '1.0.6';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -72,8 +72,8 @@ function switchPage(name){
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
   document.querySelectorAll('.bottomnav button').forEach(b => b.classList.toggle('active', b.dataset.page === name || (name === 'chat' && b.dataset.page === 'talks') || (name === 'shop' && b.dataset.page === 'more')));
   document.querySelector('main').scrollTop = 0;
-  if(name === 'home'){ homeAnimPending = true; renderTimeline(); renderHomeRooms(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
-  if(name === 'cal'){ calAnimPending = true; renderCalendar(); }
+  if(name === 'home'){ homeAnimPending = true; renderTimeline(); renderHomeRooms(); renderHomePet(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
+  if(name === 'cal'){ calAnimPending = true; renderCalendar(); renderHomeRooms(); renderCalTimeline(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
   if(name === 'more'){ renderPinSettings(); renderCoinCard(); renderDressUp(); renderPet(); renderMemberMoney(); fetchMyRooms().then(() => { try{ renderRoomSettings(); }catch(e){} }); ensureFriendCode(); loadFriendsData(); }
   if(name === 'shop'){ shopAnimPending = true; renderShop(); }
   if(name === 'talks'){ talkAnimPending = true; renderTalkList(); fetchMyRooms().then(() => { try{ renderTalkList(); }catch(e){} }); loadFriendsData().then(() => { try{ renderTalkList(); }catch(e){} }); }
@@ -482,7 +482,7 @@ function renderPet(){
   const level = petLevel(S.pet);
   const mood = hunger >= 60 ? '😊 ごきげん' : hunger >= 30 ? '😐 ふつう' : '😢 おなかすいた…';
   box.innerHTML =
-    '<div class="pet-stage"><span class="pet-emoji" style="font-size:' + (56 + Math.min(30, level * 3)) + 'px">' + petEmoji(S.pet.species) + '</span></div>' +
+    '<div class="pet-stage"><span class="pet-emoji pet-anim-' + esc(S.pet.species) + '" style="font-size:' + (56 + Math.min(30, level * 3)) + 'px">' + petEmoji(S.pet.species) + '</span></div>' +
     '<p class="pet-name-line"><b>' + esc(S.pet.name || '名前なし') + '</b>　Lv.' + level + '　<span class="muted">' + mood + '</span></p>' +
     '<div class="pet-bar-label">おなか ' + hunger + '%</div><div class="pet-bar"><div class="pet-bar-fill" style="width:' + hunger + '%"></div></div>' +
     '<label class="fld"><span>ペットの名前</span><input id="petName" type="text" maxlength="12" value="' + esc(S.pet.name || '') + '" placeholder="名前を付けてね"></label>' +
@@ -1502,6 +1502,7 @@ function renderSummary(y, mo){
 let tlQuery = '', tlTag = '', tlFavOnly = false;
 function renderTimeline(){
   renderMemory();
+  try{ renderCalTimeline(); renderHomePet(); }catch(e){}
   const el = $('timeline'); if(!el) return;
   const sb = $('searchBar');
   if(sb) sb.classList.toggle('hidden', !(S.room && S.entries.length));
@@ -1999,11 +2000,9 @@ function roomAvasHtml(r){
   return '<span class="home-room-avas">' + (shown || '<span class="home-room-ava">🎞</span>') + '</span>';
 }
 function renderHomeRooms(){
-  const box = $('homeRooms'); if(!box) return;
   const rooms = diaryRooms();
-  if(!rooms.length){ box.innerHTML = ''; return; }
   const anim = homeAnimPending; homeAnimPending = false;
-  box.innerHTML = rooms.map(r => {
+  const html = !rooms.length ? '' : rooms.map(r => {
     const total = Object.keys(r.members || {}).length;
     const cur = r.code === S.room;
     return '<button class="home-room-card' + (cur ? ' cur' : '') + (anim ? ' card-in' : '') + '" data-home-room="' + esc(r.code) + '">' +
@@ -2012,9 +2011,46 @@ function renderHomeRooms(){
       '<div class="home-room-sub">' + (r.roomType ? esc(roomTypeLabel(r.roomType)) + '　' : '') + 'メンバー' + total + '人' + (cur ? '　<span class="home-room-badge">表示中</span>' : '　タップで開く') + '</div>' +
     '</button>';
   }).join('');
-  box.querySelectorAll('[data-home-room]').forEach(b => b.onclick = () => {
-    if(b.dataset.homeRoom !== S.room){ activateRoom(b.dataset.homeRoom); }
+  ['homeRooms', 'calRooms'].forEach(id => {
+    const box = $(id); if(!box) return;
+    box.innerHTML = html;
+    box.querySelectorAll('[data-home-room]').forEach(b => b.onclick = () => {
+      if(b.dataset.homeRoom !== S.room){ activateRoom(b.dataset.homeRoom); }
+    });
   });
+}
+function renderCalTimeline(){
+  const el = $('calTimeline'); if(!el) return;
+  if(!S.room || !S.entries.length){ el.innerHTML = '<p class="muted">まだ日記がないよ</p>'; return; }
+  el.innerHTML = S.entries.map(e => {
+    const thumbs = (e.photos || []).slice(0, 4).map(pid => '<img class="tl-thumb" data-thumb="' + esc(pid) + '" alt="">').join('');
+    const more = (e.photos || []).length > 4 ? '<span class="tl-more">+' + (e.photos.length - 4) + '</span>' : '';
+    const excerpt = (e.body || '').length > 120 ? (e.body.slice(0, 120) + '…') : (e.body || '');
+    return '<article class="entry-card" data-entry="' + esc(e.id) + '">' +
+      '<div class="entry-date">' + esc(dateLabel(e.date)) + (e.mood ? ' <span class="entry-mood">' + esc(e.mood) + '</span>' : '') + '<span class="entry-author">' + esc(e.authorName || '') + '</span></div>' +
+      (e.title ? '<h3 class="entry-title">' + esc(e.title) + '</h3>' : '') +
+      (excerpt ? '<p class="entry-body">' + esc(excerpt) + '</p>' : '') +
+      (thumbs ? '<div class="tl-photos">' + thumbs + more + '</div>' : '') +
+      '</article>';
+  }).join('');
+  el.querySelectorAll('[data-entry]').forEach(c => c.onclick = () => openEntry(c.dataset.entry));
+  el.querySelectorAll('[data-thumb]').forEach(img => {
+    getMediaMeta(img.dataset.thumb).then(m => { if(m && m.thumb) img.src = m.thumb; }).catch(() => {});
+  });
+}
+function renderHomePet(){
+  const box = $('homePet'); if(!box) return;
+  if(!S.pet){
+    box.innerHTML = '<button class="home-pet-card" id="homePetBtn"><span class="home-pet-emoji">🐾</span><span class="home-pet-main"><b>ペットを迎えよう</b><br><span class="muted">タップして選ぶ</span></span></button>';
+  }else{
+    const hunger = petHunger(S.pet);
+    const mood = hunger >= 60 ? '😊 ごきげん' : hunger >= 30 ? '😐 ふつう' : '😢 おなかすいた…';
+    box.innerHTML = '<button class="home-pet-card" id="homePetBtn">' +
+      '<span class="home-pet-emoji pet-anim-' + esc(S.pet.species) + '">' + petEmoji(S.pet.species) + '</span>' +
+      '<span class="home-pet-main"><b>' + esc(S.pet.name || 'ペット') + '</b>　Lv.' + petLevel(S.pet) + '　<span class="muted">' + mood + '</span>' +
+      '<span class="pet-bar home-pet-bar"><span class="pet-bar-fill" style="width:' + hunger + '%"></span></span></span></button>';
+  }
+  const b = $('homePetBtn'); if(b) b.onclick = () => switchPage('more');
 }
 async function onNewEntry(){
   await fetchMyRooms();
