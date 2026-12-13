@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Kaisei+Decol:wght@500;700&family=Yusei+Magic&family=Shippori+Mincho:wght@500;700&family=Kosugi+Maru&family=M+PLUS+Rounded+1c:wght@500;700;800&family=Hachi+Maru+Pop&family=Mochiy+Pop+One&family=Yomogi&family=DotGothic16&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261214l">
+<link rel="stylesheet" href="style.css?v=20261214m">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -326,6 +326,11 @@
         <p class="muted">アプリの色合いを選べます。</p>
         <h4 class="coin-h">✒️ フォント</h4>
         <div id="fontBtns" class="dress-row"></div>
+        <div id="fontSizeBox">
+          <h4 class="coin-h">🔠 文字の大きさ（全体）</h4>
+          <input id="fontSizeRange" type="range" min="80" max="130" step="5" value="100" style="width:100%">
+          <p class="muted" id="fontSizeLabel">100%</p>
+        </div>
         <p class="muted" id="bgPhotoState">背景：写真なし</p>
         <button id="bgPhotoBtn" class="secondary">背景に写真を設定</button>
         <input id="bgPhotoFile" type="file" accept="image/*" class="hidden">
@@ -472,6 +477,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261214l"></script>
+<script src="app.js?v=20261214m"></script>
 </body>
 </html>

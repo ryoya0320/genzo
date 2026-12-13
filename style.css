@@ -1020,3 +1020,6 @@ body[data-font="hachi"],body[data-font="hachi"] button,body[data-font="hachi"] i
 body[data-font="mochi"],body[data-font="mochi"] button,body[data-font="mochi"] input,body[data-font="mochi"] textarea{font-family:'Mochiy Pop One',sans-serif}
 body[data-font="yomogi"],body[data-font="yomogi"] button,body[data-font="yomogi"] input,body[data-font="yomogi"] textarea{font-family:'Yomogi',sans-serif}
 body[data-font="dot"],body[data-font="dot"] button,body[data-font="dot"] input,body[data-font="dot"] textarea{font-family:'DotGothic16',sans-serif}
+
+@font-face{font-family:'Mushin';src:url('mushin.woff2') format('woff2');font-display:swap}
+body[data-font="mushin"],body[data-font="mushin"] button,body[data-font="mushin"] input,body[data-font="mushin"] textarea{font-family:'Mushin',sans-serif}

@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.3.6';
+const APP_VERSION = '1.3.7';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -712,9 +712,18 @@ const FONTS = [
   {id: 'hachi', label: 'はちまる'},
   {id: 'mochi', label: 'もちポップ'},
   {id: 'yomogi', label: 'よもぎ'},
-  {id: 'dot', label: 'ドット'}
+  {id: 'dot', label: 'ドット'},
+  {id: 'mushin', label: '無心'}
 ];
 try{ const savedFont = localStorage.getItem('film_font'); if(savedFont) document.body.dataset.font = savedFont; }catch(e){}
+try{ const fs0 = localStorage.getItem('film_fontsize'); if(fs0) document.body.style.zoom = String((Number(fs0) || 100) / 100); }catch(e){}
+function applyFontSize(pct){
+  const v = Math.max(80, Math.min(130, Number(pct) || 100));
+  document.body.style.zoom = String(v / 100);
+  try{ localStorage.setItem('film_fontsize', String(v)); }catch(e){}
+  const r = $('fontSizeRange'); if(r) r.value = v;
+  const l = $('fontSizeLabel'); if(l) l.textContent = v + '%';
+}
 function applyFont(id){
   if(id) document.body.dataset.font = id; else delete document.body.dataset.font;
   try{ localStorage.setItem('film_font', id || ''); }catch(e){}
@@ -723,8 +732,11 @@ function applyFont(id){
 function renderFontBtns(){
   const box = $('fontBtns'); if(!box) return;
   const head = box.previousElementSibling;
-  if(!isOwner()){ box.innerHTML = ''; box.style.display = 'none'; if(head) head.style.display = 'none'; return; }
+  if(!isOwner()){ box.innerHTML = ''; box.style.display = 'none'; if(head) head.style.display = 'none'; const fsb = $('fontSizeBox'); if(fsb) fsb.style.display = 'none'; return; }
   box.style.display = ''; if(head) head.style.display = '';
+  const fsb = $('fontSizeBox'); if(fsb) fsb.style.display = '';
+  const fsr = $('fontSizeRange');
+  if(fsr && !fsr.dataset.wired){ fsr.dataset.wired = '1'; fsr.oninput = () => { applyFontSize(fsr.value); if(db && S.uid) db.collection('users').doc(S.uid).set({fontSize: Number(fsr.value)}, {merge: true}).catch(() => {}); }; }
   const cur = document.body.dataset.font || '';
   box.innerHTML = FONTS.map(f => '<button class="dress-chip' + (f.id === cur ? ' sel' : '') + '" data-font-pick="' + f.id + '">' + f.label + '</button>').join('');
   box.querySelectorAll('[data-font-pick]').forEach(b => b.onclick = () => {
@@ -908,6 +920,7 @@ async function loadUserProfile(){
     S.equipped = (d.equipped && typeof d.equipped === 'object') ? Object.assign({frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}, d.equipped) : {frame: S.frame || '', nameColor:'', bubble:'', title:''};
     S.loginBonus = (d.loginBonus && typeof d.loginBonus === 'object') ? d.loginBonus : null;
     if(typeof d.font === 'string' && isOwner()) applyFont(d.font);
+    if(typeof d.fontSize === 'number' && isOwner()) applyFontSize(d.fontSize);
     S.inquiryReplies = Array.isArray(d.inquiryReplies) ? d.inquiryReplies : [];
     try{ maybeShowBonus(); }catch(e){}
     if(typeof d.coins === 'number'){ S.coins = d.coins; }
