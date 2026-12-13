@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.0.2';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -438,6 +438,7 @@ function shopDemo(it){
   if(it.type === 'theme') return '<span class="shop-theme-demo theme-demo-' + esc(it.value) + '"></span>';
   return '<span class="coin-demo-title">' + esc(it.value) + '</span>';
 }
+let dressOpen = {};
 function renderDressUp(){
   const box = $('dressUp'); if(!box) return;
   const types = ['frame', 'nameColor', 'bubble', 'title'];
@@ -451,11 +452,20 @@ function renderDressUp(){
     const items = owned.filter(it => it.type === type);
     if(!items.length) return '';
     const cur = S.equipped ? S.equipped[type] : '';
-    return '<h5 class="coin-shop-h">' + SHOP_TYPES[type] + '</h5><div class="dress-row">' +
+    const curItem = cur ? items.find(it => it.id === cur) : null;
+    const open = !!dressOpen[type];
+    return '<button class="dress-head" data-dress-toggle="' + type + '"><span>' + SHOP_TYPES[type] + '</span>' +
+      '<span class="dress-cur">' + esc(curItem ? curItem.name : 'なし') + '</span>' +
+      '<span class="dress-arrow' + (open ? ' open' : '') + '">▼</span></button>' +
+      (open ? '<div class="dress-row">' +
       '<button class="dress-chip' + (!cur ? ' sel' : '') + '" data-dress-off="' + type + '">なし</button>' +
       items.map(it => '<button class="dress-chip' + (cur === it.id ? ' sel' : '') + '" data-dress-on="' + esc(it.id) + '">' + shopDemo(it) + '<span>' + esc(it.name) + '</span></button>').join('') +
-      '</div>';
+      '</div>' : '');
   }).join('');
+  box.querySelectorAll('[data-dress-toggle]').forEach(b => b.onclick = () => {
+    dressOpen[b.dataset.dressToggle] = !dressOpen[b.dataset.dressToggle];
+    renderDressUp();
+  });
   box.querySelectorAll('[data-dress-on]').forEach(b => b.onclick = () => {
     const it = shopItem(b.dataset.dressOn); if(!it) return;
     if(!S.equipped) S.equipped = {frame:'',nameColor:'',bubble:'',title:''};
