@@ -405,52 +405,41 @@ function renderCoinAdmin(){
   $('csWelcome').value = coinCfg.welcome; $('csComment').value = coinCfg.comment;
   renderShopEditor(shopEditorItems());
   const box = $('coinUsers');
-  box.innerHTML = coinUsersData.length ? coinUsersData.map(u =>
-    '<div class="item">👤 <b>' + esc(u.name || '（名前なし）') + '</b>　<span class="muted">' + esc(u.email || '') + '</span>' +
-    '<br>残高：<b>' + (typeof u.coins === 'number' ? u.coins.toLocaleString('ja-JP') : '未設定') + '円</b>　所有アイテム：' + ((u.items || []).length) + '個' +
-    '<br><input type="number" placeholder="増減（例: 500 / -200）" data-coin-amt="' + esc(u.uid) + '" style="width:170px"> ' +
-    '<button class="small" data-coin-apply="' + esc(u.uid) + '">残高を変更</button> ' +
-    '<button class="small danger" data-coin-wipe="' + esc(u.uid) + '">アイテム没収</button> ' +
-    '<button class="small danger" data-coin-reset="' + esc(u.uid) + '">コインを0にリセット</button></div>'
-  ).join('') : '<p class="muted">ユーザーがいません</p>';
-  box.querySelectorAll('[data-coin-apply]').forEach(b => b.onclick = async () => {
-    const uid = b.dataset.coinApply;
-    const inp = box.querySelector('[data-coin-amt="' + uid + '"]');
+  const rooms = (roomsData || []).filter(r => !r.data.deletedAt);
+  box.innerHTML = rooms.length ? rooms.map(r => {
+    const members = Object.values(r.data.members || {}).map(m => m.name || 'メンバー').join('・') || 'メンバーなし';
+    const bal = (r.data.wallet && typeof r.data.wallet.coins === 'number') ? r.data.wallet.coins : null;
+    return '<div class="item">🏠 <b>' + esc(members) + '</b>　<span class="muted">' + esc(r.code) + (r.data.type === 'dm' ? '（DM）' : '') + '</span>' +
+    '<br>共有残高：<b>' + (bal === null ? '未設定' : bal.toLocaleString('ja-JP')) + '円</b>' +
+    '<br><input type="number" placeholder="増減（例: 500 / -200）" data-room-amt="' + esc(r.code) + '" style="width:170px"> ' +
+    '<button class="small" data-room-apply="' + esc(r.code) + '">残高を変更</button> ' +
+    '<button class="small danger" data-room-reset="' + esc(r.code) + '">0にリセット</button></div>';
+  }).join('') : '<p class="muted">部屋がありません</p>';
+  box.querySelectorAll('[data-room-apply]').forEach(b => b.onclick = async () => {
+    const code = b.dataset.roomApply;
+    const inp = box.querySelector('[data-room-amt="' + code + '"]');
     const delta = Math.floor(Number(inp.value));
     if(!delta){ showToast('金額を入れてください'); return; }
-    const u = coinUsersData.find(x => x.uid === uid); if(!u) return;
     try{
-      const qs = await db.collection('diaryrooms').where('members.' + uid + '.lastSeen', '>', 0).get();
-      const rooms = qs.docs.filter(d => !(d.data() || {}).deletedAt);
-      const target = rooms.find(d => (d.data() || {}).type !== 'dm') || rooms[0];
-      if(!target){ showToast('このユーザーの部屋が見つかりません'); return; }
+      const ref = db.collection('diaryrooms').doc(code);
       const entry = {label: '運営からの調整', amount: delta, by: '運営', ts: Date.now()};
-      await target.ref.update({'wallet.coins': firebase.firestore.FieldValue.increment(delta), 'wallet.log': firebase.firestore.FieldValue.arrayUnion(entry)});
-      const snap = await target.ref.get();
+      await ref.update({'wallet.coins': firebase.firestore.FieldValue.increment(delta), 'wallet.log': firebase.firestore.FieldValue.arrayUnion(entry)});
+      const snap = await ref.get();
       const bal = ((snap.data() || {}).wallet || {}).coins;
-      inp.value = '';
+      const r = roomsData.find(x => x.code === code); if(r){ r.data.wallet = (snap.data() || {}).wallet; }
+      renderCoinAdmin();
       showToast('共有残高を ' + (typeof bal === 'number' ? bal.toLocaleString('ja-JP') : '?') + '円 にしました');
     }catch(e){ showToast('変更できませんでした'); }
   });
-  box.querySelectorAll('[data-coin-reset]').forEach(b => b.onclick = async () => {
-    const uid = b.dataset.coinReset;
-    if(!confirm('共有残高を0円にリセットしますか？履歴も消えます。')) return;
+  box.querySelectorAll('[data-room-reset]').forEach(b => b.onclick = async () => {
+    const code = b.dataset.roomReset;
+    if(!confirm('この部屋の共有残高を0円にリセットしますか？履歴も消えます。')) return;
     try{
-      const qs = await db.collection('diaryrooms').where('members.' + uid + '.lastSeen', '>', 0).get();
-      const rooms = qs.docs.filter(d => !(d.data() || {}).deletedAt);
-      for(const r of rooms){ await r.ref.update({'wallet.coins': 0, 'wallet.log': [{label: '運営がリセット', amount: 0, by: '運営', ts: Date.now()}]}); }
-      await db.collection('users').doc(uid).set({coins: 0, coinLog: []}, {merge: true});
-      showToast('コインを0円にリセットしました');
+      await db.collection('diaryrooms').doc(code).update({'wallet.coins': 0, 'wallet.log': [{label: '運営がリセット', amount: 0, by: '運営', ts: Date.now()}]});
+      const r = roomsData.find(x => x.code === code); if(r){ r.data.wallet = {coins: 0, log: []}; }
+      renderCoinAdmin();
+      showToast('0円にリセットしました');
     }catch(e){ showToast('リセットできませんでした'); }
-  });
-  box.querySelectorAll('[data-coin-wipe]').forEach(b => b.onclick = async () => {
-    const uid = b.dataset.coinWipe;
-    if(!confirm('このユーザーの所有アイテムと装備をすべて取り消しますか？')) return;
-    try{
-      await db.collection('users').doc(uid).set({items: [], equipped: {frame:'',nameColor:'',bubble:'',title:''}, frame: ''}, {merge: true});
-      const u = coinUsersData.find(x => x.uid === uid); if(u){ u.items = []; u.equipped = {}; }
-      renderCoinAdmin(); showToast('アイテムを没収しました');
-    }catch(e){ showToast('できませんでした'); }
   });
 }
 let shopTabFilter = 'all';
