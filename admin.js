@@ -405,42 +405,39 @@ function renderCoinAdmin(){
   $('csWelcome').value = coinCfg.welcome; $('csComment').value = coinCfg.comment;
   renderShopEditor(shopEditorItems());
   const box = $('coinUsers');
-  const rooms = (roomsData || []).filter(r => !r.data.deletedAt);
-  box.innerHTML = rooms.length ? rooms.map(r => {
-    const members = Object.values(r.data.members || {}).map(m => m.name || 'メンバー').join('・') || 'メンバーなし';
-    const bal = (r.data.wallet && typeof r.data.wallet.coins === 'number') ? r.data.wallet.coins : null;
-    return '<div class="item">🏠 <b>' + esc(members) + '</b>　<span class="muted">' + esc(r.code) + (r.data.type === 'dm' ? '（DM）' : '') + '</span>' +
-    '<br>共有残高：<b>' + (bal === null ? '未設定' : bal.toLocaleString('ja-JP')) + '円</b>' +
-    '<br><input type="number" placeholder="増減（例: 500 / -200）" data-room-amt="' + esc(r.code) + '" style="width:170px"> ' +
-    '<button class="small" data-room-apply="' + esc(r.code) + '">残高を変更</button> ' +
-    '<button class="small danger" data-room-reset="' + esc(r.code) + '">0にリセット</button></div>';
-  }).join('') : '<p class="muted">部屋がありません</p>';
-  box.querySelectorAll('[data-room-apply]').forEach(b => b.onclick = async () => {
-    const code = b.dataset.roomApply;
-    const inp = box.querySelector('[data-room-amt="' + code + '"]');
-    const delta = Math.floor(Number(inp.value));
-    if(!delta){ showToast('金額を入れてください'); return; }
-    try{
-      const ref = db.collection('diaryrooms').doc(code);
-      const entry = {label: '運営からの調整', amount: delta, by: '運営', ts: Date.now()};
-      await ref.update({'wallet.coins': firebase.firestore.FieldValue.increment(delta), 'wallet.log': firebase.firestore.FieldValue.arrayUnion(entry)});
-      const snap = await ref.get();
-      const bal = ((snap.data() || {}).wallet || {}).coins;
-      const r = roomsData.find(x => x.code === code); if(r){ r.data.wallet = (snap.data() || {}).wallet; }
-      renderCoinAdmin();
-      showToast('共有残高を ' + (typeof bal === 'number' ? bal.toLocaleString('ja-JP') : '?') + '円 にしました');
-    }catch(e){ showToast('変更できませんでした'); }
-  });
-  box.querySelectorAll('[data-room-reset]').forEach(b => b.onclick = async () => {
-    const code = b.dataset.roomReset;
-    if(!confirm('この部屋の共有残高を0円にリセットしますか？履歴も消えます。')) return;
-    try{
-      await db.collection('diaryrooms').doc(code).update({'wallet.coins': 0, 'wallet.log': [{label: '運営がリセット', amount: 0, by: '運営', ts: Date.now()}]});
-      const r = roomsData.find(x => x.code === code); if(r){ r.data.wallet = {coins: 0, log: []}; }
-      renderCoinAdmin();
-      showToast('0円にリセットしました');
-    }catch(e){ showToast('リセットできませんでした'); }
-  });
+  box.innerHTML = '<p class="muted">読み込み中…</p>';
+  db.collection('users').get().then(us => {
+    const users = [];
+    us.forEach(doc => { const d = doc.data() || {}; if(!d.wiped) users.push({uid: doc.id, name: d.name || '名前なし', email: d.email || '', coins: (typeof d.coins === 'number' ? d.coins : 0)}); });
+    box.innerHTML = users.length ? users.map(u =>
+      '<div class="item">👤 <b>' + esc(u.name) + '</b>　<span class="muted">' + esc(u.email) + '</span>' +
+      '<br>残高：<b>' + u.coins.toLocaleString('ja-JP') + '円</b>' +
+      '<br><input type="number" placeholder="増減（例: 500 / -200）" data-user-amt="' + esc(u.uid) + '" style="width:170px"> ' +
+      '<button class="small" data-user-apply="' + esc(u.uid) + '">残高を変更</button> ' +
+      '<button class="small danger" data-user-reset="' + esc(u.uid) + '">0にリセット</button></div>'
+    ).join('') : '<p class="muted">ユーザーがいません</p>';
+    box.querySelectorAll('[data-user-apply]').forEach(b => b.onclick = async () => {
+      const uid = b.dataset.userApply;
+      const inp = box.querySelector('[data-user-amt="' + uid + '"]');
+      const delta = Math.floor(Number(inp.value));
+      if(!delta){ showToast('金額を入れてください'); return; }
+      try{
+        const ref = db.collection('users').doc(uid);
+        const entry = {label: '運営からの調整', amount: delta, by: '運営', ts: Date.now()};
+        await ref.update({coins: firebase.firestore.FieldValue.increment(delta), coinLog: firebase.firestore.FieldValue.arrayUnion(entry)});
+        renderCoinAdmin();
+        showToast('残高を変更しました');
+      }catch(e){ showToast('変更できませんでした'); }
+    });
+    box.querySelectorAll('[data-user-reset]').forEach(b => b.onclick = async () => {
+      if(!confirm('このユーザーの残高を0円にリセットしますか？')) return;
+      try{
+        await db.collection('users').doc(b.dataset.userReset).update({coins: 0});
+        renderCoinAdmin();
+        showToast('0円にリセットしました');
+      }catch(e){ showToast('リセットできませんでした'); }
+    });
+  }).catch(() => { box.innerHTML = '<p class="muted">読み込めませんでした</p>'; });
 }
 let shopTabFilter = 'all';
 function renderShopEditor(items){

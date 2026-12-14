@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.5.5';
+const APP_VERSION = '1.6.0';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -397,7 +397,7 @@ function applyEquipped(){
 function fmtYen(n){ return (n || 0).toLocaleString('ja-JP'); }
 async function saveCoins(){
   if(!db || !S.uid) return;
-  try{ await db.collection('users').doc(S.uid).set({coinLog: (S.coinLog || []).slice(0, 30), items: S.items || [], frame: S.frame || '', equipped: S.equipped || {}, lastBonus: S.lastBonus || ''}, {merge: true}); }catch(e){}
+  try{ await db.collection('users').doc(S.uid).set({coins: (typeof S.coins === 'number' ? S.coins : 0), walletMigrated: !!S.walletMigrated, coinLog: (S.coinLog || []).slice(0, 30), items: S.items || [], frame: S.frame || '', equipped: S.equipped || {}, lastBonus: S.lastBonus || ''}, {merge: true}); }catch(e){}
 }
 let walletEnsuring = false;
 async function ensureWallet(){
@@ -421,11 +421,7 @@ function addCoins(amount, label, toast){
   const entry = {label: label, amount: amount, by: myName(), ts: Date.now()};
   S.walletLog = [entry].concat(S.walletLog || []).slice(0, 60);
   S.coinLog = [entry].concat(S.coinLog || []).slice(0, 30);
-  if(db && S.room && amount !== 0){
-    const upd = {'wallet.coins': firebase.firestore.FieldValue.increment(amount), 'wallet.log': firebase.firestore.FieldValue.arrayUnion(entry)};
-    roomRef().update(upd).catch(() => { ensureWallet().then(() => roomRef().update(upd).catch(() => {})); });
-    if((S.walletLog || []).length >= 60){ roomRef().update({'wallet.log': S.walletLog.slice(0, 60)}).catch(() => {}); }
-  }
+
   saveCoins(); renderCoinCard(); try{ touchMember(true); }catch(e){}
   ['coinBalance', 'shopBalance', 'topCoin'].forEach(id => { const el = $(id); if(el){ el.classList.remove('coin-pop'); void el.offsetWidth; el.classList.add('coin-pop'); } });
   if(toast) showToast('🪙 ' + label + ' +' + fmtYen(amount) + '円（残高 ' + fmtYen(S.coins) + '円）');
@@ -610,7 +606,6 @@ async function openQuestion(){
       const snap = await roomRef().get();
       const d = snap.exists ? (snap.data() || {}) : {};
       S.qState = (d.qState && typeof d.qState === 'object') ? d.qState : S.qState;
-      if(d.wallet && typeof d.wallet.coins === 'number') S.coins = d.wallet.coins;
     }catch(e){}
   }
   await ensureQuestion();
@@ -915,7 +910,7 @@ function renderFontBtns(){
 }
 function renderMemberMoney(){
   const box = $('memberMoney'); if(!box) return;
-  box.innerHTML = '<h4 class="coin-h">💰 ふたりの残高（共有）</h4><div class="member-money-row"><span class="mm-name">みんなで使えるお金</span><b>' + fmtYen(S.coins || 0) + '円</b></div>';
+  box.innerHTML = '<h4 class="coin-h">💰 あなたの残高</h4><div class="member-money-row"><span class="mm-name">自分の残高</span><b>' + fmtYen(S.coins || 0) + '円</b></div>';
 }
 let dressOpen = {};
 function renderDressUp(){
@@ -1091,6 +1086,7 @@ async function loadUserProfile(){
     if(typeof d.fontSize === 'number' && isOwner()) applyFontSize(d.fontSize);
     S.inquiryReplies = Array.isArray(d.inquiryReplies) ? d.inquiryReplies : [];
     try{ maybeShowBonus(); }catch(e){}
+    S.walletMigrated = !!d.walletMigrated;
     if(typeof d.coins === 'number'){ S.coins = d.coins; }
     else{ S.coins = 0; addCoins(coinSettings.welcome, 'はじめましてボーナス', false); }
     const today = dateStrOf(new Date());
@@ -1467,12 +1463,10 @@ function applyRemoteRoom(d){
   if('qState' in d){ S.qState = (d.qState && typeof d.qState === 'object') ? d.qState : null; }
   if('qPacks' in d){ S.qPacks = (d.qPacks && typeof d.qPacks === 'object') ? d.qPacks : {}; try{ renderQuestionsPage(); }catch(e){} }
   try{ ensureQuestion(); renderHomeDaily(); }catch(e){}
-  if(d.wallet && typeof d.wallet.coins === 'number'){
-    S.coins = d.wallet.coins;
-    S.walletLog = Array.isArray(d.wallet.log) ? d.wallet.log : [];
-    renderCoinCard();
-  }else if(S.room && db){
-    ensureWallet();
+  if(!S.walletMigrated && d.wallet && typeof d.wallet.coins === 'number'){
+    S.coins = Math.max((typeof S.coins === 'number' ? S.coins : 0), d.wallet.coins);
+    S.walletMigrated = true;
+    saveCoins(); renderCoinCard();
   }
   saveLocal();
   renderHeader();
