@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.5.1';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -109,6 +109,7 @@ async function doSignup(){
   if(!email || !pass){ msg.textContent = 'メールアドレスとパスワードを入れてね'; return; }
   if(pass.length < 6){ msg.textContent = 'パスワードは6文字以上にしてね'; return; }
   if(pass !== pass2){ msg.textContent = 'パスワードが一致しません。もう一度確認してね'; return; }
+  if(!auth){ msg.textContent = '読み込み中…少し待ってからもう一度押してね'; return; }
   pendingSignup = {name, birth: ($('suBirth').value || ''), avatar: pendingSuAvatar || ''};
   try{ await auth.createUserWithEmailAndPassword(email, pass); showToast('登録できたよ'); }
   catch(e){ pendingSignup = null; msg.textContent = authErrorText(e); }
@@ -2716,9 +2717,9 @@ async function manualUpdate(){
 let pendingInvite = '';
 try{ pendingInvite = (new URLSearchParams(location.search).get('invite') || '').toLowerCase(); }catch(e){}
 function init(){
-  loadLocal();
-  $('versionText').textContent = APP_VERSION;
-  registerSW();
+  try{ loadLocal(); }catch(e){}
+  try{ $('versionText').textContent = APP_VERSION; }catch(e){}
+  try{ registerSW(); }catch(e){}
   $('authLogin').onclick = doLogin;
   const _tl = $('tabLogin'), _ts = $('tabSignup');
   if(_tl && _ts){
