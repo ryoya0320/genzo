@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.6.1';
+const APP_VERSION = '1.6.2';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -856,6 +856,15 @@ function renderSettingsHead(){
     (days ? '<div class="set-days">一緒になってから ' + days + ' 日目</div>' : '') + '</div>' +
     '<div class="set-coin">🪙 ' + fmtYen(S.coins || 0) + '円</div></div>';
 }
+function noticeTotal(){ return (appConfig.announcements || []).length + (S.inquiryReplies || []).length; }
+function renderNoticeBadge(){
+  const b = $('noticeBadge'); if(!b) return;
+  let seen = 0;
+  try{ seen = Number(localStorage.getItem('film_notice_seen') || 0); }catch(e){}
+  const unread = Math.max(0, noticeTotal() - seen);
+  b.textContent = unread > 99 ? '99+' : String(unread);
+  b.classList.toggle('hidden', unread === 0);
+}
 function openNotices(){
   const list = (appConfig.announcements || []).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
   const replies = (S.inquiryReplies || []).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
@@ -871,6 +880,8 @@ function openNotices(){
     : '<p class="muted">まだお知らせはないよ</p>');
   $('noticeList').innerHTML = html;
   $('noticeModal').classList.remove('hidden');
+  try{ localStorage.setItem('film_notice_seen', String(noticeTotal())); }catch(e){}
+  renderNoticeBadge();
 }
 const FONTS = [
   {id: '', label: '標準'},
@@ -1677,7 +1688,7 @@ function startConfigWatch(){
   configWatchStarted = true;
   db.collection('config').doc('diary').onSnapshot(snap => {
     const d = snap.exists ? (snap.data() || {}) : {};
-    appConfig = {maintenance: !!d.maintenance, message: d.message || '', announcements: Array.isArray(d.announcements) ? d.announcements : []};
+    appConfig = {maintenance: !!d.maintenance, message: d.message || '', announcements: Array.isArray(d.announcements) ? d.announcements : []}; try{ renderNoticeBadge(); }catch(e){}
     eventConfig = {events: Array.isArray(d.events) ? d.events : [], hidden: Array.isArray(d.hiddenEvents) ? d.hiddenEvents : []};
     if(d.coinSettings && typeof d.coinSettings === 'object') coinSettings = Object.assign({}, coinSettings, d.coinSettings);
     if(Array.isArray(d.shopItems) && d.shopItems.length) shopItemsRemote = d.shopItems;
