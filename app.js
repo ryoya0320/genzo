@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.4.7';
+const APP_VERSION = '1.5.0';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -27,7 +27,7 @@ function showToast(msg){
 
 /* ---------- 状態 ---------- */
 const LS_KEY = 'genzo_state_v1';
-let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'dark', bgImage:'', room:'', friendCode:'', coins:null, coinLog:[], items:[], frame:'', equipped:{frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}, lastBonus:'', coinGifts:{}, gifts:{}, dailyQ:null, qState:null, walletLog:[], loginBonus:null, entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
+let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'dark', bgImage:'', room:'', friendCode:'', coins:null, coinLog:[], items:[], frame:'', equipped:{frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}, lastBonus:'', coinGifts:{}, gifts:{}, dailyQ:null, qState:null, qPacks:{}, walletLog:[], loginBonus:null, entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}};
 function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
 function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', avatar:j.avatar||'', birth:j.birth||'', theme:j.theme||'dark', bgImage:j.bgImage||'', room:j.room||'', friendCode:j.friendCode||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}, reminders:j.reminders||{}, typing:j.typing||{}}; S = Object.assign(S, keep); } }catch(e){} }
 function myName(){ const m = S.members && S.members[S.uid]; return (m && m.name) || S.name || (S.email ? S.email.split('@')[0] : 'あなた'); }
@@ -76,6 +76,7 @@ function switchPage(name){
   if(name === 'home'){ homeAnimPending = true; renderTimeline(); renderHomeRooms(); renderHomeDaily(); fetchMyRooms().then(() => { try{ renderHomeDaily(); renderHomeRooms(); }catch(e){} }); maybeShowBonus(); }
   if(name === 'cal'){ calAnimPending = true; renderCalendar(); renderHomeRooms(); renderCalTimeline(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
   if(name === 'more'){ renderSettingsHead(); renderFontBtns(); renderPinSettings(); renderCoinCard(); renderDressUp(); renderMemberMoney(); fetchMyRooms().then(() => { try{ renderRoomSettings(); renderSettingsHead(); }catch(e){} }); ensureFriendCode(); loadFriendsData(); }
+  if(name === 'questions'){ renderQuestionsPage(); }
   if(name === 'shop'){ shopAnimPending = true; renderShop(); }
   if(name === 'talks'){ talkAnimPending = true; renderTalkList(); fetchMyRooms().then(() => { try{ renderTalkList(); }catch(e){} }); loadFriendsData().then(() => { try{ renderTalkList(); }catch(e){} }); }
   document.body.classList.toggle('chat-full', name === 'chat');
@@ -165,7 +166,7 @@ function nextMainRoom(excludeCode){
 }
 function activateRoom(code){
   stopSync();
-  S.room = code; S.entries = []; S.members = {}; S.pushSubs = {}; S.lastRead = {}; S.typing = {}; S.reminders = {}; S.dailyQ = null; S.qState = null; S.walletLog = []; S.coinGifts = {}; S.gifts = {}; chatMessages = [];
+  S.room = code; S.entries = []; S.members = {}; S.pushSubs = {}; S.lastRead = {}; S.typing = {}; S.reminders = {}; S.dailyQ = null; S.qState = null; S.qPacks = {}; S.walletLog = []; S.coinGifts = {}; S.gifts = {}; chatMessages = [];
   skipKickCheckUntil = Date.now() + 20000;
   saveLocal();
   enterMain();
@@ -565,7 +566,8 @@ async function ensureQuestion(){
     return;
   }
   if(allAnswered(S.qState) && S.qState.started < today){
-    const next = {idx: (S.qState.idx + 1) % DAILY_QUESTIONS.length, started: today, answers: {}};
+    const hist = (S.qState.history || []).concat([{n: (S.qState.n || 1), text: currentQuestionText(), answers: S.qState.answers || {}, date: S.qState.started}]).slice(-200);
+    const next = {idx: (S.qState.idx + 1) % DAILY_QUESTIONS.length, started: today, answers: {}, n: (S.qState.n || 1) + 1, history: hist};
     S.qState = next;
     try{ await roomRef().set({qState: next}, {merge: true}); }catch(e){}
     renderHomeDaily();
@@ -584,7 +586,7 @@ function renderHomeDaily(){
   const done = allAnswered(q);
   const state = done ? '💕 みんな回答済み！次の質問は明日' : mine ? '⏳ 相手の回答待ち…' : '💌 質問に答えてね（答えるまで次に進まないよ）';
   box.innerHTML = '<button class="home-pet-card" id="homeDailyBtn"><span class="home-daily-ic">💌</span><span class="home-pet-main"><b>今日の質問</b><br><span class="muted">' + state + '</span></span><span class="muted">›</span></button>';
-  const b = $('homeDailyBtn'); if(b) b.onclick = () => openQuestion();
+  const b = $('homeDailyBtn'); if(b) b.onclick = () => switchPage('questions');
 }
 let qMood = '💗';
 async function openQuestion(){
@@ -641,6 +643,157 @@ async function openQuestion(){
   }
   $('questionModal').classList.remove('hidden');
 }
+
+const QUESTION_PACKS = [
+  {id: 'pack-christmas', icon: '🎄', name: 'クリスマス究極の二択', price: 1000, questions: ['プレゼントはサプライズ派？一緒に選ぶ派？', 'クリスマスの夜ごはん、チキンとケーキどっちが主役？', 'イルミネーションとおうち映画、どっちのデートがいい？', 'サンタさんに今お願いするなら何？', 'クリスマスソングで一番好きなのは？']},
+  {id: 'pack-food', icon: '🍰', name: 'ふたりの好み、合うかな？', price: 350, questions: ['最後の晩餐に選ぶメニューは？', '苦手な食べ物を相手に食べてもらうなら？', 'コンビニでつい買っちゃうものは？', 'ふたりで作ってみたい料理は？', '甘いものとしょっぱいもの、どっち派？']},
+  {id: 'pack-travel', icon: '✈️', name: '旅行にいくなら', price: 350, questions: ['次の旅行、国内と海外どっち？', '旅先で絶対やりたいことは？', '移動中は何して過ごすタイプ？', 'お土産の選び方は？', '泊まるならホテル派？旅館派？']},
+  {id: 'pack-marriage', icon: '💍', name: 'もし私たちが結婚したら？', price: 0, questions: ['住みたい家のイメージは？', '家事の分担、どうしたい？', '休日の過ごし方は？', 'ペットを飼うなら何？', '理想の夫婦像はどんな感じ？']},
+  {id: 'pack-memory', icon: '💭', name: 'ふたりの思い出', price: 0, questions: ['初めて会った日の印象は？', '一番笑った出来事は？', '相手の好きなところを3つ挙げると？', '忘れられないデートは？', '相手に内緒でしていたことは？']},
+  {id: 'pack-game', icon: '🎮', name: '一緒にゲームをするとき', price: 350, questions: ['協力プレイと対戦、どっちが好き？', '負けたらどうなるタイプ？', '一緒にやってみたいゲームは？', '相手のプレイスタイルを一言で言うと？', 'ゲーム中の口癖は？']},
+  {id: 'pack-money', icon: '💰', name: '究極の二択・お金編', price: 350, questions: ['100万円あったら何に使う？', '節約とご褒美、バランスは？', '相手へのプレゼント予算は？', '貯金と投資、どっち派？', '一番の無駄遣いは何だった？']},
+  {id: 'pack-character', icon: '🎬', name: '私たちって、どんなキャラ？', price: 0, questions: ['相手を動物に例えると？', 'ふたりの関係を一言で言うと？', '相手の意外な一面は？', '自分を色に例えると？', 'ふたりで漫才をしたらボケとツッコミどっち？']},
+  {id: 'pack-season', icon: '🍁', name: '季節のふたり', price: 350, questions: ['一番好きな季節とその理由は？', '夏の思い出といえば？', '寒い日にしたいことは？', '春に行きたい場所は？', '季節のイベントで一番楽しみなのは？']},
+  {id: 'pack-daily', icon: '🏠', name: '日常のふたり', price: 0, questions: ['朝起きて最初にすることは？', '連絡の頻度はどれくらいがちょうどいい？', '寝る前のルーティンは？', '休みの日の理想の起床時間は？', '相手に直してほしい小さな癖は？']},
+  {id: 'pack-future', icon: '🌟', name: '未来のふたり', price: 1000, questions: ['10年後のふたりはどうなってる？', '一緒に叶えたい夢は？', '老後はどこで過ごしたい？', '相手にずっと変わらないでほしいところは？', '未来の自分たちに一言！']},
+  {id: 'pack-love', icon: '💗', name: 'ときめき補充パック', price: 350, questions: ['相手にキュンとした瞬間は？', '言われて嬉しい言葉は？', 'デートで一番好きな時間帯は？', '相手の笑顔が見たくなるのはどんな時？', '今、相手に伝えたいことは？']}
+];
+function packAnsweredCount(){
+  let n = 0;
+  Object.keys(S.qPacks || {}).forEach(pid => {
+    const p = S.qPacks[pid] || {};
+    Object.keys(p.answers || {}).forEach(qi => { if(p.answers[qi] && p.answers[qi][S.uid]) n++; });
+  });
+  return n;
+}
+function renderQuestionsPage(){
+  const list = $('qPackList'); if(!list) return;
+  const hist = (S.qState && S.qState.history) || [];
+  const ac = $('qAnsweredCount'); if(ac) ac.textContent = (hist.length + packAnsweredCount()) + '個';
+  const pc = $('qPackCount'); if(pc) pc.textContent = Object.keys(S.qPacks || {}).length + '個';
+  const daily = $('qDailyCard');
+  if(daily){
+    const q = S.qState;
+    const answers = (q && q.answers) || {};
+    const done = allAnswered(q);
+    const n = (q && q.n) || 1;
+    let state;
+    if(done){
+      const now = new Date(); const mid = new Date(now); mid.setHours(24, 0, 0, 0);
+      const ms = mid - now; const hh = Math.floor(ms / 3600000), mm = Math.floor(ms % 3600000 / 60000);
+      state = '次の質問まで あと' + hh + '時間' + mm + '分';
+    }else if(answers[S.uid]) state = '相手の回答待ち…';
+    else state = '今日の質問に答えてね';
+    daily.innerHTML = '<div class="card q-daily-card"><div class="q-daily-ic">💕</div><b>質問' + n + '</b><p class="muted">' + esc(state) + '</p><button id="qDailyOpen" class="primary" style="width:100%">' + (answers[S.uid] ? '回答を確認する' : '答える') + '</button></div>';
+    const b = $('qDailyOpen'); if(b) b.onclick = () => openQuestion();
+  }
+  list.innerHTML = QUESTION_PACKS.map(p => {
+    const owned = !!(S.qPacks || {})[p.id];
+    const ans = owned ? ((S.qPacks[p.id] || {}).answers || {}) : {};
+    const doneCount = Object.keys(ans).filter(qi => ans[qi] && ans[qi][S.uid]).length;
+    let inner = '<div class="item"><b>' + p.icon + ' ' + esc(p.name) + '</b> <span class="muted">全' + p.questions.length + '問</span>';
+    if(!owned){
+      inner += '<br><button class="small" data-pack-buy="' + p.id + '">' + (p.price === 0 ? '無料で開く' : '🪙 ' + fmtYen(p.price) + '円で購入') + '</button></div>';
+    }else{
+      inner += ' <span class="muted">回答済み ' + doneCount + '/' + p.questions.length + '</span>' +
+        p.questions.map((qt, i) => {
+          const a = ans[i] || {};
+          const st = a[S.uid] ? (allAnswered({answers: a}) ? '💕 回答済み' : '⏳ 相手待ち') : '未回答';
+          return '<button class="q-pack-q" data-pack-q="' + p.id + ':' + i + '"><span>' + esc(qt) + '</span><span class="muted">' + st + '</span></button>';
+        }).join('') + '</div>';
+    }
+    return inner;
+  }).join('');
+  list.querySelectorAll('[data-pack-buy]').forEach(b => b.onclick = () => buyPack(b.dataset.packBuy));
+  list.querySelectorAll('[data-pack-q]').forEach(b => b.onclick = () => {
+    const parts = b.dataset.packQ.split(':');
+    openPackQuestion(parts[0], Number(parts[1]));
+  });
+  const hl = $('qHistoryList');
+  if(hl){
+    hl.innerHTML = hist.length ? hist.slice().reverse().map(hitem =>
+      '<button class="q-pack-q" data-hist-n="' + hitem.n + '"><span><span class="q-num">#' + hitem.n + '</span> ' + esc(hitem.text) + '</span></button>'
+    ).join('') : '<p class="muted">まだ過去の質問はないよ</p>';
+    hl.querySelectorAll('[data-hist-n]').forEach(b => b.onclick = () => openHistoryQuestion(Number(b.dataset.histN)));
+  }
+}
+async function buyPack(pid){
+  const p = QUESTION_PACKS.find(x => x.id === pid); if(!p) return;
+  if((S.qPacks || {})[pid]) return;
+  if(p.price > 0 && (S.coins || 0) < p.price){ showToast('コインが足りないよ'); return; }
+  if(p.price > 0) addCoins(-p.price, '質問パック「' + p.name + '」', false);
+  S.qPacks = Object.assign({}, S.qPacks || {});
+  S.qPacks[pid] = {boughtAt: Date.now(), answers: {}};
+  try{
+    const upd = {}; upd['qPacks.' + pid] = S.qPacks[pid];
+    await roomRef().update(upd);
+  }catch(e){
+    try{ await roomRef().set({qPacks: S.qPacks}, {merge: true}); }catch(e2){}
+  }
+  try{ sendPushToOthers(myName(), '🃏 質問パック「' + p.name + '」を開いたよ'); }catch(e){}
+  renderQuestionsPage();
+  showToast('パックを開いたよ');
+}
+function answerRows(answers){
+  const memberName = (uid) => { const m = (S.members || {})[uid]; return uid === S.uid ? myName() : ((m && m.name) || '相手'); };
+  return Object.keys(answers).map(uid =>
+    '<div class="q-answer"><b>' + esc(answers[uid].mood || '💗') + ' ' + esc(memberName(uid)) + '</b><p>' + esc(answers[uid].text) + '</p></div>').join('');
+}
+function openHistoryQuestion(n){
+  const hist = (S.qState && S.qState.history) || [];
+  const hitem = hist.find(x => x.n === n); if(!hitem) return;
+  $('qText').textContent = hitem.text;
+  const qt = document.querySelector('#questionModal h3'); if(qt) qt.textContent = '💌 質問#' + n;
+  $('qBody').innerHTML = answerRows(hitem.answers || {});
+  $('questionModal').classList.remove('hidden');
+}
+async function openPackQuestion(pid, qi){
+  const p = QUESTION_PACKS.find(x => x.id === pid); if(!p) return;
+  if(S.room && db){
+    try{
+      const snap = await roomRef().get();
+      const d = snap.exists ? (snap.data() || {}) : {};
+      if(d.qPacks) S.qPacks = d.qPacks;
+    }catch(e){}
+  }
+  const pack = (S.qPacks || {})[pid] || {answers: {}};
+  const answers = ((pack.answers || {})[qi]) || {};
+  $('qText').textContent = p.questions[qi];
+  const qt = document.querySelector('#questionModal h3'); if(qt) qt.textContent = p.icon + ' ' + p.name;
+  const body = $('qBody');
+  if(answers[S.uid]){
+    const waiting = Object.keys(S.members || {}).filter(u => !answers[u]).length;
+    body.innerHTML = answerRows(answers) + (waiting ? '<p class="muted">相手はまだ答えていないよ</p>' : '');
+  }else{
+    const moods = ['💗','😊','🥰','😴','🤔','😆','🥺','🔥'];
+    body.innerHTML =
+      '<p class="muted">まず今日の気分を選んでね</p><div class="dress-row">' +
+      moods.map(m => '<button class="dress-chip q-mood' + (m === qMood ? ' sel' : '') + '" data-pqmood="' + m + '">' + m + '</button>').join('') + '</div>' +
+      '<label class="fld"><span>回答</span><textarea id="pqInput" rows="3" maxlength="200" placeholder="ここに書いてね"></textarea></label>' +
+      '<button id="pqSubmit" class="primary" style="width:100%">回答する（+30円）</button>' +
+      '<p class="muted">みんなが答えるまで、お互いの回答は見えないよ</p>';
+    body.querySelectorAll('[data-pqmood]').forEach(b => b.onclick = () => { qMood = b.dataset.pqmood; openPackQuestion(pid, qi); });
+    $('pqSubmit').onclick = async () => {
+      const text = ($('pqInput').value || '').trim();
+      if(!text){ showToast('回答を書いてね'); return; }
+      const myAnswer = {text: text, mood: qMood, ts: Date.now()};
+      try{
+        const upd = {}; upd['qPacks.' + pid + '.answers.' + qi + '.' + S.uid] = myAnswer;
+        await roomRef().update(upd);
+      }catch(e){}
+      if(!S.qPacks[pid]) S.qPacks[pid] = {answers: {}};
+      if(!S.qPacks[pid].answers) S.qPacks[pid].answers = {};
+      if(!S.qPacks[pid].answers[qi]) S.qPacks[pid].answers[qi] = {};
+      S.qPacks[pid].answers[qi][S.uid] = myAnswer;
+      addCoins(30, '質問パックに回答', false);
+      try{ sendPushToOthers(myName(), '💌 質問パックに答えたよ'); }catch(e){}
+      renderQuestionsPage(); openPackQuestion(pid, qi);
+      showToast('回答したよ');
+    };
+  }
+  $('questionModal').classList.remove('hidden');
+}
+
 const BONUS_REWARDS = [50, 50, 100, 100, 150, 200, 300];
 function bonusWeekKey(){
   const d = new Date(); const day = (d.getDay() + 6) % 7;
@@ -1297,6 +1450,7 @@ function applyRemoteRoom(d){
   if(d.gifts && typeof d.gifts === 'object'){ S.gifts = d.gifts; renderCoinCard(); }
   if('dailyQ' in d){ S.dailyQ = (d.dailyQ && typeof d.dailyQ === 'object') ? d.dailyQ : null; }
   if('qState' in d){ S.qState = (d.qState && typeof d.qState === 'object') ? d.qState : null; }
+  if('qPacks' in d){ S.qPacks = (d.qPacks && typeof d.qPacks === 'object') ? d.qPacks : {}; try{ renderQuestionsPage(); }catch(e){} }
   try{ ensureQuestion(); renderHomeDaily(); }catch(e){}
   if(d.wallet && typeof d.wallet.coins === 'number'){
     S.coins = d.wallet.coins;
@@ -2802,6 +2956,7 @@ function init(){
   }));
   const g1 = $('gacha1'); if(g1) g1.onclick = () => runGacha(1);
   const g10 = $('gacha10'); if(g10) g10.onclick = () => runGacha(10);
+  const qb = $('questionsBack'); if(qb) qb.onclick = () => switchPage('home');
   const osb = $('openShopBtn'); if(osb) osb.onclick = () => switchPage('shop');
   const tcb = $('topCoinBtn'); if(tcb) tcb.onclick = () => switchPage('shop');
   const sbk = $('shopBack'); if(sbk) sbk.onclick = () => switchPage('more');

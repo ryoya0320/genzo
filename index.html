@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Kaisei+Decol:wght@500;700&family=Yusei+Magic&family=Shippori+Mincho:wght@500;700&family=Kosugi+Maru&family=M+PLUS+Rounded+1c:wght@500;700;800&family=Hachi+Maru+Pop&family=Mochiy+Pop+One&family=Yomogi&family=DotGothic16&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261214w">
+<link rel="stylesheet" href="style.css?v=20261214x">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -236,6 +236,18 @@
         <div class="shop-cat-tabs" id="shopCatTabs"></div>
         <div id="shopList"></div>
       </div>
+    </section>
+    <section class="page" id="page-questions">
+      <div class="shop-head"><button id="questionsBack" class="secondary">← もどる</button><h2>💌 質問と回答</h2></div>
+      <div class="q-stats">
+        <div class="q-stat"><span class="muted">答えた質問</span><b id="qAnsweredCount">0個</b></div>
+        <div class="q-stat"><span class="muted">選んだ質問パック</span><b id="qPackCount">0個</b></div>
+      </div>
+      <div id="qDailyCard"></div>
+      <h3 class="coin-h">🃏 質問パック</h3>
+      <div id="qPackList"></div>
+      <h3 class="coin-h">📜 質問リスト（過去の質問）</h3>
+      <div id="qHistoryList"></div>
     </section>
     <section class="page" id="page-more">
       <div id="settingsHead"></div>
@@ -477,6 +489,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261214w"></script>
+<script src="app.js?v=20261214x"></script>
 </body>
 </html>
