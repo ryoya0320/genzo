@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.5.2';
+const APP_VERSION = '1.5.3';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -111,8 +111,20 @@ async function doSignup(){
   if(pass !== pass2){ msg.textContent = 'パスワードが一致しません。もう一度確認してね'; return; }
   if(!auth){ msg.textContent = '読み込み中…少し待ってからもう一度押してね'; return; }
   pendingSignup = {name, birth: ($('suBirth').value || ''), avatar: pendingSuAvatar || ''};
-  try{ await auth.createUserWithEmailAndPassword(email, pass); showToast('登録できたよ'); }
-  catch(e){ pendingSignup = null; msg.textContent = authErrorText(e); }
+  const btn = $('suSubmit');
+  if(btn){ btn.disabled = true; btn.textContent = '登録中…'; }
+  msg.textContent = '登録中…';
+  try{
+    await Promise.race([
+      auth.createUserWithEmailAndPassword(email, pass),
+      new Promise((_, rej) => setTimeout(() => rej({code: 'timeout'}), 15000))
+    ]);
+    showToast('登録できたよ');
+  }catch(e){
+    pendingSignup = null;
+    msg.textContent = (e && e.code === 'timeout') ? '通信が遅いみたい。もう一度押してみて' : authErrorText(e);
+  }
+  if(btn){ btn.disabled = false; btn.textContent = '登録する'; }
 }
 function applyPendingSignup(){
   if(!pendingSignup) return;
