@@ -1058,3 +1058,8 @@ button,.dress-chip,.theme-btn,.shop-item,.card,input,textarea,select{border-radi
 .q-daily-ic{font-size:34px}
 .q-pack-q{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:var(--surface2);color:var(--text);padding:10px 12px;margin-top:8px;font-size:13px}
 .q-num{color:#ff8fab;font-weight:800}
+
+/* 1.5.2 auth tap fix */
+#view-auth{position:relative;z-index:5}
+#view-auth button{touch-action:manipulation;cursor:pointer;position:relative;z-index:2}
+.hidden{pointer-events:none !important}
