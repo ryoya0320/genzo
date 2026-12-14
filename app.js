@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.6.2';
+const APP_VERSION = '1.6.3';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -1431,6 +1431,7 @@ function startSync(){
   });
   chatUnsub = messagesRef().orderBy('ts', 'asc').limitToLast(300).onSnapshot(snap => {
     chatMessages = snap.docs.map(d => Object.assign({id: d.id}, d.data()));
+    try{ renderTalkBadge(); }catch(e){}
     renderChat();
     if($('page-chat') && $('page-chat').classList.contains('active')){ scrollChatBottom(); markChatRead(); }
   }, err => { console.warn('chat sync error', err); });
@@ -2630,6 +2631,13 @@ function renderTyping(){
   }
 }
 let lastReadPushed = 0;
+function renderTalkBadge(){
+  const b = $('talkBadge'); if(!b) return;
+  const myRead = (S.lastRead && S.lastRead[S.uid]) || 0;
+  const unread = (chatMessages || []).filter(m => m.by !== S.uid && (m.ts || 0) > myRead).length;
+  b.textContent = unread > 99 ? '99+' : String(unread);
+  b.classList.toggle('hidden', unread === 0);
+}
 function markChatRead(){
   if(!S.uid || !S.room) return;
   const now = Date.now();
@@ -2639,6 +2647,7 @@ function markChatRead(){
   S.lastRead[S.uid] = now;
   saveLocal();
   pushFields({lastRead: {[S.uid]: now}});
+  setTimeout(() => { try{ renderTalkBadge(); }catch(e){} }, 300);
 }
 function scrollChatBottom(){
   const box = $('chatMsgs'); if(!box) return;
