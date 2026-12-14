@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.5.4';
+const APP_VERSION = '1.5.5';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -100,6 +100,7 @@ async function doLogin(){
   catch(e){ $('authMsg').textContent = authErrorText(e); }
 }
 let pendingSignup = null;
+let pendingSuAvatar = '';
 async function doSignup(){
   const name = ($('suName').value || '').trim();
   const email = ($('suEmail').value || '').trim();
@@ -423,6 +424,7 @@ function addCoins(amount, label, toast){
   if(db && S.room && amount !== 0){
     const upd = {'wallet.coins': firebase.firestore.FieldValue.increment(amount), 'wallet.log': firebase.firestore.FieldValue.arrayUnion(entry)};
     roomRef().update(upd).catch(() => { ensureWallet().then(() => roomRef().update(upd).catch(() => {})); });
+    if((S.walletLog || []).length >= 60){ roomRef().update({'wallet.log': S.walletLog.slice(0, 60)}).catch(() => {}); }
   }
   saveCoins(); renderCoinCard(); try{ touchMember(true); }catch(e){}
   ['coinBalance', 'shopBalance', 'topCoin'].forEach(id => { const el = $(id); if(el){ el.classList.remove('coin-pop'); void el.offsetWidth; el.classList.add('coin-pop'); } });
@@ -2701,6 +2703,7 @@ async function checkAppUpdate(){
     try{ attempts = JSON.parse(localStorage.getItem('genzo_update_attempts') || '{}'); }catch(e){}
     const att = attempts[j.version] || {n: 0, t: 0};
     if(Date.now() - att.t < 20000) return;
+    if(att.n >= 3) return;
     attempts[j.version] = {n: att.n + 1, t: Date.now()};
     try{ localStorage.setItem('genzo_update_attempts', JSON.stringify(attempts)); }catch(e){}
     const url = new URL(location.href); url.searchParams.set('u', String(Date.now()));
@@ -2864,7 +2867,6 @@ function init(){
     h.addEventListener('click', () => card.classList.toggle('open'));
   });
   let pendingProfAvatar = '';
-  let pendingSuAvatar = '';
   const pab = $('profAvatarBtn'); if(pab) pab.onclick = () => { const f = $('profAvatarFile'); if(f) f.click(); };
   const paf = $('profAvatarFile');
   if(paf) paf.onchange = async e => {
