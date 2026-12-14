@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.4.6';
+const APP_VERSION = '1.4.7';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -944,6 +944,12 @@ function applyTheme(){
   const mc = document.querySelector('meta[name="theme-color"]');
   if(mc) mc.setAttribute('content', THEME_COLORS[t] || '#000000');
   document.querySelectorAll('.theme-btn').forEach(b => b.classList.toggle('sel', b.dataset.themeValue === t));
+  document.querySelectorAll('.theme-btn').forEach(b => {
+    const tv = b.dataset.themeValue;
+    if(!b.dataset.label) b.dataset.label = b.textContent;
+    const locked = ['sunset', 'forest', 'galaxy', 'matcha', 'coffee', 'neon'].indexOf(tv) >= 0 && (S.items || []).indexOf('theme-' + tv) < 0;
+    b.textContent = locked ? b.dataset.label : b.dataset.label.replace('🔒', '');
+  });
 }
 let bgCropState = null;
 function openBgCrop(img, url){
