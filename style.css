@@ -1063,3 +1063,8 @@ button,.dress-chip,.theme-btn,.shop-item,.card,input,textarea,select{border-radi
 #view-auth{position:relative;z-index:5}
 #view-auth button{touch-action:manipulation;cursor:pointer;position:relative;z-index:2}
 .hidden{pointer-events:none !important}
+
+/* 1.5.4 auth scroll fix */
+.view{height:100dvh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.auth-wrap{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+#toast{pointer-events:none}
