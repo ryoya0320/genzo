@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Kaisei+Decol:wght@500;700&family=Yusei+Magic&family=Shippori+Mincho:wght@500;700&family=Kosugi+Maru&family=M+PLUS+Rounded+1c:wght@500;700;800&family=Hachi+Maru+Pop&family=Mochiy+Pop+One&family=Yomogi&family=DotGothic16&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261215g">
+<link rel="stylesheet" href="style.css?v=20261219a">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -205,12 +205,14 @@
           <button type="button" data-mood="😴" class="mood">😴</button>
           <button type="button" data-mood="😢" class="mood">😢</button>
           <button type="button" data-mood="😡" class="mood">😡</button>
+          <button type="button" id="moodFaceBtn" class="mood">🎨 顔絵</button>
         </div>
       </label>
       <label class="fld"><span>タグ（任意・カンマ区切り）</span><input id="edTags" type="text" maxlength="80" placeholder="例：おでかけ,ごはん"></label>
       <div class="fld"><span>写真（最大10枚）</span>
         <div class="ed-photos" id="edPhotos"></div>
         <button id="edAddPhoto" class="secondary">📷 写真を追加</button>
+        <button id="edDrawBtn" class="secondary">🎨 絵を描く</button>
         <input id="edPhotoInput" type="file" accept="image/*" multiple class="hidden">
         <div class="stamp-toggle"><input type="checkbox" id="edStamp"><label for="edStamp">🎞 フィルム風スタンプ（枠＋日付）を付ける ※写真を追加した時に焼き込まれます</label></div>
       </div>
@@ -484,11 +486,37 @@
 <div id="blockScreen" class="hidden"><div class="block-inner"><div style="font-size:52px">🎞</div><h2 id="blockTitle">メンテナンス中</h2><p id="blockMessage" class="muted"></p></div></div>
 <div id="lockScreen" class="hidden"><div class="lock-inner"><div style="font-size:44px">🎞</div><p class="lock-title">PINを入力してね</p><div class="lock-dots" id="lockDots"></div><p id="lockMsg" class="muted"></p><div class="lock-pad"><button type="button" class="lock-key" data-pin="1">1</button><button type="button" class="lock-key" data-pin="2">2</button><button type="button" class="lock-key" data-pin="3">3</button><button type="button" class="lock-key" data-pin="4">4</button><button type="button" class="lock-key" data-pin="5">5</button><button type="button" class="lock-key" data-pin="6">6</button><button type="button" class="lock-key" data-pin="7">7</button><button type="button" class="lock-key" data-pin="8">8</button><button type="button" class="lock-key" data-pin="9">9</button><span></span><button type="button" class="lock-key" data-pin="0">0</button><button type="button" class="lock-key" data-pin="del">⌫</button></div></div></div>
 <div id="printArea"></div>
+
+<div id="drawOverlay" class="hidden">
+  <div class="draw-head"><b>🎨 お絵描き</b><button id="drawClose" class="secondary small">閉じる</button></div>
+  <canvas id="drawCanvas" width="720" height="720"></canvas>
+  <div class="draw-tools">
+    <button data-draw-color="#222222" class="draw-color sel" style="background:#222222" aria-label="黒"></button>
+    <button data-draw-color="#ff5f9e" class="draw-color" style="background:#ff5f9e" aria-label="ピンク"></button>
+    <button data-draw-color="#ff3b30" class="draw-color" style="background:#ff3b30" aria-label="赤"></button>
+    <button data-draw-color="#ff9500" class="draw-color" style="background:#ff9500" aria-label="オレンジ"></button>
+    <button data-draw-color="#ffcc00" class="draw-color" style="background:#ffcc00" aria-label="黄色"></button>
+    <button data-draw-color="#34c759" class="draw-color" style="background:#34c759" aria-label="緑"></button>
+    <button data-draw-color="#0a84ff" class="draw-color" style="background:#0a84ff" aria-label="青"></button>
+    <button data-draw-color="#bf5af2" class="draw-color" style="background:#bf5af2" aria-label="紫"></button>
+  </div>
+  <div class="draw-tools">
+    <button data-draw-size="4" class="secondary small">細</button>
+    <button data-draw-size="8" class="secondary small sel">中</button>
+    <button data-draw-size="16" class="secondary small">太</button>
+    <button id="drawEraser" class="secondary small">消しゴム</button>
+    <button id="drawClear" class="secondary small">全部消す</button>
+  </div>
+  <div class="draw-actions">
+    <button id="drawToDiary" class="primary">📖 日記に追加</button>
+    <button id="drawToMood" class="secondary">😊 気分の顔にする</button>
+  </div>
+</div>
 <div id="toast" class="hidden"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261215g"></script>
+<script src="app.js?v=20261219a"></script>
 </body>
 </html>

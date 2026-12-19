@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.6.3';
+const APP_VERSION = '1.7.0';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -401,6 +401,10 @@ function applyEquipped(){
   if(pv) pv.className = 'chat-ava lg' + (equippedValue('frame') ? ' ' + equippedValue('frame') : '');
   const mv = $('myAvatarPreview');
   if(mv) mv.className = 'chat-ava lg' + (equippedValue('frame') ? ' ' + equippedValue('frame') : '');
+}
+function moodHtmlOf(e){
+  if(e && e.moodFace) return ' <img class="mood-face" src="' + e.moodFace + '" alt="気分">';
+  return (e && e.mood) ? ' <span class="entry-mood">' + esc(e.mood) + '</span>' : '';
 }
 function fmtYen(n){ return (n || 0).toLocaleString('ja-JP'); }
 async function saveCoins(){
@@ -1977,7 +1981,7 @@ function renderTimeline(){
     const more = (e.photos || []).length > 4 ? '<span class="tl-more">+' + (e.photos.length - 4) + '</span>' : '';
     const excerpt = (e.body || '').length > 120 ? (e.body.slice(0, 120) + '…') : (e.body || '');
     return '<article class="entry-card" data-entry="' + esc(e.id) + '">' +
-      '<div class="entry-date">' + esc(dateLabel(e.date)) + (e.mood ? ' <span class="entry-mood">' + esc(e.mood) + '</span>' : '') + ((e.favBy && e.favBy[S.uid]) ? ' <span>⭐</span>' : '') + '<span class="entry-author">' + esc(e.authorName || '') + '</span></div>' +
+      '<div class="entry-date">' + esc(dateLabel(e.date)) + moodHtmlOf(e) + ((e.favBy && e.favBy[S.uid]) ? ' <span>⭐</span>' : '') + '<span class="entry-author">' + esc(e.authorName || '') + '</span></div>' +
       (e.title ? '<h3 class="entry-title">' + esc(e.title) + '</h3>' : '') +
       (excerpt ? '<p class="entry-body">' + esc(excerpt) + '</p>' : '') +
       (thumbs ? '<div class="tl-photos">' + thumbs + more + '</div>' : '') +
@@ -2005,7 +2009,7 @@ function renderEntryDetail(){
   if(!e){ box.innerHTML = '<p class="muted">この日記は見つかりませんでした</p>'; return; }
   const photos = (e.photos || []).map((pid, i) => '<img class="dt-photo" data-photo="' + i + '" data-thumb="' + esc(pid) + '" alt="">').join('');
   box.innerHTML =
-    '<div class="entry-date big">' + esc(dateLabel(e.date)) + (e.mood ? ' <span class="entry-mood">' + esc(e.mood) + '</span>' : '') + '</div>' +
+    '<div class="entry-date big">' + esc(dateLabel(e.date)) + moodHtmlOf(e) + '</div>' +
     (e.title ? '<h2 class="dt-title">' + esc(e.title) + '</h2>' : '') +
     '<p class="muted">' + esc(e.authorName || '') + ' ・ ' + esc(fmtTime(e.updatedAt || e.createdAt)) + ' 更新</p>' +
     (e.body ? '<p class="dt-body">' + esc(e.body).replace(/\n/g, '<br>') + '</p>' : '') +
@@ -2140,6 +2144,8 @@ function openEditor(entry){
   $('edBody').value = entry ? (entry.body || '') : '';
   $('edTags').value = entry ? (entry.tags || []).join(',') : '';
   setMood(entry ? (entry.mood || '') : '');
+  editorState.moodFace = entry ? (entry.moodFace || '') : '';
+  renderMoodFaceBtn();
   $('edMsg').textContent = '';
   const dc0 = $('edDraftClear'); if(dc0) dc0.classList.add('hidden');
   if(!entry){
@@ -2189,7 +2195,7 @@ async function saveEntry(){
   const body = $('edBody').value.trim();
   const tags = [...new Set($('edTags').value.split(/[,、]/).map(t => t.trim()).filter(Boolean))];
   if(!body && !title && !editorState.photos.length){ $('edMsg').textContent = '本文か写真を入れてね'; return; }
-  const data = {date, title, body, mood: getMood(), tags, photos: editorState.photos.slice(), updatedAt: Date.now(), hidden: false};
+  const data = {date, title, body, mood: getMood(), moodFace: editorState.moodFace || '', tags, photos: editorState.photos.slice(), updatedAt: Date.now(), hidden: false};
   const saveBtn = $('edSave');
   saveBtn.disabled = true;
   const saveBtnLabel = saveBtn.textContent;
@@ -2456,7 +2462,7 @@ function renderCalTimeline(){
     const more = (e.photos || []).length > 4 ? '<span class="tl-more">+' + (e.photos.length - 4) + '</span>' : '';
     const excerpt = (e.body || '').length > 120 ? (e.body.slice(0, 120) + '…') : (e.body || '');
     return '<article class="entry-card" data-entry="' + esc(e.id) + '">' +
-      '<div class="entry-date">' + esc(dateLabel(e.date)) + (e.mood ? ' <span class="entry-mood">' + esc(e.mood) + '</span>' : '') + '<span class="entry-author">' + esc(e.authorName || '') + '</span></div>' +
+      '<div class="entry-date">' + esc(dateLabel(e.date)) + moodHtmlOf(e) + '<span class="entry-author">' + esc(e.authorName || '') + '</span></div>' +
       (e.title ? '<h3 class="entry-title">' + esc(e.title) + '</h3>' : '') +
       (excerpt ? '<p class="entry-body">' + esc(excerpt) + '</p>' : '') +
       (thumbs ? '<div class="tl-photos">' + thumbs + more + '</div>' : '') +
@@ -2750,6 +2756,76 @@ async function manualUpdate(){
   }, 600);
 }
 
+
+/* ---------- お絵描き ---------- */
+let drawCtx = null, drawColor = '#222222', drawSize = 6, drawEraser = false, drawing = false, drawLast = null;
+function openDraw(){
+  const ov = $('drawOverlay'); if(!ov) return;
+  ov.classList.remove('hidden');
+  const cv = $('drawCanvas');
+  const w = Math.min(window.innerWidth - 32, 520);
+  if(cv.width !== 720){ cv.width = 720; cv.height = 720; }
+  cv.style.width = w + 'px'; cv.style.height = w + 'px';
+  drawCtx = cv.getContext('2d');
+  if(!cv.dataset.init){
+    cv.dataset.init = '1';
+    drawCtx.fillStyle = '#ffffff'; drawCtx.fillRect(0, 0, 720, 720);
+    const pos = ev => {
+      const r = cv.getBoundingClientRect();
+      const t = (ev.touches && ev.touches[0]) || ev;
+      return {x: (t.clientX - r.left) * 720 / r.width, y: (t.clientY - r.top) * 720 / r.height};
+    };
+    const start = ev => { ev.preventDefault(); drawing = true; drawLast = pos(ev); dot(drawLast); };
+    const move = ev => { if(!drawing) return; ev.preventDefault(); const p = pos(ev); line(drawLast, p); drawLast = p; };
+    const end = () => { drawing = false; };
+    cv.addEventListener('touchstart', start, {passive: false});
+    cv.addEventListener('touchmove', move, {passive: false});
+    cv.addEventListener('touchend', end);
+    cv.addEventListener('mousedown', start);
+    cv.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', end);
+  }
+}
+function dot(p){
+  drawCtx.fillStyle = drawEraser ? '#ffffff' : drawColor;
+  drawCtx.beginPath(); drawCtx.arc(p.x, p.y, drawSize / 2, 0, Math.PI * 2); drawCtx.fill();
+}
+function line(a, b){
+  drawCtx.strokeStyle = drawEraser ? '#ffffff' : drawColor;
+  drawCtx.lineWidth = drawSize; drawCtx.lineCap = 'round'; drawCtx.lineJoin = 'round';
+  drawCtx.beginPath(); drawCtx.moveTo(a.x, a.y); drawCtx.lineTo(b.x, b.y); drawCtx.stroke();
+}
+function closeDraw(){ const ov = $('drawOverlay'); if(ov) ov.classList.add('hidden'); }
+function renderMoodFaceBtn(){
+  const b = $('moodFaceBtn'); if(!b) return;
+  b.innerHTML = editorState.moodFace ? '<img class="mood-face" src="' + editorState.moodFace + '" alt=""> 顔絵' : '🎨 顔絵';
+  b.classList.toggle('sel', !!editorState.moodFace);
+}
+async function drawToDiary(){
+  const cv = $('drawCanvas'); if(!cv) return;
+  if(editorState.photos.length >= CONFIG.maxPhotos){ showToast('写真は' + CONFIG.maxPhotos + '枚までだよ'); return; }
+  closeDraw();
+  $('edMsg').textContent = '絵を入れている…';
+  try{
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.9));
+    const file = new File([blob], 'drawing.jpg', {type: 'image/jpeg'});
+    const mediaId = await uploadPhoto(file, null);
+    editorState.photos.push(mediaId);
+    renderEdPhotos(); saveDraft();
+    $('edMsg').textContent = '';
+    showToast('🎨 絵を日記に追加したよ');
+  }catch(e){ $('edMsg').textContent = '絵を入れられなかった。もう一度試してね'; }
+}
+function drawToMoodFace(){
+  const cv = $('drawCanvas'); if(!cv) return;
+  const small = document.createElement('canvas'); small.width = 160; small.height = 160;
+  small.getContext('2d').drawImage(cv, 0, 0, 160, 160);
+  editorState.moodFace = small.toDataURL('image/png');
+  renderMoodFaceBtn();
+  closeDraw();
+  showToast('🎨 気分の顔絵にしたよ');
+}
+
 /* ---------- 初期化・イベント ---------- */
 let pendingInvite = '';
 try{ pendingInvite = (new URLSearchParams(location.search).get('invite') || '').toLowerCase(); }catch(e){}
@@ -2765,6 +2841,15 @@ function init(){
     _tl.onclick = showLogin; _ts.onclick = showSignup;
   }
   const _ss = $('suSubmit'); if(_ss) _ss.onclick = doSignup;
+  const _db = $('edDrawBtn'); if(_db) _db.onclick = openDraw;
+  const _mf = $('moodFaceBtn'); if(_mf) _mf.onclick = openDraw;
+  const _dc = $('drawClose'); if(_dc) _dc.onclick = closeDraw;
+  const _dd = $('drawToDiary'); if(_dd) _dd.onclick = drawToDiary;
+  const _dm = $('drawToMood'); if(_dm) _dm.onclick = drawToMoodFace;
+  const _dcl = $('drawClear'); if(_dcl) _dcl.onclick = () => { if(drawCtx){ drawCtx.fillStyle = '#ffffff'; drawCtx.fillRect(0, 0, 720, 720); } };
+  const _de = $('drawEraser'); if(_de) _de.onclick = () => { drawEraser = !drawEraser; _de.classList.toggle('sel', drawEraser); };
+  document.querySelectorAll('[data-draw-color]').forEach(b => b.onclick = () => { drawColor = b.dataset.drawColor; drawEraser = false; const e2 = $('drawEraser'); if(e2) e2.classList.remove('sel'); document.querySelectorAll('[data-draw-color]').forEach(x => x.classList.toggle('sel', x === b)); });
+  document.querySelectorAll('[data-draw-size]').forEach(b => b.onclick = () => { drawSize = Number(b.dataset.drawSize); document.querySelectorAll('[data-draw-size]').forEach(x => x.classList.toggle('sel', x === b)); });
   $('authGoogle').onclick = doGoogle;
   $('roomCreate').onclick = () => createRoom().catch(e => { $('roomMsg').textContent = '作れませんでした（' + ((e && e.code) || 'error') + '）'; });
   $('roomJoin').onclick = () => joinRoom($('roomCodeInput').value);
