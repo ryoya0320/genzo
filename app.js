@@ -1,6 +1,6 @@
 'use strict';
-/* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.7.3';
+/* film — 一緒に書く日記×アルバムアプリ */
+const APP_VERSION = '1.7.4';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -34,7 +34,8 @@ function notifySyncProblem(msg){
 
 /* ---------- 状態 ---------- */
 const LS_KEY = 'genzo_state_v1';
-let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'dark', bgImage:'', room:'', friendCode:'', coins:null, coinLog:[], items:[], frame:'', equipped:{frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}, lastBonus:'', coinGifts:{}, gifts:{}, dailyQ:null, qState:null, qPacks:{}, walletLog:[], loginBonus:null, entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}, anniversary:''};
+let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'dark', bgImage:'', room:'', friendCode:'', coins:null, coinLog:[], items:[], frame:'', equipped:{frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}, lastBonus:'', coinGifts:{}, gifts:{}, dailyQ:null, qState:null, qPacks:{}, walletLog:[], loginBonus:null, entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}, anniversary:'', roomType:''};
+let localPreview = false;
 function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
 function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', avatar:j.avatar||'', birth:j.birth||'', theme:j.theme||'dark', bgImage:j.bgImage||'', room:j.room||'', friendCode:j.friendCode||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}, reminders:j.reminders||{}, typing:j.typing||{}}; S = Object.assign(S, keep); } }catch(e){} }
 function myName(){ const m = S.members && S.members[S.uid]; return (m && m.name) || S.name || (S.email ? S.email.split('@')[0] : 'あなた'); }
@@ -43,15 +44,45 @@ function partnerUid(){
   Object.keys(ms).forEach(k => { const m = ms[k] || {}; if(k !== S.uid && (m.email || '') !== (S.email || '') && (m.lastSeen || 0) > bestSeen){ best = k; bestSeen = m.lastSeen || 0; } });
   return best;
 }
-function partnerName(){ const p = partnerUid(); const m = p && S.members[p]; return (m && m.name) || 'パートナー'; }
+function currentRoomType(){
+  if(S.roomType) return S.roomType;
+  const r = (typeof myRooms !== 'undefined' ? myRooms : []).find(x => x.code === S.room);
+  return (r && r.roomType) || '';
+}
+function isLoverRoom(){ return currentRoomType() === 'lover'; }
+function isGroup(){ return otherUids().length >= 2; }
+function roomUsesGroupWording(){ return currentRoomType() === 'group' || isGroup(); }
+function weWord(){ return roomUsesGroupWording() ? 'みんな' : 'ふたり'; }
+function fallbackOtherLabel(){ return roomUsesGroupWording() ? 'メンバー' : '相手'; }
+function partnerName(){ const p = partnerUid(); const m = p && S.members[p]; return (m && m.name) || fallbackOtherLabel(); }
 function otherUids(){ return Object.keys(S.members || {}).filter(k => k !== S.uid); }
 function memberLabel(uid){ const m = S.members && S.members[uid]; return (m && m.name) || 'メンバー'; }
 function othersLabel(){
   const os = otherUids();
-  if(!os.length) return 'パートナー';
+  if(!os.length) return fallbackOtherLabel();
   return os.map(k => memberLabel(k)).join('、');
 }
-function isGroup(){ return otherUids().length >= 2; }
+function anniversaryCopy(){
+  const lover = isLoverRoom() && !roomUsesGroupWording();
+  const group = roomUsesGroupWording();
+  return {
+    label: lover ? 'ふたりの記念日' : (group ? '部屋の記念日' : '記念日'),
+    help: lover
+      ? '記念日を入れると、ホームに付き合った日数と次の記念日までの日数が出るよ。'
+      : '記念日を入れると、ホームに一緒に過ごした日数と次の記念日までの日数が出るよ。',
+    emptySub: lover
+      ? '設定の「部屋」から、ふたりの記念日を入れられるよ'
+      : (group ? '設定の「部屋」から、部屋の記念日を入れられるよ' : '設定の「部屋」から、記念日を入れられるよ'),
+    daysPrefix: lover ? '付き合って ' : '一緒に ',
+    calLabel: lover ? '💞 ふたりの記念日' : (group ? '🎉 部屋の記念日' : '📅 記念日')
+  };
+}
+function applyRoomWording(){
+  const copy = anniversaryCopy();
+  const lab = $('anniversaryLabel'); if(lab) lab.textContent = copy.label;
+  const msg = $('anniversaryMsg');
+  if(msg && /記念日を入れると/.test(msg.textContent || '')) msg.textContent = copy.help;
+}
 function othersAvatarHtml(){
   const os = otherUids();
   if(os.length === 1) return avaInner(os[0], memberLabel(os[0]));
@@ -83,7 +114,7 @@ function switchPage(name){
   if(name === 'home'){ homeAnimPending = true; renderTimeline(); renderHomeRooms(); renderHomeAnniversary(); renderHomeAlbum(); renderHomeDaily(); fetchMyRooms().then(() => { try{ renderHomeDaily(); renderHomeRooms(); renderHomeAnniversary(); renderHomeAlbum(); }catch(e){} }); maybeShowBonus(); }
   if(name === 'album'){ renderAlbum(); }
   if(name === 'cal'){ calAnimPending = true; renderCalendar(); renderHomeRooms(); renderCalTimeline(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
-  if(name === 'more'){ renderSettingsHead(); renderFontBtns(); renderPinSettings(); renderCoinCard(); renderDressUp(); renderMemberMoney(); const anniInput = $('anniversaryInput'); if(anniInput && document.activeElement !== anniInput) anniInput.value = S.anniversary || ''; fetchMyRooms().then(() => { try{ renderRoomSettings(); renderSettingsHead(); }catch(e){} }); ensureFriendCode(); loadFriendsData(); }
+  if(name === 'more'){ renderSettingsHead(); renderFontBtns(); renderPinSettings(); renderCoinCard(); renderDressUp(); renderMemberMoney(); applyRoomWording(); const anniInput = $('anniversaryInput'); if(anniInput && document.activeElement !== anniInput) anniInput.value = S.anniversary || ''; fetchMyRooms().then(() => { try{ renderRoomSettings(); renderSettingsHead(); applyRoomWording(); renderHomeAnniversary(); }catch(e){} }); if(!localPreview){ ensureFriendCode(); loadFriendsData(); } }
   if(name === 'questions'){ renderQuestionsPage(); }
   if(name === 'shop'){ shopAnimPending = true; renderShop(); }
   if(name === 'talks'){ talkAnimPending = true; renderTalkList(); fetchMyRooms().then(() => { try{ renderTalkList(); }catch(e){} }); loadFriendsData().then(() => { try{ renderTalkList(); }catch(e){} }); }
@@ -195,10 +226,13 @@ async function restoreRoomByUid(){
 let myRooms = [];
 let homeAnimPending = true, talkAnimPending = true, calAnimPending = true;
 async function fetchMyRooms(){
+  if(localPreview) return myRooms;
   try{
     const q = await db.collection('diaryrooms').where('members.' + S.uid + '.lastSeen', '>', 0).get();
     myRooms = q.docs.filter(d => !(d.data() || {}).deletedAt).map(d => { const data = d.data() || {}; return {code: d.id, owner: data.owner || '', members: data.members || {}, createdAt: data.createdAt || 0, updatedAt: data.updatedAt || 0, lastMsg: data.lastMsg || null, lastRead: data.lastRead || {}, type: data.type || '', roomType: data.roomType || '', dailyQ: data.dailyQ || null}; });
     myRooms.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    const cur = myRooms.find(r => r.code === S.room);
+    if(cur && cur.roomType) S.roomType = cur.roomType;
   }catch(e){ if(S.uid) showToast('部屋一覧を読めなかったよ'); }
   return myRooms;
 }
@@ -211,7 +245,7 @@ function nextMainRoom(excludeCode){
 }
 function activateRoom(code){
   stopSync();
-  S.room = code; S.entries = []; S.members = {}; S.pushSubs = {}; S.lastRead = {}; S.typing = {}; S.reminders = {}; S.dailyQ = null; S.qState = null; S.qPacks = {}; S.walletLog = []; S.coinGifts = {}; S.gifts = {}; S.anniversary = ''; chatMessages = [];
+  S.room = code; S.entries = []; S.members = {}; S.pushSubs = {}; S.lastRead = {}; S.typing = {}; S.reminders = {}; S.dailyQ = null; S.qState = null; S.qPacks = {}; S.walletLog = []; S.coinGifts = {}; S.gifts = {}; S.anniversary = ''; S.roomType = ''; chatMessages = [];
   skipKickCheckUntil = Date.now() + 20000;
   saveLocal();
   enterMain();
@@ -577,6 +611,19 @@ const DAILY_QUESTIONS = [
   '休日の理想の起きる時間は？',
   '好きな味付けは？甘い・辛い・しょっぱい'
 ];
+function adaptDailyQuestion(text){
+  const src = String(text || '');
+  if(isLoverRoom()){
+    return roomUsesGroupWording() ? src.replace(/ふたり/g, 'みんな') : src;
+  }
+  const map = {
+    '恋人からプレゼント！すぐ開ける vs 当日まで我慢、どちらにしますか？': 'プレゼントはすぐ開ける派？当日まで我慢する派？',
+    '理想のデートプランは？': '理想の休日の過ごし方は？'
+  };
+  let out = map[src] || src;
+  if(roomUsesGroupWording()) out = out.replace(/ふたり/g, 'みんな');
+  return out;
+}
 function todayKey(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function questionFor(dateKey){
   let h = 0; for(const c of dateKey) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -621,7 +668,7 @@ async function ensureQuestion(){
 }
 function currentQuestionText(){
   const idx = S.qState ? S.qState.idx : questionIndexFor(todayKey());
-  return DAILY_QUESTIONS[idx % DAILY_QUESTIONS.length];
+  return adaptDailyQuestion(DAILY_QUESTIONS[idx % DAILY_QUESTIONS.length]);
 }
 function renderHomeDaily(){
   const box = $('homeDaily'); if(!box) return;
@@ -693,7 +740,7 @@ const QUESTION_PACKS = [
   {id: 'pack-christmas', icon: '🎄', name: 'クリスマス究極の二択', price: 1000, questions: ['プレゼントはサプライズ派？一緒に選ぶ派？', 'クリスマスの夜ごはん、チキンとケーキどっちが主役？', 'イルミネーションとおうち映画、どっちのデートがいい？', 'サンタさんに今お願いするなら何？', 'クリスマスソングで一番好きなのは？']},
   {id: 'pack-food', icon: '🍰', name: 'ふたりの好み、合うかな？', price: 350, questions: ['最後の晩餐に選ぶメニューは？', '苦手な食べ物を相手に食べてもらうなら？', 'コンビニでつい買っちゃうものは？', 'ふたりで作ってみたい料理は？', '甘いものとしょっぱいもの、どっち派？']},
   {id: 'pack-travel', icon: '✈️', name: '旅行にいくなら', price: 350, questions: ['次の旅行、国内と海外どっち？', '旅先で絶対やりたいことは？', '移動中は何して過ごすタイプ？', 'お土産の選び方は？', '泊まるならホテル派？旅館派？']},
-  {id: 'pack-marriage', icon: '💍', name: 'もし私たちが結婚したら？', price: 0, questions: ['住みたい家のイメージは？', '家事の分担、どうしたい？', '休日の過ごし方は？', 'ペットを飼うなら何？', '理想の夫婦像はどんな感じ？']},
+  {id: 'pack-marriage', icon: '💍', name: 'もし私たちが結婚したら？', price: 0, loverOnly: true, questions: ['住みたい家のイメージは？', '家事の分担、どうしたい？', '休日の過ごし方は？', 'ペットを飼うなら何？', '理想の夫婦像はどんな感じ？']},
   {id: 'pack-memory', icon: '💭', name: 'ふたりの思い出', price: 0, questions: ['初めて会った日の印象は？', '一番笑った出来事は？', '相手の好きなところを3つ挙げると？', '忘れられないデートは？', '相手に内緒でしていたことは？']},
   {id: 'pack-game', icon: '🎮', name: '一緒にゲームをするとき', price: 350, questions: ['協力プレイと対戦、どっちが好き？', '負けたらどうなるタイプ？', '一緒にやってみたいゲームは？', '相手のプレイスタイルを一言で言うと？', 'ゲーム中の口癖は？']},
   {id: 'pack-money', icon: '💰', name: '究極の二択・お金編', price: 350, questions: ['100万円あったら何に使う？', '節約とご褒美、バランスは？', '相手へのプレゼント予算は？', '貯金と投資、どっち派？', '一番の無駄遣いは何だった？']},
@@ -701,8 +748,39 @@ const QUESTION_PACKS = [
   {id: 'pack-season', icon: '🍁', name: '季節のふたり', price: 350, questions: ['一番好きな季節とその理由は？', '夏の思い出といえば？', '寒い日にしたいことは？', '春に行きたい場所は？', '季節のイベントで一番楽しみなのは？']},
   {id: 'pack-daily', icon: '🏠', name: '日常のふたり', price: 0, questions: ['朝起きて最初にすることは？', '連絡の頻度はどれくらいがちょうどいい？', '寝る前のルーティンは？', '休みの日の理想の起床時間は？', '相手に直してほしい小さな癖は？']},
   {id: 'pack-future', icon: '🌟', name: '未来のふたり', price: 1000, questions: ['10年後のふたりはどうなってる？', '一緒に叶えたい夢は？', '老後はどこで過ごしたい？', '相手にずっと変わらないでほしいところは？', '未来の自分たちに一言！']},
-  {id: 'pack-love', icon: '💗', name: 'ときめき補充パック', price: 350, questions: ['相手にキュンとした瞬間は？', '言われて嬉しい言葉は？', 'デートで一番好きな時間帯は？', '相手の笑顔が見たくなるのはどんな時？', '今、相手に伝えたいことは？']}
+  {id: 'pack-love', icon: '💗', name: 'ときめき補充パック', price: 350, loverOnly: true, questions: ['相手にキュンとした瞬間は？', '言われて嬉しい言葉は？', 'デートで一番好きな時間帯は？', '相手の笑顔が見たくなるのはどんな時？', '今、相手に伝えたいことは？']}
 ];
+function adaptPackText(text){
+  let out = String(text || '');
+  if(roomUsesGroupWording()) out = out.replace(/ふたり/g, 'みんな').replace(/私たち/g, 'みんな');
+  return out;
+}
+function adaptQuestionPack(p){
+  const lover = isLoverRoom();
+  let name = p.name;
+  let questions = (p.questions || []).slice();
+  if(!lover){
+    if(p.id === 'pack-christmas') questions[2] = 'イルミネーションとおうち映画、どっちがいい？';
+    if(p.id === 'pack-memory') questions[3] = '忘れられないおでかけは？';
+    if(p.id === 'pack-marriage'){
+      name = 'もし一緒に暮らしたら？';
+      questions = ['住みたい家のイメージは？', '家事の分担、どうしたい？', '休日の過ごし方は？', 'ペットを飼うなら何？', '理想の暮らしはどんな感じ？'];
+    }
+    if(p.id === 'pack-love'){
+      name = 'なかよし補充パック';
+      questions = ['相手といて嬉しかった瞬間は？', '言われて嬉しい言葉は？', '一緒に過ごすなら好きな時間帯は？', '相手の笑顔が見たくなるのはどんな時？', '今、相手に伝えたいことは？'];
+    }
+  }
+  name = adaptPackText(name);
+  questions = questions.map(adaptPackText);
+  return Object.assign({}, p, {name: name, questions: questions});
+}
+function packsForRoom(){
+  return QUESTION_PACKS.filter(p => p.loverOnly && !isLoverRoom() ? !!(S.qPacks || {})[p.id] : true).map(adaptQuestionPack);
+}
+function findRoomPack(pid){
+  return packsForRoom().find(x => x.id === pid) || null;
+}
 function packAnsweredCount(){
   let n = 0;
   Object.keys(S.qPacks || {}).forEach(pid => {
@@ -732,7 +810,7 @@ function renderQuestionsPage(){
     daily.innerHTML = '<div class="card q-daily-card"><div class="q-daily-ic">💕</div><b>質問' + n + '</b><p class="muted">' + esc(state) + '</p><button id="qDailyOpen" class="primary" style="width:100%">' + (answers[S.uid] ? '回答を確認する' : '答える') + '</button></div>';
     const b = $('qDailyOpen'); if(b) b.onclick = () => openQuestion();
   }
-  list.innerHTML = QUESTION_PACKS.map(p => {
+  list.innerHTML = packsForRoom().map(p => {
     const owned = !!(S.qPacks || {})[p.id];
     const ans = owned ? ((S.qPacks[p.id] || {}).answers || {}) : {};
     const doneCount = Object.keys(ans).filter(qi => ans[qi] && ans[qi][S.uid]).length;
@@ -763,17 +841,19 @@ function renderQuestionsPage(){
   }
 }
 async function buyPack(pid){
-  const p = QUESTION_PACKS.find(x => x.id === pid); if(!p) return;
+  const p = findRoomPack(pid); if(!p) return;
   if((S.qPacks || {})[pid]) return;
   if(p.price > 0 && (S.coins || 0) < p.price){ showToast('コインが足りないよ'); return; }
   if(p.price > 0) addCoins(-p.price, '質問パック「' + p.name + '」', false);
   S.qPacks = Object.assign({}, S.qPacks || {});
   S.qPacks[pid] = {boughtAt: Date.now(), answers: {}};
-  try{
-    const upd = {}; upd['qPacks.' + pid] = S.qPacks[pid];
-    await roomRef().update(upd);
-  }catch(e){
-    try{ await roomRef().set({qPacks: S.qPacks}, {merge: true}); }catch(e2){}
+  if(!localPreview){
+    try{
+      const upd = {}; upd['qPacks.' + pid] = S.qPacks[pid];
+      await roomRef().update(upd);
+    }catch(e){
+      try{ await roomRef().set({qPacks: S.qPacks}, {merge: true}); }catch(e2){}
+    }
   }
   try{ sendPushToOthers(myName(), '🃏 質問パック「' + p.name + '」を開いたよ'); }catch(e){}
   renderQuestionsPage();
@@ -793,8 +873,8 @@ function openHistoryQuestion(n){
   $('questionModal').classList.remove('hidden');
 }
 async function openPackQuestion(pid, qi){
-  const p = QUESTION_PACKS.find(x => x.id === pid); if(!p) return;
-  if(S.room && db){
+  const p = findRoomPack(pid); if(!p) return;
+  if(S.room && db && !localPreview){
     try{
       const snap = await roomRef().get();
       const d = snap.exists ? (snap.data() || {}) : {};
@@ -1402,7 +1482,8 @@ function enterMain(){
       const cur = myRooms.find(r => r.code === S.room);
       const main = myRooms.find(r => r.type !== 'dm');
       if(cur && cur.type === 'dm' && main && main.code !== S.room){ activateRoom(main.code); return; }
-      renderRoomSettings(); renderHomeRooms();
+      renderRoomSettings(); renderHomeRooms(); renderHomeAnniversary(); applyRoomWording();
+      try{ renderQuestionsPage(); }catch(e2){}
     }catch(e){}
   });
   ensureFriendCode();
@@ -1534,7 +1615,8 @@ function applyRemoteRoom(d){
   if('qState' in d){ S.qState = (d.qState && typeof d.qState === 'object') ? d.qState : null; }
   if('qPacks' in d){ S.qPacks = (d.qPacks && typeof d.qPacks === 'object') ? d.qPacks : {}; try{ renderQuestionsPage(); }catch(e){} }
   if('anniversary' in d){ S.anniversary = (typeof d.anniversary === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.anniversary)) ? d.anniversary : ''; }
-  try{ ensureQuestion(); renderHomeDaily(); renderHomeAnniversary(); }catch(e){}
+  if('roomType' in d){ S.roomType = d.roomType || ''; }
+  try{ ensureQuestion(); renderHomeDaily(); renderHomeAnniversary(); applyRoomWording(); renderQuestionsPage(); }catch(e){}
   const anniInput = $('anniversaryInput'); if(anniInput && document.activeElement !== anniInput) anniInput.value = S.anniversary || '';
   if(!S.walletMigrated && d.wallet && typeof d.wallet.coins === 'number'){
     S.coins = Math.max((typeof S.coins === 'number' ? S.coins : 0), d.wallet.coins);
@@ -2031,7 +2113,7 @@ function renderSummary(y, mo){
   let photosHtml = '';
   list.forEach(e => (e.photos || []).forEach(pid => { photosHtml += '<img class="sum-photo" data-sum-photo="' + esc(pid) + '" data-sum-entry="' + esc(e.id) + '" alt="">'; }));
   const entriesHtml = list.map(e => '<div class="sum-entry" data-sum-open="' + esc(e.id) + '"><span>' + esc(dateLabel(e.date)) + '</span>　' + esc(e.title || (e.body || '').slice(0, 30) || '（写真のみ）') + '</div>').join('');
-  box.innerHTML = '<h2 class="sum-title">' + y + '年' + (mo + 1) + '月のふたり</h2>' +
+  box.innerHTML = '<h2 class="sum-title">' + y + '年' + (mo + 1) + '月の' + weWord() + '</h2>' +
     '<div class="card"><p>📖 日記 <b>' + list.length + '</b> 件 ・ 📷 写真 <b>' + photoCount + '</b> 枚 ・ 🗓 書いた日 <b>' + days + '</b> 日</p>' +
     '<p class="sum-label">気分</p><p>' + moodHtml + '</p>' +
     '<p class="sum-label">書いた人</p><p>' + authorHtml + '</p>' +
@@ -2413,7 +2495,7 @@ function renderCalendar(){
     const bd = birthdaysOn(ds);
     const evs = eventsOn(ds);
     const anni = !!(S.anniversary && S.anniversary.slice(5) === ds.slice(5));
-    const marks = (has || bd.length || evs.length || anni) ? '<span class="cal-marks">' + (has ? '<span class="cal-dot"></span>' : '') + (bd.length ? '<span class="cal-bday">🎂</span>' : '') + (anni ? '<span class="cal-bday">💞</span>' : '') + (evs.length ? '<span class="cal-bday">' + evs[0].icon + '</span>' : '') + '</span>' : '';
+    const marks = (has || bd.length || evs.length || anni) ? '<span class="cal-marks">' + (has ? '<span class="cal-dot"></span>' : '') + (bd.length ? '<span class="cal-bday">🎂</span>' : '') + (anni ? '<span class="cal-bday">' + (isLoverRoom() && !roomUsesGroupWording() ? '💞' : '📅') + '</span>' : '') + (evs.length ? '<span class="cal-bday">' + evs[0].icon + '</span>' : '') + '</span>' : '';
     html += '<button class="cal-cell' + (anim ? ' card-in' : '') + (has ? ' has' : '') + (bd.length ? ' bday' : '') + (ds === todayStr() ? ' today' : '') + (ds === calSelected ? ' sel' : '') + '" data-cal-day="' + ds + '"><span>' + d + '</span>' + marks + '</button>';
   }
   grid.innerHTML = html;
@@ -2425,7 +2507,7 @@ function renderCalDayList(){
   if(!calSelected){ box.innerHTML = '<p class="muted center">日付をタップすると、その日の日記が出るよ</p>'; return; }
   const list = S.entries.filter(e => e.date === calSelected);
   const bdHtml = birthdaysOn(calSelected).map(b => '<div class="card bday-card">🎂 ' + esc(b.name) + ' の誕生日</div>').join('') +
-    ((S.anniversary && calSelected && S.anniversary.slice(5) === calSelected.slice(5)) ? '<div class="card bday-card">💞 ふたりの記念日</div>' : '') +
+    ((S.anniversary && calSelected && S.anniversary.slice(5) === calSelected.slice(5)) ? '<div class="card bday-card">' + anniversaryCopy().calLabel + '</div>' : '') +
     eventsOn(calSelected).map(ev => '<div class="card bday-card">' + ev.icon + ' ' + esc(ev.label) + '</div>').join('');
   if(!list.length){ box.innerHTML = bdHtml + '<p class="muted center">' + esc(dateLabel(calSelected)) + ' の日記はないよ</p>'; return; }
   box.innerHTML = bdHtml + '<h3 class="cal-day-title">' + esc(dateLabel(calSelected)) + '</h3>' + list.map(e =>
@@ -2476,14 +2558,16 @@ function renderHomeAnniversary(){
   const box = $('homeAnniversary'); if(!box) return;
   if(!S.room){ box.innerHTML = ''; return; }
   const info = anniversarySummary(S.anniversary);
+  const copy = anniversaryCopy();
+  const daysText = copy.daysPrefix + (info && info.daysTogether) + ' 日目';
   if(!info){
-    box.innerHTML = '<button type="button" class="anni-card" id="homeAnniBtn"><div class="anni-kicker">記念日</div><div class="anni-days">記念日を決めよう</div><div class="anni-sub">設定の「部屋」から、ふたりの記念日を入れられるよ</div></button>';
+    box.innerHTML = '<button type="button" class="anni-card" id="homeAnniBtn"><div class="anni-kicker">記念日</div><div class="anni-days">記念日を決めよう</div><div class="anni-sub">' + copy.emptySub + '</div></button>';
   }else if(info.future){
     box.innerHTML = '<button type="button" class="anni-card" id="homeAnniBtn"><div class="anni-kicker">記念日</div><div class="anni-days">あと ' + info.daysUntilStart + ' 日</div><div class="anni-sub">' + esc(dateLabel(S.anniversary)) + ' から数え始めるよ</div></button>';
   }else if(info.isToday){
-    box.innerHTML = '<button type="button" class="anni-card" id="homeAnniBtn"><div class="anni-kicker">記念日</div><div class="anni-days">今日は記念日</div><div class="anni-sub">付き合って ' + info.daysTogether + ' 日目</div></button>';
+    box.innerHTML = '<button type="button" class="anni-card" id="homeAnniBtn"><div class="anni-kicker">記念日</div><div class="anni-days">今日は記念日</div><div class="anni-sub">' + daysText + '</div></button>';
   }else{
-    box.innerHTML = '<button type="button" class="anni-card" id="homeAnniBtn"><div class="anni-kicker">記念日</div><div class="anni-days">付き合って ' + info.daysTogether + ' 日目</div><div class="anni-sub">次の記念日（' + esc(info.nextLabel) + '）まであと ' + info.daysUntilNext + ' 日</div></button>';
+    box.innerHTML = '<button type="button" class="anni-card" id="homeAnniBtn"><div class="anni-kicker">記念日</div><div class="anni-days">' + daysText + '</div><div class="anni-sub">次の記念日（' + esc(info.nextLabel) + '）まであと ' + info.daysUntilNext + ' 日</div></button>';
   }
   const b = $('homeAnniBtn'); if(b) b.onclick = () => switchPage('more');
 }
@@ -2496,6 +2580,11 @@ async function saveAnniversary(){
   S.anniversary = value;
   saveLocal();
   renderHomeAnniversary();
+  if(localPreview){
+    if(msg) msg.textContent = value ? '記念日を保存したよ' : '記念日を消したよ';
+    showToast(value ? '記念日を保存したよ' : '記念日を消したよ');
+    return;
+  }
   try{
     await roomRef().set({anniversary: value, updatedAt: Date.now()}, {merge: true});
     if(msg) msg.textContent = value ? '記念日を保存したよ' : '記念日を消したよ';
@@ -2615,6 +2704,7 @@ function renderAll(){
   renderPushState();
   renderTimeline(); renderCalendar(); renderGrid();
   renderHomeAnniversary(); renderHomeAlbum();
+  applyRoomWording();
   const anniInput = $('anniversaryInput'); if(anniInput && document.activeElement !== anniInput) anniInput.value = S.anniversary || '';
 }
 
@@ -3555,6 +3645,8 @@ function init(){
   };
   const rtm = $('reminderTime');
   if(rtm) rtm.onchange = () => { if(myReminder().enabled) saveReminder({time: rtm.value || '21:00'}); };
+  const previewType = localPreviewType();
+  if(previewType){ startLocalPreview(previewType); return; }
   if(!firebaseReady || !auth){ $('authMsg').textContent = 'Firebaseに接続できませんでした'; return; }
   auth.onAuthStateChanged(async user => {
     if(!authReady){
@@ -3581,5 +3673,46 @@ function init(){
       else { const ok = await restoreRoomByUid(); if(ok){ enterMain(); } else enterMain(); }
     }
   });
+}
+function localPreviewType(){
+  try{
+    const h = location.hostname;
+    if(h !== 'localhost' && h !== '127.0.0.1') return '';
+    const t = new URLSearchParams(location.search).get('preview') || '';
+    return ROOM_TYPES[t] ? t : '';
+  }catch(e){ return ''; }
+}
+function startLocalPreview(type){
+  localPreview = true;
+  const now = Date.now();
+  S.uid = 'preview-me';
+  S.email = 'preview@local';
+  S.name = 'みお';
+  S.theme = S.theme || 'dark';
+  S.room = 'preview';
+  S.roomType = type;
+  S.anniversary = '2024-12-15';
+  S.coins = 1200;
+  S.entries = [];
+  S.qPacks = {};
+  S.qState = {idx: 0, started: todayKey(), answers: {}, n: 1, history: []};
+  const members = {'preview-me': {name: 'みお', email: S.email, lastSeen: now}};
+  if(type === 'group'){
+    members['preview-a'] = {name: 'たろう', lastSeen: now - 1000};
+    members['preview-b'] = {name: 'はな', lastSeen: now - 2000};
+  }else{
+    members['preview-a'] = {name: type === 'lover' ? 'はな' : 'たろう', lastSeen: now - 1000};
+  }
+  S.members = members;
+  myRooms = [{code: 'preview', owner: S.uid, members: members, createdAt: now, updatedAt: now, lastMsg: null, lastRead: {}, type: '', roomType: type, dailyQ: null}];
+  applyTheme();
+  showView('main');
+  renderAll();
+  renderRoomSettings();
+  renderHomeRooms();
+  renderHomeDaily();
+  renderQuestionsPage();
+  applyRoomWording();
+  switchPage('home');
 }
 document.addEventListener('DOMContentLoaded', init);
