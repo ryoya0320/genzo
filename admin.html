@@ -5,65 +5,174 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>film 管理画面</title>
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#171310">
+<meta name="theme-color" content="#fff5f8">
 <link rel="icon" type="image/png" href="admin-icon-192.png">
 <style>
   *{box-sizing:border-box}
-  :root{--bg:#fff5f8;--surface:#ffffff;--surface2:#ffe9f1;--surface3:#ffd9e7;--text:#33101f;--muted:#a05a76;--border:#f3c3d5;--accent:#d6336c;--accent-text:#ffffff}
-  html[data-theme="dark"]{--bg:#000000;--surface:#111111;--surface2:#1c1c1e;--surface3:#262626;--text:#ffffff;--muted:#9a9a9a;--border:#262626;--accent:#f5a623;--accent-text:#241a08}
-  html[data-theme="light"]{--bg:#f2f2f7;--surface:#ffffff;--surface2:#ececf1;--surface3:#e1e1e8;--text:#141416;--muted:#6e6e73;--border:#d7d7de;--accent:#7c3aed;--accent-text:#ffffff}
-  html[data-theme="blue"]{--bg:#edf3fa;--surface:#ffffff;--surface2:#e2ecf8;--surface3:#cfdff2;--text:#0e2233;--muted:#5b7a94;--border:#bfd4e8;--accent:#1971c2;--accent-text:#ffffff}
-  body{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--text);margin:0;padding:0 14px 40px}
+  :root{
+    --bg:#fff5f8;--surface:#ffffff;--surface2:#ffe9f1;--surface3:#ffd9e7;
+    --text:#2a0c18;--muted:#5c2740;--border:#b85a80;--accent:#b42358;--accent-text:#ffffff;
+    --danger:#9e1b4d;--ok:#176b32;--nav-h:76px;--focus:#b42358;
+    --shadow:0 1px 4px rgba(42,12,24,.08)
+  }
+  html[data-theme="dark"]{
+    --bg:#000000;--surface:#161616;--surface2:#222226;--surface3:#2e2e32;
+    --text:#f5f5f7;--muted:#c8c8cc;--border:#7a7a82;--accent:#f5a623;--accent-text:#241a08;
+    --danger:#ff6b8a;--ok:#3ddc84;--focus:#f5a623;
+    --shadow:0 1px 4px rgba(0,0,0,.45)
+  }
+  html[data-theme="light"]{
+    --bg:#f2f2f7;--surface:#ffffff;--surface2:#ececf1;--surface3:#e1e1e8;
+    --text:#141416;--muted:#3a3a40;--border:#8e8e96;--accent:#6d28d9;--accent-text:#ffffff;
+    --danger:#b42358;--ok:#176b32;--focus:#6d28d9;
+    --shadow:0 1px 4px rgba(20,20,22,.08)
+  }
+  html[data-theme="blue"]{
+    --bg:#edf3fa;--surface:#ffffff;--surface2:#e2ecf8;--surface3:#cfdff2;
+    --text:#0e2233;--muted:#2a465c;--border:#6a94b4;--accent:#155a9c;--accent-text:#ffffff;
+    --danger:#9e1b4d;--ok:#176b32;--focus:#155a9c;
+    --shadow:0 1px 4px rgba(14,34,51,.08)
+  }
+  html{scroll-padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 16px)}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
+    background:var(--bg);color:var(--text);margin:0 auto;padding:0 16px calc(var(--nav-h) + env(safe-area-inset-bottom) + 24px);
+    font-size:16px;line-height:1.55;max-width:980px
+  }
+  body:not(.admin-authed){padding-bottom:40px}
+  body:not(.admin-authed) .bottomnav{display:none}
   .hidden{display:none!important}
-  .muted{color:var(--muted);font-size:13px;line-height:1.6}
-  h1{font-size:22px;margin:18px 0 4px}
-  h2{font-size:18px;margin:4px 0 10px}
-  .card{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:18px;margin:14px 0;box-shadow:0 1px 4px rgba(0,0,0,.05)}
-  button{font-family:inherit;font-size:15px;border:none;border-radius:999px;padding:10px 18px;cursor:pointer;background:var(--accent);color:var(--accent-text);font-weight:700;margin:4px 4px 4px 0}
-  button.secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border);font-weight:400}
-  button.danger{background:#c2255c;color:#fff}
-  button.small{font-size:13px;padding:7px 13px}
-  button:disabled{opacity:.45}
-  input,textarea,select{font-family:inherit;font-size:15px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:10px;width:100%;margin:4px 0}
+  .muted{color:var(--muted);font-size:15px;line-height:1.6}
+  h1{font-size:22px;margin:0 0 2px;line-height:1.3}
+  h2{font-size:20px;margin:0 0 12px;line-height:1.35}
+  h3{font-size:17px;margin:16px 0 8px}
+  .admin-header{
+    background:var(--bg);
+    padding:10px 0 8px;margin:0 0 4px;
+    border-bottom:1px solid var(--border)
+  }
+  .admin-header-main{display:flex;flex-direction:column;gap:8px}
+  .theme-switch{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-items:center}
+  .theme-switch .muted{grid-column:1/-1;font-size:14px;font-weight:700}
+  .theme-switch button{margin:0;width:100%;padding:8px 6px;font-size:14px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:16px;margin:12px 0;box-shadow:var(--shadow)}
+  button{
+    font-family:inherit;font-size:16px;border:none;border-radius:12px;padding:10px 16px;cursor:pointer;
+    background:var(--accent);color:var(--accent-text);font-weight:700;margin:4px 6px 4px 0;
+    min-height:44px;line-height:1.3
+  }
+  button.secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border);font-weight:600}
+  button.danger{background:var(--danger);color:#fff}
+  html[data-theme="dark"] button.danger{color:#1a050c}
+  button.small{font-size:15px;padding:8px 14px;min-height:44px}
+  button:disabled{opacity:.5}
+  button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{
+    outline:3px solid var(--focus);outline-offset:2px
+  }
+  input,textarea,select{
+    font-family:inherit;font-size:16px;background:var(--surface);color:var(--text);
+    border:1.5px solid var(--border);border-radius:12px;padding:10px 12px;width:100%;margin:4px 0;min-height:44px
+  }
+  textarea{min-height:96px;line-height:1.5}
+  input[type="checkbox"]{width:22px;height:22px;min-height:22px;margin:0;flex:none;accent-color:var(--accent)}
+  ::placeholder{color:var(--muted);opacity:1}
   .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .item{border:1px solid var(--border);border-radius:16px;padding:10px 12px;margin:8px 0;background:var(--surface2)}
-  .pill{display:inline-block;background:#c2255c;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
-  .pill.ok{background:#2e9e4f}
-  .nav{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:50}
-  .fb-links{display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:10px 14px;margin:0 0 14px}
-  a.fblink{display:inline-block;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 13px;font-size:13px;text-decoration:none}
-  .nav button{background:var(--surface2);color:var(--muted);border:1px solid var(--border);font-weight:400}
-  .nav button.active{background:var(--accent);color:var(--accent-text);font-weight:700}
-  body{padding-bottom:86px}
-  .bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;overflow-x:hidden;background:var(--surface);border-top:1px solid var(--border);padding:6px 2px calc(6px + env(safe-area-inset-bottom))}
-  .bottomnav button{flex:1 1 0;min-width:0;background:none;border:none;color:var(--muted);font-size:9px;font-weight:400;padding:4px 1px;display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:12px}
-  .bottomnav button span:last-child{display:block;max-width:100%;white-space:normal;line-height:1.1;font-size:8.5px;text-align:center}
-  .bottomnav button .tab-ic{font-size:18px;line-height:1}
-  .bottomnav button.active{color:var(--accent);font-weight:700}
-  .shop-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
-  .shop-tabs button{background:var(--surface2);color:var(--muted);border:1px solid var(--border);font-weight:400}
+  .item{border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin:10px 0;background:var(--surface2);line-height:1.55}
+  .pill{display:inline-block;background:var(--danger);color:#fff;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700}
+  html[data-theme="dark"] .pill{color:#1a050c}
+  .pill.ok{background:var(--ok);color:#fff}
+  html[data-theme="dark"] .pill.ok{color:#05210f}
+  .nav{display:none}
+  .admin-session{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 8px}
+  .admin-session p{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .admin-session button{flex:none;margin:0}
+  .fb-links{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:4px 14px 8px;margin:0 0 12px}
+  .fb-links summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;list-style:none}
+  .fb-links summary::-webkit-details-marker{display:none}
+  .fb-links summary::after{content:"▾";margin-left:auto;color:var(--muted)}
+  .fb-links[open] summary::after{content:"▴"}
+  .fb-links-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:4px 0 6px}
+  a.fblink{
+    display:inline-flex;align-items:center;min-height:44px;background:var(--surface2);color:var(--text);
+    border:1px solid var(--border);border-radius:12px;padding:8px 14px;font-size:15px;font-weight:600;text-decoration:none
+  }
+  .bottomnav{
+    position:fixed;left:0;right:0;bottom:0;z-index:60;display:grid;grid-template-columns:repeat(4,1fr);
+    background:var(--surface);border-top:1px solid var(--border);
+    padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:2px
+  }
+  .bottomnav button{
+    margin:0;min-width:0;min-height:52px;background:none;border:none;color:var(--muted);
+    font-size:12px;font-weight:600;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:12px
+  }
+  .bottomnav button span:last-child{display:block;max-width:100%;white-space:nowrap;line-height:1.2;font-size:12px;text-align:center}
+  .bottomnav button .tab-ic{font-size:20px;line-height:1}
+  .bottomnav button.active{color:var(--accent);font-weight:800;background:var(--surface2)}
+  .shop-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .shop-tabs button{background:var(--surface2);color:var(--text);border:1px solid var(--border);font-weight:600}
   .shop-tabs button.active{background:var(--accent);color:var(--accent-text);font-weight:700}
-  .msg-viewer{max-height:440px;overflow-y:auto;border:1px solid var(--border);border-radius:16px;padding:10px;background:var(--surface2);margin-bottom:10px}
-  .msg-line{padding:6px 4px;border-bottom:1px dashed var(--border);font-size:14px;line-height:1.5;word-break:break-word}
+  .theme-switch button.active{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+  .msg-viewer{max-height:440px;overflow-y:auto;border:1px solid var(--border);border-radius:16px;padding:12px;background:var(--surface2);margin-bottom:10px}
+  .msg-line{padding:10px 4px;border-bottom:1px dashed var(--border);font-size:15px;line-height:1.55;word-break:break-word}
   .msg-line:last-child{border-bottom:none}
   .thumbs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
   .thumbs img{width:72px;height:72px;object-fit:cover;border-radius:8px;background:var(--surface3)}
-  .stat{display:inline-block;margin:2px 14px 2px 0;font-size:15px}
-  .stat b{font-size:20px;color:var(--accent)}
-  #toast{position:fixed;top:12px;right:12px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:10px 14px;font-size:14px;z-index:99;max-width:78vw}
-  pre.data{white-space:pre-wrap;word-break:break-all;background:var(--surface2);border-radius:10px;padding:10px;font-size:11px;max-height:300px;overflow:auto}
+  .stat{display:inline-block;margin:4px 16px 4px 0;font-size:16px}
+  .stat b{font-size:22px;color:var(--accent)}
+  #toast{position:fixed;top:12px;right:12px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:12px 16px;font-size:15px;z-index:99;max-width:78vw;box-shadow:var(--shadow)}
+  pre.data{white-space:pre-wrap;word-break:break-all;background:var(--surface2);border-radius:10px;padding:10px;font-size:13px;max-height:300px;overflow:auto}
+  .fld{display:flex;flex-direction:column;gap:4px;margin:8px 0;font-size:15px;font-weight:700}
+  .fld input,.fld select,.fld textarea{font-weight:400;margin:0}
+  label:not(.fld):not(.shop-enabled){display:block;margin:12px 0;font-weight:700;font-size:15px}
+  label:not(.fld):not(.shop-enabled) input{font-weight:400}
+  .help{margin:8px 0 12px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:4px 12px 8px}
+  .help summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+  .shop-row{display:grid;grid-template-columns:1fr;gap:8px}
+  .shop-enabled{display:flex;align-items:center;gap:8px;font-weight:700;min-height:44px}
+  .shop-row .shop-del{justify-self:start}
+  .shop-row input[type="hidden"]{display:none}
+  .coin-amt{max-width:100%}
+  .coin-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+  .coin-actions input{width:min(100%,220px);margin:0}
+  #fileEditor{font-family:ui-monospace,Menlo,monospace;font-size:14px;line-height:1.5;min-height:280px}
+  .room-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)}
+  .room-row:last-child{border-bottom:none}
+  #evDefaultList label.fld{flex-direction:row;align-items:center;font-weight:600;min-height:44px;margin:0;padding:4px 0}
+  @media (min-width:721px){
+    :root{--nav-h:72px}
+    .bottomnav{grid-template-columns:repeat(8,1fr);padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+    .bottomnav button{min-height:56px;font-size:13px}
+    .bottomnav button span:last-child{font-size:13px}
+    .admin-header-main{flex-direction:row;align-items:flex-end;justify-content:space-between}
+    .theme-switch{grid-template-columns:repeat(4,auto);justify-content:end}
+    .theme-switch button{width:auto;padding:8px 14px;font-size:15px}
+    .shop-row{grid-template-columns:auto 1.4fr .7fr .8fr 1fr auto;align-items:end}
+    .shop-row .fld{margin:0}
+    .shop-enabled{grid-column:1}
+  }
+  @media (max-width:720px){
+    :root{--nav-h:128px}
+    h1{font-size:20px}
+    .card{padding:16px;border-radius:18px}
+  }
 </style>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('admin_theme')||'pink'}catch(e){}</script>
 </head>
 <body>
-<h1>🎞 film 管理画面</h1>
-<p class="muted">管理者専用です。</p>
-<div class="row" style="margin:6px 0 2px"><span class="muted">テーマ：</span>
-  <button class="secondary small" data-atheme="pink">🌸 ピンク</button>
-  <button class="secondary small" data-atheme="light">☀️ ライト</button>
-  <button class="secondary small" data-atheme="blue">💧 ブルー</button>
-  <button class="secondary small" data-atheme="dark">🌙 ダーク</button>
-</div>
+<header class="admin-header">
+  <div class="admin-header-main">
+    <div>
+      <h1>🎞 film 管理画面</h1>
+      <p class="muted">管理者専用です。</p>
+    </div>
+    <div class="theme-switch" role="group" aria-label="テーマ">
+      <button type="button" class="secondary small" data-atheme="pink" aria-pressed="true">ピンク</button>
+      <button type="button" class="secondary small" data-atheme="light" aria-pressed="false">ライト</button>
+      <button type="button" class="secondary small" data-atheme="blue" aria-pressed="false">ブルー</button>
+      <button type="button" class="secondary small" data-atheme="dark" aria-pressed="false">ダーク</button>
+    </div>
+  </div>
+</header>
 
 <section id="loginView">
   <div class="card">
@@ -74,13 +183,19 @@
 </section>
 
 <section id="mainView" class="hidden">
-  <p class="muted">ログイン中：<span id="adminEmail"></span>　<button id="logoutBtn" class="small secondary">ログアウト</button></p>
-  <div class="fb-links"><span class="muted">🔥 Firebaseコンソール：</span>
-    <a class="fblink" href="https://console.firebase.google.com/project/futari-infinity/firestore" target="_blank" rel="noopener">データベース</a>
-    <a class="fblink" href="https://console.firebase.google.com/project/futari-infinity/firestore/rules" target="_blank" rel="noopener">ルール</a>
-    <a class="fblink" href="https://console.firebase.google.com/project/futari-infinity/authentication/users" target="_blank" rel="noopener">認証（ユーザー）</a>
-    <a class="fblink" href="https://console.firebase.google.com/project/futari-infinity/settings/general" target="_blank" rel="noopener">プロジェクト設定</a>
+  <div class="admin-session">
+    <p class="muted">ログイン中：<span id="adminEmail"></span></p>
+    <button id="logoutBtn" class="small secondary">ログアウト</button>
   </div>
+  <details class="fb-links">
+    <summary>Firebaseコンソール</summary>
+    <div class="fb-links-row">
+      <a class="fblink" href="https://console.firebase.google.com/project/futari-infinity/firestore" target="_blank" rel="noopener">データベース</a>
+      <a class="fblink" href="https://console.firebase.google.com/project/futari-infinity/firestore/rules" target="_blank" rel="noopener">ルール</a>
+      <a class="fblink" href="https://console.firebase.google.com/project/futari-infinity/authentication/users" target="_blank" rel="noopener">認証（ユーザー）</a>
+      <a class="fblink" href="https://console.firebase.google.com/project/futari-infinity/settings/general" target="_blank" rel="noopener">プロジェクト設定</a>
+    </div>
+  </details>
 
   <div class="admin-sec" id="sec-dash">
     <div class="card"><h2>📊 ダッシュボード</h2><div id="dashStats"><p class="muted">読み込み中…</p></div>
@@ -89,7 +204,7 @@
 
   <div class="admin-sec hidden" id="sec-rooms">
     <div class="card"><h2>🏠 部屋一覧</h2>
-      <div class="row"><input id="roomSearch" placeholder="部屋コード・名前・メールで検索"></div>
+      <div class="row"><input id="roomSearch" placeholder="部屋コード・名前・メールで検索" aria-label="部屋を検索"></div>
       <div id="roomList"><p class="muted">読み込み中…</p></div>
     </div>
     <div class="card"><h2>🗑 削除された部屋</h2>
@@ -111,7 +226,7 @@
   <div class="admin-sec hidden" id="sec-users">
     <div class="card"><h2>👥 ユーザー管理</h2>
       <p class="muted">パスワードはハッシュ化されていて管理者でも見られません。忘れた人には再設定メールを送ってください。</p>
-      <div class="row"><input id="userSearch" placeholder="名前・メール・部屋コードで検索"></div>
+      <div class="row"><input id="userSearch" placeholder="名前・メール・部屋コードで検索" aria-label="ユーザーを検索"></div>
       <div id="userList"><p class="muted">読み込み中…</p></div>
       <p id="userMsg" class="muted"></p>
     </div>
@@ -133,7 +248,10 @@
       <p id="csMsg" class="muted"></p>
     </div>
     <div class="card"><h2>🛍 ショップ商品の管理</h2>
-      <p class="muted">種類：frame=アイコンフレーム（値: frame-pink / frame-blue / frame-green / frame-purple / frame-gold / frame-sakura / frame-neon / frame-rainbow）、nameColor=名前カラー（値: #ff5f9e のような色コード）、bubble=吹き出し（値: ocean / sunset / mint / sakura / black / gold / candy / forest / galaxy / fire）、title=称号（値: 表示したい文字）、gift=プレゼント（値: 絵文字）、theme=プレミアムテーマ（値: sunset / forest / galaxy）。名前カラーの値は grad-rainbow / grad-sunset / grad-ocean でグラデーションにもできます。チェックを外すとショップから消えます。</p>
+      <details class="help">
+        <summary>商品の種類と値の書き方</summary>
+        <p class="muted">種類：frame=アイコンフレーム（値: frame-pink / frame-blue / frame-green / frame-purple / frame-gold / frame-sakura / frame-neon / frame-rainbow）、nameColor=名前カラー（値: #ff5f9e のような色コード）、bubble=吹き出し（値: ocean / sunset / mint / sakura / black / gold / candy / forest / galaxy / fire）、title=称号（値: 表示したい文字）、gift=プレゼント（値: 絵文字）、theme=プレミアムテーマ（値: sunset / forest / galaxy）、buddy=相棒（値: 絵文字）、bg=背景（値: dots / stripes / checker / hearts / waves / stars）。名前カラーの値は grad-rainbow / grad-sunset / grad-ocean でグラデーションにもできます。チェックを外すとショップから消えます。</p>
+      </details>
       <div class="shop-tabs" id="shopTabs"></div>
       <div id="shopEditor"></div>
       <button id="shopAdd" class="secondary">＋ 商品を追加</button>
@@ -151,7 +269,7 @@
     <div class="card"><h2>📢 お知らせ送信</h2>
       <p class="muted">通知を登録している全ユーザーにプッシュ通知を送ります。</p>
       <p class="muted">タイトルは「管理者からのお知らせ」で固定です。</p>
-      <textarea id="noticeBody" rows="3" placeholder="本文"></textarea>
+      <textarea id="noticeBody" rows="3" placeholder="本文" aria-label="お知らせ本文"></textarea>
       <button id="noticeSend">全員に送信する</button>
       <p id="noticeMsg" class="muted"></p>
     </div>
@@ -161,11 +279,11 @@
     <div class="card"><h2>📝 ファイル編集</h2>
       <p class="muted">アプリのコードを直接編集してGitHubに保存します。保存すると公開中のアプリに反映されます。<b>書き方を間違えるとアプリが動かなくなることがあるので注意してください。</b></p>
       <p class="muted">GitHubトークン（対象リポジトリ genzo の Contents 読み書き権限つき）が必要です。トークンはこの端末のブラウザ内に保存され、アプリを閉じても残ります（他の端末には保存されません）。</p>
-      <div class="row"><input id="ghToken" type="password" placeholder="GitHubトークン" style="flex:1"><button id="ghTokenSave" class="secondary small">トークンを保存</button></div>
+      <div class="row"><input id="ghToken" type="password" placeholder="GitHubトークン" aria-label="GitHubトークン" style="flex:1"><button id="ghTokenSave" class="secondary small">トークンを保存</button></div>
       <p id="ghTokenState" class="muted"></p>
       <div class="row" id="fileButtons"></div>
       <p class="muted">編集中：<b id="currentFileName">（未選択）</b></p>
-      <textarea id="fileEditor" rows="22" style="font-family:ui-monospace,Menlo,monospace;font-size:12px" placeholder="ファイルを選ぶと内容が読み込まれます"></textarea>
+      <textarea id="fileEditor" rows="22" placeholder="ファイルを選ぶと内容が読み込まれます" aria-label="ファイル編集"></textarea>
       <div class="row">
         <button id="fileLoad" class="secondary">読み直す</button>
         <button id="fileSave">保存する</button>
@@ -178,7 +296,7 @@
   <div class="admin-sec hidden" id="sec-maint">
     <div class="card"><h2>🔧 メンテナンス</h2>
       <p class="muted">状態：<b id="maintState">読み込み中…</b></p>
-      <textarea id="maintMessage" rows="2" placeholder="メンテナンス中の表示メッセージ"></textarea>
+      <textarea id="maintMessage" rows="2" placeholder="メンテナンス中の表示メッセージ" aria-label="メンテナンス中の表示メッセージ"></textarea>
       <button id="maintOn" class="danger">メンテナンスを開始する</button>
       <button id="maintOff" class="secondary">メンテナンスを終了する</button>
       <p id="maintMsg" class="muted"></p>
@@ -187,9 +305,9 @@
       <p class="muted">アプリのカレンダーに出るイベントを管理できます。</p>
       <h3>独自イベント</h3>
       <div id="evCustomList"><p class="muted">読み込み中…</p></div>
-      <label>日付（月-日）<input id="evDate" type="text" placeholder="例：12-25" maxlength="5" inputmode="numeric"></label>
-      <label>アイコン（絵文字）<input id="evIcon" type="text" placeholder="例：🎄" maxlength="6"></label>
-      <label>名前<input id="evLabel" type="text" placeholder="例：ふたりの記念日"></label>
+      <label class="fld"><span>日付（月-日）</span><input id="evDate" type="text" placeholder="例：12-25" maxlength="5" inputmode="numeric"></label>
+      <label class="fld"><span>アイコン（絵文字）</span><input id="evIcon" type="text" placeholder="例：🎄" maxlength="6"></label>
+      <label class="fld"><span>名前</span><input id="evLabel" type="text" placeholder="例：ふたりの記念日"></label>
       <button id="evAdd">イベントを追加</button>
       <p id="evMsg" class="muted"></p>
       <h3>標準イベントの表示／非表示</h3>
@@ -201,22 +319,22 @@
   </div>
 </section>
 
-<nav class="bottomnav" id="adminBottomNav">
-  <button data-sec="dash" class="active"><span class="tab-ic">📊</span><span>ホーム</span></button>
-  <button data-sec="rooms"><span class="tab-ic">🏠</span><span>部屋</span></button>
-  <button data-sec="users"><span class="tab-ic">👥</span><span>ユーザー</span></button>
-  <button data-sec="inquiry"><span class="tab-ic">📩</span><span>問い合わせ</span></button>
-  <button data-sec="coin"><span class="tab-ic">🪙</span><span>コイン</span></button>
-  <button data-sec="notice"><span class="tab-ic">📢</span><span>お知らせ</span></button>
-  <button data-sec="maint"><span class="tab-ic">🔧</span><span>メンテ</span></button>
-  <button data-sec="files"><span class="tab-ic">📝</span><span>ファイル</span></button>
+<nav class="bottomnav" id="adminBottomNav" aria-label="管理メニュー">
+  <button type="button" data-sec="dash" class="active"><span class="tab-ic" aria-hidden="true">📊</span><span>ホーム</span></button>
+  <button type="button" data-sec="rooms"><span class="tab-ic" aria-hidden="true">🏠</span><span>部屋</span></button>
+  <button type="button" data-sec="users"><span class="tab-ic" aria-hidden="true">👥</span><span>ユーザー</span></button>
+  <button type="button" data-sec="inquiry"><span class="tab-ic" aria-hidden="true">📩</span><span>問い合わせ</span></button>
+  <button type="button" data-sec="coin"><span class="tab-ic" aria-hidden="true">🪙</span><span>コイン</span></button>
+  <button type="button" data-sec="notice"><span class="tab-ic" aria-hidden="true">📢</span><span>お知らせ</span></button>
+  <button type="button" data-sec="maint"><span class="tab-ic" aria-hidden="true">🔧</span><span>メンテ</span></button>
+  <button type="button" data-sec="files"><span class="tab-ic" aria-hidden="true">📝</span><span>ファイル</span></button>
 </nav>
 
-<div id="toast" class="hidden"></div>
+<div id="toast" class="hidden" role="status"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="admin.js?v=1.7.1"></script>
+<script src="admin.js?v=1.7.2"></script>
 </body>
 </html>

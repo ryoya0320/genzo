@@ -30,12 +30,14 @@ auth.onAuthStateChanged(async user => {
   if(user && (user.email || '').toLowerCase() === ADMIN_EMAIL){
     $('loginView').classList.add('hidden');
     $('mainView').classList.remove('hidden');
+    document.body.classList.add('admin-authed');
     $('adminEmail').textContent = user.email;
     await loadAll();
   }else{
     if(user){ try{ await auth.signOut(); }catch(e){} $('loginMsg').textContent = '管理者アカウントでログインしてください'; }
     $('loginView').classList.remove('hidden');
     $('mainView').classList.add('hidden');
+    document.body.classList.remove('admin-authed');
   }
 });
 $('loginBtn').onclick = async () => { try{ await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }catch(e){ $('loginMsg').textContent = 'ログインできませんでした（' + ((e && e.code) || 'error') + '）'; } };
@@ -85,10 +87,21 @@ async function loadAll(){
   }catch(e){ console.warn('users load failed', e); coinUsersData = []; showToast('ユーザー一覧を読み込めませんでした'); }
   renderDash(); renderRooms(); renderUsers(); renderBans(); renderMaint(); renderEvents(); renderInquiries(); renderCoinAdmin();
 }
-document.querySelectorAll('[data-atheme]').forEach(b => b.onclick = () => {
-  document.documentElement.dataset.theme = b.dataset.atheme;
-  try{ localStorage.setItem('admin_theme', b.dataset.atheme); }catch(e){}
-});
+const ADMIN_THEME_COLORS = {pink: '#fff5f8', light: '#f2f2f7', blue: '#edf3fa', dark: '#000000'};
+function applyAdminTheme(theme){
+  const next = ADMIN_THEME_COLORS[theme] ? theme : 'pink';
+  document.documentElement.dataset.theme = next;
+  try{ localStorage.setItem('admin_theme', next); }catch(e){}
+  document.querySelectorAll('[data-atheme]').forEach(b => {
+    const on = b.dataset.atheme === next;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if(meta) meta.setAttribute('content', ADMIN_THEME_COLORS[next]);
+}
+document.querySelectorAll('[data-atheme]').forEach(b => b.onclick = () => applyAdminTheme(b.dataset.atheme));
+applyAdminTheme(document.documentElement.dataset.theme || 'pink');
 $('reloadBtn').onclick = loadAll;
 
 function memberNames(d){
@@ -412,9 +425,9 @@ function renderCoinAdmin(){
     box.innerHTML = users.length ? users.map(u =>
       '<div class="item">👤 <b>' + esc(u.name) + '</b>　<span class="muted">' + esc(u.email) + '</span>' +
       '<br>残高：<b>' + u.coins.toLocaleString('ja-JP') + '円</b>' +
-      '<br><input type="number" placeholder="増減（例: 500 / -200）" data-user-amt="' + esc(u.uid) + '" style="width:170px"> ' +
-      '<button class="small" data-user-apply="' + esc(u.uid) + '">残高を変更</button> ' +
-      '<button class="small danger" data-user-reset="' + esc(u.uid) + '">0にリセット</button></div>'
+      '<div class="coin-actions"><input class="coin-amt" type="number" placeholder="増減（例: 500 / -200）" data-user-amt="' + esc(u.uid) + '" aria-label="' + esc(u.name) + 'の増減額">' +
+      '<button class="small" data-user-apply="' + esc(u.uid) + '">残高を変更</button>' +
+      '<button class="small danger" data-user-reset="' + esc(u.uid) + '">0にリセット</button></div></div>'
     ).join('') : '<p class="muted">ユーザーがいません</p>';
     box.querySelectorAll('[data-user-apply]').forEach(b => b.onclick = async () => {
       const uid = b.dataset.userApply;
@@ -443,7 +456,7 @@ let shopTabFilter = 'all';
 function renderShopEditor(items){
   const el = $('shopEditor'); if(!el) return;
   const types = ['frame', 'nameColor', 'bubble', 'title', 'buddy', 'bg', 'gift', 'theme'];
-  const typeLabels = {all: '全部', frame: '🖼 フレーム', nameColor: '🎨 名前カラー', bubble: '💬 吹き出し', title: '🏅 称号', gift: '🎁 プレゼント', theme: '🌈 テーマ'};
+  const typeLabels = {all: '全部', frame: '🖼 フレーム', nameColor: '🎨 名前カラー', bubble: '💬 吹き出し', title: '🏅 称号', buddy: '🐾 相棒', bg: '🖼 背景', gift: '🎁 プレゼント', theme: '🌈 テーマ'};
   const tabs = $('shopTabs');
   if(tabs){
     tabs.innerHTML = ['all'].concat(types).map(t =>
@@ -455,14 +468,14 @@ function renderShopEditor(items){
     });
   }
   el.innerHTML = items.map((it, i) =>
-    '<div class="item" data-shop-row="' + i + '"' + (shopTabFilter !== 'all' && it.type !== shopTabFilter ? ' style="display:none"' : '') + '>' +
-    '<input type="checkbox" data-f="enabled"' + (it.enabled !== false ? ' checked' : '') + ' title="販売中"> ' +
-    '<input type="text" data-f="name" value="' + esc(it.name || '') + '" placeholder="商品名" style="width:190px"> ' +
-    '<input type="number" data-f="price" value="' + (it.price || 0) + '" min="0" style="width:90px">円 ' +
-    '<select data-f="type">' + types.map(t => '<option value="' + t + '"' + (it.type === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select> ' +
-    '<input type="text" data-f="value" value="' + esc(it.value || '') + '" placeholder="値" style="width:150px"> ' +
+    '<div class="item shop-row" data-shop-row="' + i + '"' + (shopTabFilter !== 'all' && it.type !== shopTabFilter ? ' style="display:none"' : '') + '>' +
+    '<label class="shop-enabled"><input type="checkbox" data-f="enabled"' + (it.enabled !== false ? ' checked' : '') + '> 販売中</label>' +
+    '<label class="fld"><span>商品名</span><input type="text" data-f="name" value="' + esc(it.name || '') + '" placeholder="商品名"></label>' +
+    '<label class="fld"><span>価格（円）</span><input type="number" data-f="price" value="' + (it.price || 0) + '" min="0"></label>' +
+    '<label class="fld"><span>種類</span><select data-f="type">' + types.map(t => '<option value="' + t + '"' + (it.type === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>' +
+    '<label class="fld"><span>値</span><input type="text" data-f="value" value="' + esc(it.value || '') + '" placeholder="値"></label>' +
     '<input type="hidden" data-f="id" value="' + esc(it.id || '') + '">' +
-    '<button class="small danger" data-shop-del="' + i + '">削除</button></div>'
+    '<button class="small danger shop-del" data-shop-del="' + i + '">削除</button></div>'
   ).join('');
   el.querySelectorAll('[data-shop-del]').forEach(b => b.onclick = () => {
     const cur = collectShopEditor();
