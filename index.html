@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap">
-<link rel="stylesheet" href="style.css?v=1.7.7">
+<link rel="stylesheet" href="style.css?v=1.7.8">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -240,19 +240,36 @@
 
     <!-- もっと -->
     <section class="page" id="page-shop">
-      <div class="card">
-        <button id="shopBack" class="linklike">← もどる</button>
-        <h3>🛍 ショップ</h3>
-        <p class="coin-balance"><span id="shopBalance">—</span> 円</p>
-        <h4 class="coin-h">🎰 ガチャ</h4>
-        <p class="muted">アイテムかコインが当たるよ。高いアイテムほどレア！</p>
-        <div class="gacha-btns">
-          <button id="gacha1" class="primary">1回 300円</button>
-          <button id="gacha10" class="primary">10連 2,700円</button>
+      <div class="shop-page">
+        <button id="shopBack" class="shop-back">← もどる</button>
+        <div class="shop-wallet">
+          <div class="shop-wallet-chip">🪙 <b id="shopBalance">—</b><span>円</span></div>
+          <p class="shop-wallet-note">着せ替えも、ガチャも、ここから</p>
         </div>
-        <div id="gachaResult"></div>
-        <div class="shop-cat-tabs" id="shopCatTabs"></div>
+        <div class="shop-tabs" id="shopCatTabs" role="tablist"></div>
         <div id="shopList"></div>
+        <section class="shop-sec" id="shopSec-gacha" data-shop-sec="gacha">
+          <div class="shop-sec-head">
+            <h3>ガチャ</h3>
+          </div>
+          <div class="shop-banner">
+            <div class="shop-banner-art" aria-hidden="true">
+              <span class="shop-banner-film"></span>
+              <span class="shop-banner-coin">🪙</span>
+              <span class="shop-banner-spark">✦</span>
+            </div>
+            <div class="shop-banner-copy">
+              <p class="shop-banner-kicker">film ガチャ</p>
+              <h4>アイテムかコインが当たるよ</h4>
+              <p>高いアイテムほどレア！</p>
+            </div>
+          </div>
+          <div class="gacha-btns">
+            <button id="gacha1" class="primary">1回 300円</button>
+            <button id="gacha10" class="primary">10連 2,700円</button>
+          </div>
+          <div id="gachaResult"></div>
+        </section>
       </div>
     </section>
     <section class="page" id="page-questions">
@@ -412,9 +429,8 @@
     <div id="noticeList"></div>
     <button id="noticeClose" class="link-btn">閉じる</button>
   </div></div>
-  <div id="questionModal" class="modal hidden"><div class="modal-card q-sheet">
-    <div class="q-hearts" aria-hidden="true">♥ ♥</div>
-    <h3>今日の質問</h3>
+  <div id="questionModal" class="modal hidden"><div class="modal-card">
+    <h3>💌 今日の質問</h3>
     <p id="qText" class="q-text"></p>
     <div id="qBody"></div>
     <button id="qClose" class="link-btn">閉じる</button>
@@ -539,6 +555,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=1.7.7"></script>
+<script src="app.js?v=1.7.8"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 'use strict';
 /* film — 一緒に書く日記×アルバムアプリ */
-const APP_VERSION = '1.7.7';
+const APP_VERSION = '1.7.8';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -803,32 +803,27 @@ async function openQuestion(){
   const q = S.qState || {idx: questionIndexFor(todayKey()), started: todayKey(), answers: {}};
   const answers = q.answers || {};
   $('qText').textContent = currentQuestionText();
-  const qt = document.querySelector('#questionModal h3'); if(qt) qt.textContent = '今日の質問';
+  const qt = document.querySelector('#questionModal h3'); if(qt) qt.textContent = '💌 今日の質問';
   const body = $('qBody');
   if(answers[S.uid]){
-    const rows = answerStoryHtml(answers);
-    const choices = currentQuestionChoices();
-    const mineChoice = answers[S.uid] && typeof answers[S.uid].choice === 'number' ? answers[S.uid].choice : -1;
-    const choiceHtml = choices ? '<div class="q-choice-list">' + choices.map((c, i) => '<div class="q-choice' + (i === mineChoice ? ' picked' : '') + '">' + esc(c) + '</div>').join('') + '</div>' : '';
+    const rows = answerRows(answers, currentQuestionText());
     const waiting = Object.keys(S.members || {}).filter(u => !answers[u]).length;
-    body.innerHTML = choiceHtml + rows + (waiting
-      ? '<p class="muted">' + esc(othersLabel()) + 'はまだ答えていないよ。みんなが答えるまで次の質問には進まないよ</p><button class="secondary" id="qNudgeBtn" style="width:100%">' + (roomUsesGroupWording() ? 'メンバーに答えてもらう' : '相手に答えてもらう') + '</button>'
+    body.innerHTML = rows + (waiting
+      ? '<p class="muted">' + esc(othersLabel()) + 'はまだ答えていないよ。みんなが答えるまで次の質問には進まないよ</p>'
       : '<p class="muted">みんな回答済み！次の質問は明日届くよ</p>');
-    const qn = $('qNudgeBtn'); if(qn) qn.onclick = () => nudgeUnanswered();
   }else{
     const moods = ['💗','😊','🥰','😴','🤔','😆','🥺','🔥'];
-    const choices = currentQuestionChoices();
     body.innerHTML =
       '<p class="muted">まず今日の気分を選んでね</p><div class="dress-row" id="qMoods">' +
       moods.map(m => '<button class="dress-chip q-mood' + (m === qMood ? ' sel' : '') + '" data-qmood="' + m + '">' + m + '</button>').join('') + '</div>' +
-      (choices
-        ? '<p class="muted center">タップして答えてね</p><div class="q-choice-list">' + choices.map((c, i) => '<button class="q-choice" data-qchoice="' + i + '">' + esc(c) + '</button>').join('') + '</div>'
-        : '<label class="fld"><span>回答</span><textarea id="qInput" rows="3" maxlength="200" placeholder="ここに書いてね"></textarea></label><button id="qSubmit" class="primary" style="width:100%">回答する（+30円）</button>') +
+      '<label class="fld"><span>回答</span><textarea id="qInput" rows="3" maxlength="200" placeholder="ここに書いてね"></textarea></label>' +
+      '<button id="qSubmit" class="primary" style="width:100%">回答する（+30円）</button>' +
       '<p class="muted">みんなが答えるまで、お互いの回答は見えないし、次の質問にも進まないよ</p>';
     body.querySelectorAll('[data-qmood]').forEach(b => b.onclick = () => { qMood = b.dataset.qmood; openQuestion(); });
-    const submitDailyAnswer = async (text, choice) => {
+    $('qSubmit').onclick = async () => {
+      const text = ($('qInput').value || '').trim();
+      if(!text){ showToast('回答を書いてね'); return; }
       const myAnswer = {text: text, mood: qMood, ts: Date.now()};
-      if(typeof choice === 'number') myAnswer.choice = choice;
       if(!S.qState) S.qState = q;
       S.qState.answers = Object.assign({}, S.qState.answers || {});
       S.qState.answers[S.uid] = myAnswer;
@@ -846,15 +841,6 @@ async function openQuestion(){
       renderHomeDaily(); openQuestion();
       showToast('回答したよ');
     };
-    if(choices){
-      body.querySelectorAll('[data-qchoice]').forEach(b => b.onclick = () => submitDailyAnswer(choices[Number(b.dataset.qchoice)], Number(b.dataset.qchoice)));
-    }else{
-      $('qSubmit').onclick = async () => {
-        const text = ($('qInput').value || '').trim();
-        if(!text){ showToast('回答を書いてね'); return; }
-        await submitDailyAnswer(text);
-      };
-    }
   }
   $('questionModal').classList.remove('hidden');
 }
@@ -930,11 +916,8 @@ function renderQuestionsPage(){
       state = '次の質問まで あと' + hh + '時間' + mm + '分';
     }else if(answers[S.uid]) state = othersLabel() + 'の回答待ち…';
     else state = '今日の質問に答えてね';
-    daily.innerHTML = '<div class="card q-daily-card"><div class="q-hearts" aria-hidden="true">♥ ♥</div><div class="home-q-kicker">#' + n + '番目の質問</div><p class="q-text">' + esc(currentQuestionText()) + '</p><p class="muted">' + esc(state) + '</p><button id="qDailyOpen" class="primary" style="width:100%">' + (answers[S.uid] ? '回答を確認する' : '答える') + '</button>' +
-      ((!answers[S.uid] || waitingAnswerUids().filter(u => u !== S.uid).length) && !done ? '<button id="qDailyNudge" class="secondary" style="width:100%">' + (roomUsesGroupWording() ? 'メンバーに答えてもらう' : '相手に答えてもらう') + '</button>' : '') +
-      '</div>';
+    daily.innerHTML = '<div class="card q-daily-card"><div class="q-daily-ic">💕</div><b>質問' + n + '</b><p class="muted">' + esc(state) + '</p><button id="qDailyOpen" class="primary" style="width:100%">' + (answers[S.uid] ? '回答を確認する' : '答える') + '</button></div>';
     const b = $('qDailyOpen'); if(b) b.onclick = () => openQuestion();
-    const nd = $('qDailyNudge'); if(nd) nd.onclick = () => nudgeUnanswered();
   }
   list.innerHTML = packsForRoom().map(p => {
     const owned = !!(S.qPacks || {})[p.id];
@@ -960,11 +943,9 @@ function renderQuestionsPage(){
   });
   const hl = $('qHistoryList');
   if(hl){
-    hl.innerHTML = hist.length ? '<div class="q-timeline">' + hist.slice().reverse().map(hitem => {
-      const ans = hitem.answers || {};
-      const uids = Object.keys(ans);
-      return '<article class="q-tl-card" data-hist-n="' + hitem.n + '"><div class="q-hearts" aria-hidden="true">♥ ♥</div><div class="q-tl-q">' + esc(hitem.text) + '</div><div class="q-tl-date">#' + hitem.n + '番目の質問' + (hitem.date ? ' ' + esc(String(hitem.date).replace(/-/g, '. ')) : '') + '</div>' + answerStoryHtml(ans) + '</article>';
-    }).join('') + '</div>' : '<p class="muted">まだ過去の質問はないよ</p>';
+    hl.innerHTML = hist.length ? hist.slice().reverse().map(hitem =>
+      '<button class="q-pack-q" data-hist-n="' + hitem.n + '"><span><span class="q-num">#' + hitem.n + '</span> ' + esc(hitem.text) + '</span></button>'
+    ).join('') : '<p class="muted">まだ過去の質問はないよ</p>';
     hl.querySelectorAll('[data-hist-n]').forEach(b => b.onclick = () => openHistoryQuestion(Number(b.dataset.histN)));
   }
 }
@@ -987,15 +968,28 @@ async function buyPack(pid){
   renderQuestionsPage();
   showToast('パックを開いたよ');
 }
-function answerRows(answers){
-  return answerStoryHtml(answers);
+function savedAnswerText(ans, questionText){
+  if(!ans) return '';
+  if(ans.text) return String(ans.text);
+  if(typeof ans.choice === 'number'){
+    const raw = questionText || '';
+    const adapted = adaptDailyQuestion(raw);
+    const choices = DAILY_CHOICES[adapted] || DAILY_CHOICES[raw] || null;
+    if(choices && choices[ans.choice]) return adaptDailyQuestion(choices[ans.choice]);
+  }
+  return '';
+}
+function answerRows(answers, questionText){
+  const memberName = (uid) => { const m = (S.members || {})[uid]; return uid === S.uid ? myName() : ((m && m.name) || '相手'); };
+  return Object.keys(answers || {}).map(uid =>
+    '<div class="q-answer"><b>' + esc((answers[uid] && answers[uid].mood) || '💗') + ' ' + esc(memberName(uid)) + '</b><p>' + esc(savedAnswerText(answers[uid], questionText)) + '</p></div>').join('');
 }
 function openHistoryQuestion(n){
   const hist = (S.qState && S.qState.history) || [];
   const hitem = hist.find(x => x.n === n); if(!hitem) return;
   $('qText').textContent = hitem.text;
-  const qt = document.querySelector('#questionModal h3'); if(qt) qt.textContent = '#' + n + '番目の質問';
-  $('qBody').innerHTML = answerRows(hitem.answers || {});
+  const qt = document.querySelector('#questionModal h3'); if(qt) qt.textContent = '💌 質問#' + n;
+  $('qBody').innerHTML = answerRows(hitem.answers || {}, hitem.text);
   $('questionModal').classList.remove('hidden');
 }
 async function openPackQuestion(pid, qi){
@@ -1014,7 +1008,7 @@ async function openPackQuestion(pid, qi){
   const body = $('qBody');
   if(answers[S.uid]){
     const waiting = Object.keys(S.members || {}).filter(u => !answers[u]).length;
-    body.innerHTML = answerRows(answers) + (waiting ? '<p class="muted">相手はまだ答えていないよ</p>' : '');
+    body.innerHTML = answerRows(answers, p.questions[qi]) + (waiting ? '<p class="muted">相手はまだ答えていないよ</p>' : '');
   }else{
     const moods = ['💗','😊','🥰','😴','🤔','😆','🥺','🔥'];
     body.innerHTML =
@@ -1229,48 +1223,76 @@ function renderDressUp(){
   });
 }
 let shopAnimPending = false;
-let shopCat = 'all';
-function renderShop(){
-  const bal = $('shopBalance'); if(!bal) return;
-  bal.textContent = S.coins === null ? '—' : fmtYen(S.coins);
-  const giftSel = $('giftTo');
-  if(giftSel){
-    const others = otherUids();
-    giftSel.innerHTML = others.length ? others.map(u => '<option value="' + esc(u) + '">' + esc((S.members[u] && S.members[u].name) || 'メンバー') + '</option>').join('') : '<option value="">（部屋に他のメンバーがいない）</option>';
-  }
-  const box = $('shopList'); if(!box) return;
-  box.classList.toggle('anim', shopAnimPending); shopAnimPending = false;
+let shopCat = 'dress';
+let shopExpanded = {};
+let shopScrollBound = false;
+const SHOP_DRESS_TYPES = ['frame', 'nameColor', 'bubble', 'title', 'buddy', 'bg', 'theme'];
+const SHOP_TABS = [{id: 'dress', label: '着せ替え'}, {id: 'items', label: 'アイテム'}, {id: 'gacha', label: 'ガチャ'}];
+function shopOwned(it){ return (S.items || []).indexOf(it.id) >= 0; }
+function shopEquipped(it){ return it.type === 'theme' ? S.theme === it.value : !!(S.equipped && S.equipped[it.type] === it.id); }
+function shopDisplayName(it){
+  return String(it && it.name || '').replace(/^(名前カラー・|名前グラデ・|吹き出し・|称号・|テーマ・|相棒・|背景・)/, '');
+}
+function shopActionBtn(it){
+  if(it.type === 'gift') return '<button class="shop-pill" data-gift-send="' + esc(it.id) + '">' + fmtYen(it.price) + '円</button>';
+  if(shopEquipped(it)) return it.type === 'theme' ? '<button class="shop-pill on" disabled>使用中</button>' : '<button class="shop-pill on" data-item-off="' + esc(it.type) + '">外す</button>';
+  if(shopOwned(it)) return '<button class="shop-pill owned" data-item-on="' + esc(it.id) + '">付ける</button>';
+  return '<button class="shop-pill" data-item-buy="' + esc(it.id) + '">' + fmtYen(it.price) + '円</button>';
+}
+function shopCornerBadge(it){
+  if(it.type === 'gift') return '';
+  if(shopEquipped(it)) return '<span class="shop-corner on">装備中</span>';
+  if(shopOwned(it)) return '<span class="shop-corner">持ってる</span>';
+  if(it.price >= 2000) return '<span class="shop-corner rare">レア</span>';
+  return '';
+}
+function shopDecoCard(it){
+  return '<div class="shop-deco' + (shopEquipped(it) ? ' is-equipped' : shopOwned(it) ? ' is-owned' : '') + '">' + shopCornerBadge(it) + '<div class="shop-deco-art">' + shopDemo(it) + '</div><div class="shop-deco-name">' + esc(shopDisplayName(it)) + '</div>' + shopActionBtn(it) + '</div>';
+}
+function shopGoodsCard(it){
+  return '<div class="shop-goods"><div class="shop-goods-art">' + shopDemo(it) + '</div><div class="shop-goods-name">' + esc(shopDisplayName(it)) + '</div>' + shopActionBtn(it) + '</div>';
+}
+function shopCategoryBlock(type, items, goods){
+  const open = !!shopExpanded[type];
+  const shown = open || items.length <= 6 ? items : items.slice(0, 6);
+  const more = items.length > 6 ? '<button type="button" class="shop-more" data-shop-expand="' + type + '">' + (open ? 'しまう' : '全体を見る') + ' ›</button>' : '';
+  const gridClass = goods ? 'shop-goods-grid' : 'shop-deco-grid';
+  const cards = shown.map(it => goods ? shopGoodsCard(it) : shopDecoCard(it)).join('');
+  return '<section class="shop-cat" id="shopCat-' + type + '"><div class="shop-sec-head"><h3>' + SHOP_TYPES[type] + '</h3>' + more + '</div><div class="' + gridClass + '">' + cards + '</div></section>';
+}
+function scrollShopSection(id){
+  const main = document.querySelector('main');
+  const sec = $('shopSec-' + id) || $('shopCat-' + id);
+  if(!main || !sec) return;
+  const top = sec.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - 54;
+  main.scrollTo({top: Math.max(0, top), behavior: 'smooth'});
+  shopCat = id;
   const tabs = $('shopCatTabs');
-  if(tabs){
-    const labels = {all: '全部', frame: '🖼 フレーム', nameColor: '🎨 名前カラー', bubble: '💬 吹き出し', title: '🏅 称号', buddy: '🐾 相棒', bg: '🎞 背景', gift: '🎁 プレゼント', theme: '🌈 テーマ'};
-    tabs.innerHTML = ['all'].concat(Object.keys(SHOP_TYPES)).map(t =>
-      '<button data-shop-cat="' + t + '"' + (shopCat === t ? ' class="active"' : '') + '>' + labels[t] + '</button>').join('');
-    tabs.querySelectorAll('[data-shop-cat]').forEach(b => b.onclick = () => { shopCat = b.dataset.shopCat; renderShop(); });
-  }
-  const catalog = shopCatalog();
-  box.innerHTML = Object.keys(SHOP_TYPES).filter(type => shopCat === 'all' || shopCat === type).map(type => {
-    const items = catalog.filter(it => it.type === type);
-    if(!items.length) return '';
-    const giftHead = type === 'gift' ? '<label class="fld"><span>送る相手</span><select id="giftTo"></select></label>' : '';
-    return '<h4 class="coin-h">' + SHOP_TYPES[type] + '</h4>' + giftHead + '<div class="shop-grid">' + items.map(it => {
-      const owned = (S.items || []).indexOf(it.id) >= 0;
-      const equipped = type === 'theme' ? S.theme === it.value : (S.equipped && S.equipped[type] === it.id);
-      let btn;
-      if(type === 'gift') btn = '<button class="small shop-buy" data-gift-send="' + esc(it.id) + '">' + fmtYen(it.price) + '円で送る</button>';
-      else if(equipped) btn = type === 'theme' ? '<button class="small secondary shop-buy" disabled>使用中</button>' : '<button class="small secondary shop-buy" data-item-off="' + type + '">外す</button>';
-      else if(owned) btn = '<button class="small secondary shop-buy" data-item-on="' + esc(it.id) + '">付ける</button>';
-      else btn = '<button class="small shop-buy" data-item-buy="' + esc(it.id) + '">' + fmtYen(it.price) + '円</button>';
-      return '<div class="shop-item" style="animation-delay:' + Math.min(600, items.indexOf(it) * 40) + 'ms">' + shopDemo(it) + '<div class="shop-item-name">' + esc(it.name) + (equipped ? ' <span class="pill">装備中</span>' : owned && type !== 'gift' ? ' <span class="pill">所有</span>' : '') + '</div>' + btn + '</div>';
-    }).join('') + '</div>';
-  }).join('');
+  if(tabs) tabs.querySelectorAll('[data-shop-tab]').forEach(b => b.classList.toggle('active', b.dataset.shopTab === id));
+}
+function updateShopTabFromScroll(){
+  const page = $('page-shop');
+  const tabs = $('shopCatTabs');
+  const main = document.querySelector('main');
+  if(!page || !page.classList.contains('active') || !tabs || !main) return;
+  const marker = main.getBoundingClientRect().top + 72;
+  let active = 'dress';
+  ['dress', 'items', 'gacha'].forEach(id => {
+    const el = $('shopSec-' + id);
+    if(el && el.getBoundingClientRect().top <= marker) active = id;
+  });
+  shopCat = active;
+  tabs.querySelectorAll('[data-shop-tab]').forEach(b => b.classList.toggle('active', b.dataset.shopTab === active));
+}
+function bindShopScroll(){
+  const main = document.querySelector('main');
+  if(!main || shopScrollBound) return;
+  shopScrollBound = true;
+  main.addEventListener('scroll', updateShopTabFromScroll, {passive: true});
+}
+function bindShopActions(root){
   const gs = $('giftTo');
-  if(gs){
-    const prevSel = gs.value;
-    const others = otherUids();
-    gs.innerHTML = others.length ? others.map(u => '<option value="' + esc(u) + '">' + esc((S.members[u] && S.members[u].name) || 'メンバー') + '</option>').join('') : '<option value="">（部屋に他のメンバーがいない）</option>';
-    if(prevSel && others.includes(prevSel)) gs.value = prevSel;
-  }
-  box.querySelectorAll('[data-item-buy]').forEach(b => b.onclick = () => {
+  root.querySelectorAll('[data-item-buy]').forEach(b => b.onclick = () => {
     const it = shopItem(b.dataset.itemBuy); if(!it) return;
     if((S.coins || 0) < it.price){ showToast('コインが足りないよ'); return; }
     S.items = (S.items || []).concat([it.id]);
@@ -1279,21 +1301,22 @@ function renderShop(){
     addCoins(-it.price, it.name + 'を購入', false);
     applyEquipped(); touchMember(); renderShop(); showToast('🛍 ' + it.name + 'を買ったよ');
   });
-  box.querySelectorAll('[data-item-on]').forEach(b => b.onclick = () => {
+  root.querySelectorAll('[data-item-on]').forEach(b => b.onclick = () => {
     const it = shopItem(b.dataset.itemOn); if(!it) return;
     if(it.type === 'theme'){ S.theme = it.value; S.themeChosen = true; saveLocal(); saveUserProfile(); applyTheme(); }
     else { if(!S.equipped) S.equipped = {frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}; S.equipped[it.type] = it.id; saveCoins(); }
     applyEquipped(); touchMember(); renderShop();
   });
-  box.querySelectorAll('[data-item-off]').forEach(b => b.onclick = () => {
+  root.querySelectorAll('[data-item-off]').forEach(b => b.onclick = () => {
     if(S.equipped) S.equipped[b.dataset.itemOff] = '';
     saveCoins(); applyEquipped(); touchMember(); renderShop();
   });
-  box.querySelectorAll('[data-gift-send]').forEach(b => b.onclick = async () => {
+  root.querySelectorAll('[data-gift-send]').forEach(b => b.onclick = async () => {
     const it = shopItem(b.dataset.giftSend); if(!it) return;
     const to = gs ? gs.value : '';
     if(!to){ showToast('送る相手がいないよ'); return; }
     if((S.coins || 0) < it.price){ showToast('コインが足りないよ'); return; }
+    if(localPreview){ showToast('プレビューでは送れないよ'); return; }
     try{
       const gid = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
       const upd = {}; upd['gifts.' + gid] = {from: S.uid, fromName: myName(), to: to, emoji: it.value, name: it.name.replace(/を送る$/, ''), ts: Date.now(), claimed: false};
@@ -1304,6 +1327,52 @@ function renderShop(){
       try{ sendPushToUser(to, myName(), '🎁 ' + it.value + ' プレゼントが届いてるよ。設定のコインから受け取ってね'); }catch(e){}
     }catch(e){ showToast('送れなかった。もう一度試してね'); }
   });
+  root.querySelectorAll('[data-shop-expand]').forEach(b => b.onclick = () => {
+    const type = b.dataset.shopExpand;
+    shopExpanded[type] = !shopExpanded[type];
+    renderShop();
+    const cat = $('shopCat-' + type); if(cat) cat.scrollIntoView({block: 'nearest'});
+  });
+}
+function renderShop(){
+  const bal = $('shopBalance'); if(!bal) return;
+  bal.textContent = S.coins === null ? '—' : fmtYen(S.coins);
+  const box = $('shopList'); if(!box) return;
+  const main = document.querySelector('main');
+  const keepScroll = main ? main.scrollTop : 0;
+  const prevGift = $('giftTo') ? $('giftTo').value : '';
+  box.classList.toggle('anim', shopAnimPending); shopAnimPending = false;
+  const tabs = $('shopCatTabs');
+  if(tabs){
+    tabs.innerHTML = SHOP_TABS.map(t => '<button type="button" role="tab" data-shop-tab="' + t.id + '"' + (shopCat === t.id ? ' class="active"' : '') + '>' + t.label + '</button>').join('');
+    tabs.querySelectorAll('[data-shop-tab]').forEach(b => b.onclick = () => {
+      shopCat = b.dataset.shopTab;
+      tabs.querySelectorAll('[data-shop-tab]').forEach(x => x.classList.toggle('active', x === b));
+      scrollShopSection(shopCat);
+    });
+  }
+  const catalog = shopCatalog();
+  const dressHtml = SHOP_DRESS_TYPES.map(type => {
+    const items = catalog.filter(it => it.type === type);
+    return items.length ? shopCategoryBlock(type, items, false) : '';
+  }).join('');
+  const gifts = catalog.filter(it => it.type === 'gift');
+  box.innerHTML =
+    '<section class="shop-sec" id="shopSec-dress" data-shop-sec="dress"><div class="shop-sec-head shop-sec-title"><h3>着せ替え</h3></div>' + dressHtml + '</section>' +
+    '<section class="shop-sec" id="shopSec-items" data-shop-sec="items"><div class="shop-sec-head shop-sec-title"><h3>アイテム</h3></div>' +
+    '<label class="fld shop-gift-to"><span>送る相手</span><select id="giftTo"></select></label>' +
+    (gifts.length ? shopCategoryBlock('gift', gifts, true) : '') +
+    '</section>';
+  const gs = $('giftTo');
+  if(gs){
+    const others = otherUids();
+    gs.innerHTML = others.length ? others.map(u => '<option value="' + esc(u) + '">' + esc((S.members[u] && S.members[u].name) || 'メンバー') + '</option>').join('') : '<option value="">（部屋に他のメンバーがいない）</option>';
+    if(prevGift && others.includes(prevGift)) gs.value = prevGift;
+  }
+  bindShopActions(box);
+  bindShopScroll();
+  if(main) main.scrollTop = keepScroll;
+  updateShopTabFromScroll();
 }
 function runGacha(times){
   document.querySelectorAll('.gacha-btns button').forEach(b => { b.classList.remove('gacha-shake'); void b.offsetWidth; b.classList.add('gacha-shake'); });
