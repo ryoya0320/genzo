@@ -1091,6 +1091,15 @@ button,.dress-chip,.theme-btn,.shop-item,.card,input,textarea,select{border-radi
 .draw-actions button{flex:1}
 .mood-face{width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:-5px;background:#fff}
 
+/* 1.7.3 anniversary + album */
+.anni-card{display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:14px 16px;margin:0 0 12px;color:var(--text)}
+.anni-card .anni-kicker{font-size:13px;color:var(--muted);font-weight:700}
+.anni-card .anni-days{font-size:22px;font-weight:800;margin:4px 0}
+.anni-card .anni-sub{font-size:13px;color:var(--muted);line-height:1.5}
+.album-month{font-size:15px;margin:16px 0 8px}
+.album-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:0 0 8px}
+.album-grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:var(--surface3);cursor:pointer;display:block}
+
 /* 1.7.1 review fixes */
 .ja-date{display:flex;gap:6px;align-items:center}
 .ja-date select{flex:1;min-width:0;font-family:inherit;font-size:16px;background:var(--surface2);color:var(--text);border-radius:12px;padding:11px 8px}

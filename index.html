@@ -18,7 +18,7 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="style.css?v=1.7.1">
+<link rel="stylesheet" href="style.css?v=1.7.3">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -108,6 +108,8 @@
     <!-- タイムライン -->
     <section class="page active" id="page-home">
       <div id="homeRooms"></div>
+      <div id="homeAnniversary"></div>
+      <div id="homeAlbum"></div>
       <div id="homeDaily"></div>
       <div id="searchBar" class="hidden">
         <input id="searchInput" type="search" placeholder="日記を検索（言葉・タグ・名前）">
@@ -139,6 +141,13 @@
     </section>
 
     <!-- 写真グリッド -->
+    <section class="page" id="page-album">
+      <button id="albumBack" class="secondary small">← もどる</button>
+      <h2>アルバム</h2>
+      <p class="muted">部屋の写真を月ごとにまとめて見られるよ。写真をタップすると大きく表示されるよ。</p>
+      <div id="albumBody"></div>
+    </section>
+
     <!-- トーク一覧 -->
     <section class="page" id="page-talks">
       <div class="talks-head">
@@ -255,9 +264,10 @@
     </section>
     <section class="page" id="page-more">
       <div id="settingsHead"></div>
-      <div class="shortcut-grid three">
+      <div class="shortcut-grid">
         <button id="scShop"><span class="sc-ic">🎒</span><span>ショップ</span></button>
         <button id="scQuestion"><span class="sc-ic">💌</span><span>今日の質問</span></button>
+        <button id="scAlbum"><span class="sc-ic">🖼</span><span>アルバム</span></button>
         <button id="scNotice"><span class="sc-ic">📢<span id="noticeBadge" class="notice-badge hidden">0</span></span><span>お知らせ</span></button>
       </div>
       <div class="card">
@@ -295,6 +305,9 @@
           <p class="muted">現在の部屋：<b id="curRoomName">—</b>（コード：<b id="shareCode">—</b>）</p>
           <button id="copyInvite" class="secondary">招待リンクをコピー</button>
           <p id="shareMsg" class="muted"></p>
+          <label class="fld"><span>ふたりの記念日</span><input id="anniversaryInput" type="date"></label>
+          <button id="saveAnniversary" class="secondary">記念日を保存</button>
+          <p id="anniversaryMsg" class="muted">記念日を入れると、ホームに付き合った日数と次の記念日までの日数が出るよ。</p>
         </div>
         <div id="roomListBlock">
           <p class="muted" style="margin-top:12px">参加中の部屋</p>
@@ -519,6 +532,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=1.7.1"></script>
+<script src="app.js?v=1.7.3"></script>
 </body>
 </html>
