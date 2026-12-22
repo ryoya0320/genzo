@@ -640,7 +640,7 @@ function allAnswered(q){
 }
 let questionEnsuring = false;
 async function ensureQuestion(){
-  if(!db || !S.room || questionEnsuring) return;
+  if(localPreview || !db || !S.room || questionEnsuring) return;
   const today = todayKey();
   if(!S.qState){
     questionEnsuring = true;
@@ -683,7 +683,7 @@ function renderHomeDaily(){
 }
 let qMood = '💗';
 async function openQuestion(){
-  if(S.room && db){
+  if(S.room && db && !localPreview){
     try{
       const snap = await roomRef().get();
       const d = snap.exists ? (snap.data() || {}) : {};
@@ -954,13 +954,15 @@ function renderBonus(){
 function renderSettingsHead(){
   const box = $('settingsHead'); if(!box) return;
   const ms = Object.entries(S.members || {});
-  const names = ms.map(([u, m]) => (m && m.name) || (u === S.uid ? myName() : '相手'));
+  const names = ms.map(([u, m]) => (m && m.name) || (u === S.uid ? myName() : fallbackOtherLabel()));
   const avas = ms.slice(0, 4).map(([u, m]) => '<span class="set-ava' + (m && m.frame ? ' ' + esc(m.frame) : '') + '">' + userAvaHtml(m && m.avatar, m && m.name) + '</span>').join('');
   const curRoom = myRooms.find(r => r.code === S.room);
   const days = curRoom && curRoom.createdAt ? Math.max(1, Math.floor((Date.now() - curRoom.createdAt) / 86400000) + 1) : 0;
+  const nameJoin = (isLoverRoom() && !roomUsesGroupWording()) ? '　❤️　' : (roomUsesGroupWording() ? '、' : ' ・ ');
+  const daysLabel = (isLoverRoom() && !roomUsesGroupWording()) ? '一緒になってから ' : '一緒に使い始めてから ';
   box.innerHTML = '<div class="set-head">' + (avas || '<span class="set-ava">🎞</span>') +
-    '<div class="set-head-main"><div class="set-names">' + esc(names.join('　❤️　') || myName()) + '</div>' +
-    (days ? '<div class="set-days">一緒になってから ' + days + ' 日目</div>' : '') + '</div>' +
+    '<div class="set-head-main"><div class="set-names">' + esc(names.join(nameJoin) || myName()) + '</div>' +
+    (days ? '<div class="set-days">' + daysLabel + days + ' 日目</div>' : '') + '</div>' +
     '<div class="set-coin">🪙 ' + fmtYen(S.coins || 0) + '円</div></div>';
 }
 function noticeTotal(){ return (appConfig.announcements || []).length + (S.inquiryReplies || []).length; }
@@ -3245,7 +3247,7 @@ function enhanceJaDateInputs(){
 function init(){
   try{ loadLocal(); }catch(e){}
   try{ $('versionText').textContent = APP_VERSION; }catch(e){}
-  try{ registerSW(); }catch(e){}
+  try{ if(!localPreviewType()) registerSW(); }catch(e){}
   $('authLogin').onclick = doLogin;
   const forgot = $('authForgot'); if(forgot) forgot.onclick = doForgotPassword;
   try{ enhanceJaDateInputs(); }catch(e){}
@@ -3696,6 +3698,7 @@ function startLocalPreview(type){
   S.entries = [];
   S.qPacks = {};
   S.qState = {idx: 0, started: todayKey(), answers: {}, n: 1, history: []};
+  S.loginBonus = {week: bonusWeekKey(), days: [(new Date().getDay() + 6) % 7]};
   const members = {'preview-me': {name: 'みお', email: S.email, lastSeen: now}};
   if(type === 'group'){
     members['preview-a'] = {name: 'たろう', lastSeen: now - 1000};
