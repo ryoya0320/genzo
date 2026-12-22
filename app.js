@@ -1,6 +1,6 @@
 'use strict';
 /* film — ふたりの日記×アルバムアプリ */
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.7.1';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -23,6 +23,13 @@ function showToast(msg){
   const t = $('toast'); if(!t) return;
   t.textContent = msg; t.classList.remove('hidden');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
+}
+let lastSyncToastAt = 0;
+function notifySyncProblem(msg){
+  const now = Date.now();
+  if(now - lastSyncToastAt < 12000) return;
+  lastSyncToastAt = now;
+  showToast(msg);
 }
 
 /* ---------- 状態 ---------- */
@@ -57,7 +64,7 @@ let auth = null, db = null, firebaseReady = false, authReady = false;
 try{
   if(window.firebase && firebase.apps.length === 0) firebase.initializeApp(firebaseConfig);
   auth = firebase.auth(); db = firebase.firestore(); firebaseReady = true;
-}catch(e){ console.warn('firebase init failed', e); }
+}catch(e){ console.warn('firebase init failed', e); try{ showToast('Firebaseに接続できませんでした'); }catch(e2){} }
 const roomRef = () => db.collection('diaryrooms').doc(S.room);
 const entriesRef = () => roomRef().collection('entries');
 const messagesRef = () => roomRef().collection('messages');
@@ -69,7 +76,7 @@ function showView(name){
   ['splash','auth','profile','room','main'].forEach(v => $('view-' + v).classList.toggle('hidden', v !== name));
 }
 function switchPage(name){
-  if(name === 'talks') name = 'chat';
+  // 以前は talks を chat に書き換えてトーク一覧を飛ばしていた。一覧を出すため、その書き換えはやめた。
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
   document.querySelectorAll('.bottomnav button').forEach(b => b.classList.toggle('active', b.dataset.page === name || (name === 'chat' && b.dataset.page === 'talks') || (name === 'shop' && b.dataset.page === 'more')));
   document.querySelector('main').scrollTop = 0;
@@ -148,6 +155,21 @@ async function doGoogle(){
   try{ await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }
   catch(e){ $('authMsg').textContent = authErrorText(e); }
 }
+async function doForgotPassword(){
+  const email = ($('authEmail').value || '').trim();
+  const msg = $('authMsg');
+  if(!email){ msg.textContent = '先にメールアドレスを入れてね'; return; }
+  if(!auth){ msg.textContent = '読み込み中…少し待ってからもう一度押してね'; return; }
+  try{
+    await auth.sendPasswordResetEmail(email);
+    msg.textContent = '再設定用のメールを送ったよ。届かないときは迷惑メールも見てね';
+  }catch(e){
+    const c = (e && e.code) || '';
+    if(c.includes('invalid-email')) msg.textContent = 'メールアドレスの形式が違います';
+    else if(c.includes('too-many-requests')) msg.textContent = '送信が続いたみたい。少し待ってからもう一度試してね';
+    else msg.textContent = '再設定メールを送れませんでした（' + (c || 'unknown') + '）';
+  }
+}
 async function doLogout(){
   stopSync();
   try{ await auth.signOut(); }catch(e){}
@@ -166,7 +188,7 @@ async function restoreRoomByUid(){
     if(!best) best = bestDm;
     if(!best) return false;
     S.room = best; saveLocal(); return true;
-  }catch(e){ console.warn('restore room failed', e); return false; }
+  }catch(e){ console.warn('restore room failed', e); showToast('部屋の復元に失敗したよ。通信を確認してね'); return false; }
 }
 
 let myRooms = [];
@@ -176,7 +198,7 @@ async function fetchMyRooms(){
     const q = await db.collection('diaryrooms').where('members.' + S.uid + '.lastSeen', '>', 0).get();
     myRooms = q.docs.filter(d => !(d.data() || {}).deletedAt).map(d => { const data = d.data() || {}; return {code: d.id, owner: data.owner || '', members: data.members || {}, createdAt: data.createdAt || 0, updatedAt: data.updatedAt || 0, lastMsg: data.lastMsg || null, lastRead: data.lastRead || {}, type: data.type || '', roomType: data.roomType || '', dailyQ: data.dailyQ || null}; });
     myRooms.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-  }catch(e){ /* ignore */ }
+  }catch(e){ if(S.uid) showToast('部屋一覧を読めなかったよ'); }
   return myRooms;
 }
 function roomDisplayName(r){
@@ -901,7 +923,29 @@ const FONTS = [
   {id: 'dot', label: 'ドット'},
   {id: 'mushin', label: '無心'}
 ];
-try{ const savedFont = localStorage.getItem('film_font'); if(savedFont) document.body.dataset.font = savedFont; }catch(e){}
+const GOOGLE_FONTS = {
+  maru: 'family=Zen+Maru+Gothic:wght@500;700',
+  mincho: 'family=Shippori+Mincho:wght@500;700',
+  tegaki: 'family=Kaisei+Decol:wght@500;700',
+  pop: 'family=Yusei+Magic',
+  kosugi: 'family=Kosugi+Maru',
+  rounded: 'family=M+PLUS+Rounded+1c:wght@500;700;800',
+  hachi: 'family=Hachi+Maru+Pop',
+  mochi: 'family=Mochiy+Pop+One',
+  yomogi: 'family=Yomogi',
+  dot: 'family=DotGothic16'
+};
+function ensureGoogleFont(id){
+  const spec = GOOGLE_FONTS[id];
+  if(!spec) return;
+  if(document.querySelector('link[data-film-font="' + id + '"]')) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = 'https://fonts.googleapis.com/css2?' + spec + '&display=swap';
+  link.dataset.filmFont = id;
+  document.head.appendChild(link);
+}
+try{ const savedFont = localStorage.getItem('film_font'); if(savedFont){ document.body.dataset.font = savedFont; ensureGoogleFont(savedFont); } }catch(e){}
 try{ const fs0 = localStorage.getItem('film_fontsize'); if(fs0){ const vm0 = document.querySelector('#view-main main'); if(vm0) vm0.style.zoom = String((Number(fs0) || 100) / 100); } }catch(e){}
 function applyFontSize(pct){
   const v = Math.max(80, Math.min(130, Number(pct) || 100));
@@ -911,7 +955,7 @@ function applyFontSize(pct){
   const l = $('fontSizeLabel'); if(l) l.textContent = v + '%';
 }
 function applyFont(id){
-  if(id) document.body.dataset.font = id; else delete document.body.dataset.font;
+  if(id){ document.body.dataset.font = id; ensureGoogleFont(id); } else delete document.body.dataset.font;
   try{ localStorage.setItem('film_font', id || ''); }catch(e){}
   renderFontBtns();
 }
@@ -1083,7 +1127,7 @@ function runGacha(times){
 }
 async function saveUserProfile(){
   if(!db || !S.uid) return;
-  try{ await db.collection('users').doc(S.uid).set({name: S.name || '', avatar: S.avatar || '', birth: S.birth || '', theme: S.theme || 'dark', bgImage: S.bgImage || '', email: S.email || '', friendCode: S.friendCode || '', updatedAt: Date.now()}, {merge: true}); }catch(e){ /* ルール未反映でもアプリは続行 */ }
+  try{ await db.collection('users').doc(S.uid).set({name: S.name || '', avatar: S.avatar || '', birth: S.birth || '', theme: S.theme || 'dark', bgImage: S.bgImage || '', email: S.email || '', friendCode: S.friendCode || '', updatedAt: Date.now()}, {merge: true});   }catch(e){ showToast('プロフィールを保存できませんでした'); }
   syncPublicProfile();
 }
 async function loadUserProfile(){
@@ -1417,7 +1461,7 @@ function startSync(){
   unsub = roomRef().onSnapshot(snap => {
     if(!snap.exists){ roomRef().set({createdAt: Date.now(), updatedAt: Date.now()}, {merge: true}).catch(() => {}); return; }
     applyRemoteRoom(snap.data() || {});
-  }, err => { console.warn('sync error', err); });
+  }, err => { console.warn('sync error', err); notifySyncProblem('部屋の同期に失敗したよ。通信を確認してね'); });
   entriesUnsub = entriesRef().orderBy('date', 'desc').onSnapshot(snap => {
     entriesLoaded = true;
     S.entries = snap.docs.map(d => Object.assign({id: d.id}, d.data())).filter(e => !e.hidden);
@@ -1431,14 +1475,14 @@ function startSync(){
       S.entries = snap.docs.map(d => Object.assign({id: d.id}, d.data())).filter(e => !e.hidden);
       renderTimeline(); renderCalendar(); renderGrid();
       if(currentEntryId) renderEntryDetail();
-    }catch(e2){ console.warn('entries fetch failed', e2); }
+    }catch(e2){ console.warn('entries fetch failed', e2); notifySyncProblem('日記を読み込めなかったよ。通信を確認してね'); }
   });
   chatUnsub = messagesRef().orderBy('ts', 'asc').limitToLast(300).onSnapshot(snap => {
     chatMessages = snap.docs.map(d => Object.assign({id: d.id}, d.data()));
     try{ renderTalkBadge(); }catch(e){}
     renderChat();
     if($('page-chat') && $('page-chat').classList.contains('active')){ scrollChatBottom(); markChatRead(); }
-  }, err => { console.warn('chat sync error', err); });
+  }, err => { console.warn('chat sync error', err); notifySyncProblem('トークの同期に失敗したよ。通信を確認してね'); });
 }
 function stopSync(){
   if(unsub){ try{ unsub(); }catch(e){} unsub = null; }
@@ -1508,7 +1552,7 @@ async function pushFields(obj){
   try{ await roomRef().update(upd); }
   catch(e){
     try{ await roomRef().set(Object.assign({}, obj, {updatedAt: Date.now()}), {merge: true}); }
-    catch(e2){ console.warn('push failed', e2); }
+    catch(e2){ console.warn('push failed', e2); showToast('部屋への保存に失敗したよ'); }
   }
 }
 function touchMember(force){
@@ -1542,7 +1586,7 @@ let swRegPromise = null, pushSubSaved = false, myPushState = '';
 function pushSupported(){ return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window); }
 function registerSW(){
   if(!('serviceWorker' in navigator)) return Promise.resolve(null);
-  if(!swRegPromise) swRegPromise = navigator.serviceWorker.register('./sw.js', {scope: './'}).catch(e => { console.warn('sw failed', e); return null; });
+  if(!swRegPromise) swRegPromise = navigator.serviceWorker.register('./sw.js', {scope: './', updateViaCache: 'none'}).catch(e => { console.warn('sw failed', e); showToast('オフライン用の準備ができなかったよ'); return null; });
   return swRegPromise;
 }
 function urlBase64ToUint8Array(b64){
@@ -1565,7 +1609,7 @@ async function ensurePushRegistration(){
     saveLocal(); renderPushState();
     pushFields({pushSubs: {[S.uid]: S.pushSubs[S.uid]}});
     syncPublicProfile();
-  }catch(e){ console.warn('push register failed', e); myPushState = '未設定'; renderPushState(); }
+  }catch(e){ console.warn('push register failed', e); myPushState = '未設定'; renderPushState(); showToast('通知の登録に失敗したよ'); }
 }
 async function enablePush(){
   if(!pushSupported()){ showToast('この端末は通知に対応していません'); return; }
@@ -1771,21 +1815,42 @@ function applyFilmStamp(cv, dateStr){
   }
   return out;
 }
-async function uploadPhoto(file, stampDate){
-  const {img, url} = await loadImageFromFile(file);
+const MAX_PHOTO_FILE_BYTES = 20 * 1024 * 1024;
+const MAX_PHOTO_B64 = 900000;
+function compressPhotoData(img, stampDate){
+  let maxDim = 1080, quality = 0.74;
   let full, thumb;
-  if(stampDate){
-    try{
-      const stamped = applyFilmStamp(drawScaledCanvas(img, 1280), stampDate);
-      full = stamped.toDataURL('image/jpeg', 0.82);
-      thumb = canvasThumb(stamped, 320, 0.7);
-    }catch(e){ console.warn('stamp failed, fallback', e); full = drawScaled(img, 1280, 0.82); thumb = drawScaled(img, 320, 0.7); }
-  }else{
-    full = drawScaled(img, 1280, 0.82);
-    thumb = drawScaled(img, 320, 0.7);
+  const render = () => {
+    if(stampDate){
+      try{
+        const stamped = applyFilmStamp(drawScaledCanvas(img, maxDim), stampDate);
+        full = stamped.toDataURL('image/jpeg', quality);
+        thumb = canvasThumb(stamped, 320, 0.68);
+        return;
+      }catch(e){ console.warn('stamp failed, fallback', e); }
+    }
+    full = drawScaled(img, maxDim, quality);
+    thumb = drawScaled(img, 320, 0.68);
+  };
+  render();
+  let guard = 0;
+  while(full && full.split(',')[1] && full.split(',')[1].length > MAX_PHOTO_B64 && guard < 5){
+    guard++;
+    if(quality > 0.52) quality -= 0.08;
+    else maxDim = Math.max(720, Math.round(maxDim * 0.82));
+    render();
   }
+  return {full, thumb};
+}
+async function uploadPhoto(file, stampDate){
+  if(file && file.size > MAX_PHOTO_FILE_BYTES) throw new Error('photo-too-large');
+  const {img, url} = await loadImageFromFile(file);
+  const packed = compressPhotoData(img, stampDate);
+  const full = packed.full, thumb = packed.thumb;
   URL.revokeObjectURL(url);
-  const b64 = full.split(',')[1];
+  const b64 = (full || '').split(',')[1] || '';
+  if(!b64) throw new Error('photo-empty');
+  if(b64.length > MAX_PHOTO_B64) throw new Error('photo-too-large');
   const CHUNK = 700000;
   const total = Math.ceil(b64.length / CHUNK);
   const mediaId = uid2();
@@ -1823,7 +1888,7 @@ async function deleteMediaCompletely(mediaId){
     const chunks = await ref.collection('chunks').get();
     for(const ch of chunks.docs) await ch.ref.delete();
     await ref.delete();
-  }catch(e){ console.warn('media delete failed', e); }
+  }catch(e){ console.warn('media delete failed', e); showToast('写真の削除に失敗したよ'); }
 }
 
 /* ---------- 日記 ---------- */
@@ -1851,8 +1916,32 @@ function renderMemory(){
   box.querySelectorAll('[data-mem]').forEach(cd => cd.onclick = () => openEntry(cd.dataset.mem));
   box.querySelectorAll('[data-mthumb]').forEach(img => { getMediaMeta(img.dataset.mthumb).then(m => { if(m && m.thumb) img.src = m.thumb; }).catch(() => {}); });
 }
-function pinHash(pin){ let hh = 0; for(let i = 0; i < pin.length; i++){ hh = (hh * 31 + pin.charCodeAt(i)) | 0; } return 'h' + hh; }
+function pinLegacyHash(pin){ let hh = 0; for(let i = 0; i < pin.length; i++){ hh = (hh * 31 + pin.charCodeAt(i)) | 0; } return 'h' + hh; }
+function pinHash(pin){ return pinLegacyHash(pin); }
 function getPinHash(){ try{ return localStorage.getItem('film_pin_hash') || ''; }catch(e){ return ''; } }
+function bytesToB64(bytes){ let s = ''; bytes.forEach(b => { s += String.fromCharCode(b); }); return btoa(s); }
+function b64ToBytes(b64){ const raw = atob(b64); const out = new Uint8Array(raw.length); for(let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i); return out; }
+async function pinHashStrong(pin, saltB64){
+  if(!window.crypto || !crypto.subtle) return pinLegacyHash(pin);
+  const salt = saltB64 ? b64ToBytes(saltB64) : crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(pin)), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({name: 'PBKDF2', salt: salt, iterations: 120000, hash: 'SHA-256'}, key, 256);
+  return 'pbkdf2$120000$' + bytesToB64(salt) + '$' + bytesToB64(new Uint8Array(bits));
+}
+async function pinMatches(pin, stored){
+  if(!stored) return false;
+  if(String(stored).indexOf('pbkdf2$') === 0){
+    const parts = String(stored).split('$');
+    if(parts.length !== 4) return false;
+    const next = await pinHashStrong(pin, parts[2]);
+    return next === stored;
+  }
+  return pinLegacyHash(pin) === stored;
+}
+async function savePinHash(pin){
+  const hashed = await pinHashStrong(pin);
+  try{ localStorage.setItem('film_pin_hash', hashed); sessionStorage.setItem('film_unlocked', '1'); }catch(e){}
+}
 let lockInput = '';
 function renderLockDots(){
   const d = $('lockDots'); if(!d) return;
@@ -1866,13 +1955,17 @@ function showLockIfNeeded(){
   lockInput = ''; renderLockDots();
   const lm = $('lockMsg'); if(lm) lm.textContent = '';
 }
-function lockKey(k){
+async function lockKey(k){
   if(k === 'del') lockInput = lockInput.slice(0, -1);
   else if(lockInput.length < 4) lockInput += k;
   renderLockDots();
   if(lockInput.length === 4){
-    if(pinHash(lockInput) === getPinHash()){
+    const entered = lockInput;
+    const stored = getPinHash();
+    const ok = await pinMatches(entered, stored);
+    if(ok){
       try{ sessionStorage.setItem('film_unlocked', '1'); }catch(e){}
+      if(stored && stored.indexOf('pbkdf2$') !== 0){ try{ await savePinHash(entered); }catch(e){} }
       const ls = $('lockScreen'); if(ls) ls.classList.add('hidden');
       lockInput = '';
     }else{
@@ -2185,7 +2278,7 @@ async function onEdPhotoFiles(files){
       renderEdPhotos();
       saveDraft();
       $('edMsg').textContent = '';
-    }catch(e){ console.warn('photo add failed', e); $('edMsg').textContent = '写真を入れられなかった。もう一度試してね'; }
+    }catch(e){ console.warn('photo add failed', e); $('edMsg').textContent = (e && e.message === 'photo-too-large') ? '写真が大きすぎるよ。別の写真を選んでね' : '写真を入れられなかった。もう一度試してね'; }
   }
   $('edPhotoInput').value = '';
 }
@@ -2718,12 +2811,22 @@ async function copyChatMessage(){
 
 
 /* ---------- 自動更新 ---------- */
+let updateNoticeShown = false;
 async function checkAppUpdate(){
   try{
+    try{
+      if(navigator.serviceWorker){
+        const reg = await navigator.serviceWorker.getRegistration();
+        if(reg) reg.update().catch(() => {});
+      }
+    }catch(e){}
     const res = await fetch('version.json?ts=' + Date.now(), {cache: 'no-store'});
     if(!res.ok) return;
     const j = await res.json();
-    if(!j || !j.version || j.version === APP_VERSION) return;
+    if(!j || !j.version || j.version === APP_VERSION){
+      try{ localStorage.removeItem('genzo_update_attempts'); }catch(e){}
+      return;
+    }
     const editorActive = $('page-editor') && $('page-editor').classList.contains('active');
     const ae = document.activeElement;
     if(editorActive || (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable))) return; // 書いている途中は邪魔しない
@@ -2731,12 +2834,16 @@ async function checkAppUpdate(){
     try{ attempts = JSON.parse(localStorage.getItem('genzo_update_attempts') || '{}'); }catch(e){}
     const att = attempts[j.version] || {n: 0, t: 0};
     if(Date.now() - att.t < 20000) return;
-    if(att.n >= 3) return;
+    if(att.n >= 3){
+      if(!updateNoticeShown){ updateNoticeShown = true; showToast('新しい版（' + j.version + '）があるよ。設定の「アプリを更新する」を押してね'); }
+      return;
+    }
     attempts[j.version] = {n: att.n + 1, t: Date.now()};
     try{ localStorage.setItem('genzo_update_attempts', JSON.stringify(attempts)); }catch(e){}
+    showToast('新しい版（' + j.version + '）に更新するよ');
     const url = new URL(location.href); url.searchParams.set('u', String(Date.now()));
     location.replace(url.toString());
-  }catch(e){}
+  }catch(e){ /* 圏外などのときは次の確認まで待つ */ }
 }
 setInterval(checkAppUpdate, 30000);
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible'){ checkAppUpdate(); touchMember(false); } });
@@ -2744,12 +2851,20 @@ setTimeout(checkAppUpdate, 4000);
 
 async function manualUpdate(){
   try{ localStorage.removeItem('genzo_update_attempts'); }catch(e){}
+  updateNoticeShown = false;
   try{
+    try{
+      if(navigator.serviceWorker){
+        const reg = await navigator.serviceWorker.getRegistration();
+        if(reg) await reg.update();
+      }
+    }catch(e){}
     const res = await fetch('version.json?ts=' + Date.now(), {cache: 'no-store'});
+    if(!res.ok) throw new Error('version-http');
     const j = await res.json();
     if(j && j.version && j.version !== APP_VERSION){ showToast('新しい版（' + j.version + '）に更新するよ'); }
     else showToast('最新版を確認するよ');
-  }catch(e){}
+  }catch(e){ showToast('更新を確認できなかったよ。通信を確認してね'); }
   setTimeout(() => {
     const url = new URL(location.href); url.searchParams.set('u', String(Date.now()));
     location.replace(url.toString());
@@ -2829,11 +2944,101 @@ function drawToMoodFace(){
 /* ---------- 初期化・イベント ---------- */
 let pendingInvite = '';
 try{ pendingInvite = (new URLSearchParams(location.search).get('invite') || '').toLowerCase(); }catch(e){}
+function clearInviteQuery(){
+  try{
+    const url = new URL(location.href);
+    if(!url.searchParams.has('invite')) return;
+    url.searchParams.delete('invite');
+    history.replaceState({}, '', url.pathname + url.search + url.hash);
+  }catch(e){}
+}
+async function handlePendingInvite(){
+  const code = pendingInvite;
+  if(!code) return false;
+  pendingInvite = '';
+  clearInviteQuery();
+  if(S.room && S.room === code){ showToast('すでにこの部屋にいるよ'); enterMain(); return true; }
+  if(S.room){
+    const ok = confirm('招待リンクの部屋（' + code.toUpperCase() + '）に参加しますか？\n今の部屋はそのまま残るよ。');
+    if(!ok){ enterMain(); return false; }
+  }
+  const joined = await joinRoom(code);
+  if(!joined) enterMain();
+  return joined;
+}
+function daysInMonth(y, m){ return new Date(y, m, 0).getDate(); }
+function fillJaDateSelects(wrap, value, kind){
+  const ySel = wrap.querySelector('[data-ja-y]');
+  const mSel = wrap.querySelector('[data-ja-m]');
+  const dSel = wrap.querySelector('[data-ja-d]');
+  const nowY = new Date().getFullYear();
+  const minY = kind === 'birth' ? 1920 : nowY - 30;
+  const maxY = kind === 'birth' ? nowY : nowY + 1;
+  const parts = String(value || '').split('-');
+  const y = parts[0] || '';
+  const m = parts[1] ? String(+parts[1]) : '';
+  const d = parts[2] ? String(+parts[2]) : '';
+  ySel.innerHTML = '<option value="">----</option>' + Array.from({length: maxY - minY + 1}, (_, i) => {
+    const yy = String(maxY - i); return '<option value="' + yy + '"' + (yy === y ? ' selected' : '') + '>' + yy + '</option>';
+  }).join('');
+  mSel.innerHTML = '<option value="">--</option>' + Array.from({length: 12}, (_, i) => {
+    const mm = String(i + 1); return '<option value="' + mm + '"' + (mm === m ? ' selected' : '') + '>' + mm + '</option>';
+  }).join('');
+  const dim = (y && m) ? daysInMonth(+y, +m) : 31;
+  dSel.innerHTML = '<option value="">--</option>' + Array.from({length: dim}, (_, i) => {
+    const dd = String(i + 1); return '<option value="' + dd + '"' + ((d && +d <= dim && dd === d) ? ' selected' : '') + '>' + dd + '</option>';
+  }).join('');
+}
+function syncJaDateInput(input, wrap){
+  const y = wrap.querySelector('[data-ja-y]').value;
+  const m = wrap.querySelector('[data-ja-m]').value;
+  const d = wrap.querySelector('[data-ja-d]').value;
+  const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  if(y && m && d) desc.set.call(input, y + '-' + pad2(m) + '-' + pad2(d));
+  else desc.set.call(input, '');
+  input.dispatchEvent(new Event('input', {bubbles: true}));
+}
+function enhanceJaDateInput(id, kind){
+  const input = $(id); if(!input || input.dataset.jaDate === '1') return;
+  input.dataset.jaDate = '1';
+  input.classList.add('ja-date-src');
+  input.tabIndex = -1;
+  const wrap = document.createElement('div');
+  wrap.className = 'ja-date';
+  wrap.innerHTML = '<select data-ja-y aria-label="年"></select><span>年</span><select data-ja-m aria-label="月"></select><span>月</span><select data-ja-d aria-label="日"></select><span>日</span>';
+  input.parentNode.insertBefore(wrap, input.nextSibling);
+  fillJaDateSelects(wrap, input.value, kind);
+  const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  Object.defineProperty(input, 'value', {
+    configurable: true,
+    get(){ return desc.get.call(this); },
+    set(v){ desc.set.call(this, v); fillJaDateSelects(wrap, v, kind); }
+  });
+  wrap.querySelectorAll('select').forEach(sel => sel.addEventListener('change', () => {
+    const y = wrap.querySelector('[data-ja-y]').value;
+    const m = wrap.querySelector('[data-ja-m]').value;
+    const dSel = wrap.querySelector('[data-ja-d]');
+    const curD = dSel.value;
+    const dim = (y && m) ? daysInMonth(+y, +m) : 31;
+    dSel.innerHTML = '<option value="">--</option>' + Array.from({length: dim}, (_, i) => {
+      const dd = String(i + 1); return '<option value="' + dd + '"' + ((curD && +curD <= dim && dd === curD) ? ' selected' : '') + '>' + dd + '</option>';
+    }).join('');
+    syncJaDateInput(input, wrap);
+  }));
+}
+function enhanceJaDateInputs(){
+  enhanceJaDateInput('suBirth', 'birth');
+  enhanceJaDateInput('profBirth', 'birth');
+  enhanceJaDateInput('moreBirth', 'birth');
+  enhanceJaDateInput('edDate', 'entry');
+}
 function init(){
   try{ loadLocal(); }catch(e){}
   try{ $('versionText').textContent = APP_VERSION; }catch(e){}
   try{ registerSW(); }catch(e){}
   $('authLogin').onclick = doLogin;
+  const forgot = $('authForgot'); if(forgot) forgot.onclick = doForgotPassword;
+  try{ enhanceJaDateInputs(); }catch(e){}
   const _tl = $('tabLogin'), _ts = $('tabSignup');
   if(_tl && _ts){
     const showLogin = () => { $('cardLogin').classList.remove('hidden'); $('cardSignup').classList.add('hidden'); _tl.className = 'primary'; _ts.className = 'secondary'; };
@@ -2917,19 +3122,19 @@ function init(){
   $('noticeClose').onclick = () => $('noticeModal').classList.add('hidden');
   const smb = $('summaryBtn'); if(smb) smb.onclick = openSummary;
   document.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => lockKey(b.dataset.pin));
-  const psb = $('pinSetBtn'); if(psb) psb.onclick = () => {
+  const psb = $('pinSetBtn'); if(psb) psb.onclick = async () => {
     const cur = getPinHash();
-    if(cur){ const oldPin = prompt('今のPINを入れてね'); if(oldPin === null) return; if(pinHash(oldPin) !== cur){ showToast('今のPINが違うみたい'); return; } }
+    if(cur){ const oldPin = prompt('今のPINを入れてね'); if(oldPin === null) return; if(!(await pinMatches(oldPin, cur))){ showToast('今のPINが違うみたい'); return; } }
     const p1 = prompt('新しい4桁のPINを入れてね'); if(p1 === null) return;
     if(!/^\d{4}$/.test(p1)){ showToast('4桁の数字で入れてね'); return; }
     const p2 = prompt('もう一度入れてね'); if(p2 === null) return;
     if(p2 !== p1){ showToast('PINが一致しません'); return; }
-    try{ localStorage.setItem('film_pin_hash', pinHash(p1)); sessionStorage.setItem('film_unlocked', '1'); }catch(e){}
+    try{ await savePinHash(p1); }catch(e){ showToast('PINを保存できませんでした'); return; }
     renderPinSettings(); showToast('アプリロックを設定したよ');
   };
-  const pob = $('pinOffBtn'); if(pob) pob.onclick = () => {
+  const pob = $('pinOffBtn'); if(pob) pob.onclick = async () => {
     const oldPin = prompt('今のPINを入れてね'); if(oldPin === null) return;
-    if(pinHash(oldPin) !== getPinHash()){ showToast('PINが違うみたい'); return; }
+    if(!(await pinMatches(oldPin, getPinHash()))){ showToast('PINが違うみたい'); return; }
     try{ localStorage.removeItem('film_pin_hash'); }catch(e){}
     renderPinSettings(); showToast('アプリロックをオフにしたよ');
   };
@@ -2971,7 +3176,17 @@ function init(){
     [...card.childNodes].forEach(n => { if(n !== h) body.appendChild(n); });
     card.appendChild(body);
     card.classList.add('acc');
-    h.addEventListener('click', () => card.classList.toggle('open'));
+    h.setAttribute('role', 'button');
+    h.tabIndex = 0;
+    h.setAttribute('aria-expanded', card.classList.contains('open') ? 'true' : 'false');
+    const toggleAcc = () => {
+      const open = card.classList.toggle('open');
+      h.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    h.addEventListener('click', toggleAcc);
+    h.addEventListener('keydown', ev => {
+      if(ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); toggleAcc(); }
+    });
   });
   let pendingProfAvatar = '';
   const pab = $('profAvatarBtn'); if(pab) pab.onclick = () => { const f = $('profAvatarFile'); if(f) f.click(); };
@@ -3009,6 +3224,7 @@ function init(){
     const pb = $('profBirth'); if(pb && pb.value) S.birth = pb.value;
     saveLocal();
     await saveUserProfile();
+    if(pendingInvite){ await handlePendingInvite(); return; }
     if(S.room) touchMember(true);
     enterMain();
   };
@@ -3166,7 +3382,7 @@ function init(){
       msg.textContent = 'パスワードを変更したよ';
     }catch(err){ msg.textContent = authErrText(err); }
   };
-  const cbk = $('chatBack'); if(cbk) cbk.onclick = () => switchPage('home');
+  const cbk = $('chatBack'); if(cbk) cbk.onclick = () => switchPage('talks');
   const tnr = $('talkNewRoom'); if(tnr) tnr.onclick = () => switchPage('more');
   const cmb = $('cmBackdrop'); if(cmb) cmb.onclick = closeChatMenu;
   const cmc = $('cmCancel'); if(cmc) cmc.onclick = closeChatMenu;
@@ -3226,8 +3442,8 @@ function init(){
         S.uid = user.uid; S.email = user.email || ''; saveLocal();
         await loadUserProfile(); applyPendingSignup(); applyTheme(); applyBg(); applyBg();
         if(!hasProfile()){ showProfileView(); }
+        else if(pendingInvite){ await handlePendingInvite(); }
         else if(S.room){ enterMain(); }
-        else if(pendingInvite){ const ok = await joinRoom(pendingInvite); if(!ok) enterMain(); }
         else if(await restoreRoomByUid()){ enterMain(); }
         else enterMain();
       }else{ showView('auth'); }
@@ -3237,8 +3453,8 @@ function init(){
       S.uid = user.uid; S.email = user.email || ''; saveLocal();
       await loadUserProfile(); applyPendingSignup(); applyTheme();
       if(!hasProfile()){ showProfileView(); }
+      else if(pendingInvite){ await handlePendingInvite(); }
       else if(S.room){ if(!syncStarted) enterMain(); }
-      else if(pendingInvite){ joinRoom(pendingInvite); }
       else { const ok = await restoreRoomByUid(); if(ok){ enterMain(); } else enterMain(); }
     }
   });
