@@ -18,7 +18,8 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="style.css?v=1.7.5">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap">
+<link rel="stylesheet" href="style.css?v=1.7.6">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -108,7 +109,6 @@
     <!-- タイムライン -->
     <section class="page active" id="page-home">
       <div id="homeRooms"></div>
-      <div id="homeCompanion"></div>
       <div id="homeAnniversary"></div>
       <div id="homeDaily"></div>
       <div id="homeNotes"></div>
@@ -130,9 +130,13 @@
     <section class="page" id="page-cal">
       <div id="calRooms"></div>
       <div class="cal-head">
-        <button id="calPrev" class="round-btn small-btn" aria-label="前の月">‹</button>
+        <div class="cal-script">film</div>
+        <div class="cal-year" id="calYear">—</div>
         <h2 id="calTitle">—</h2>
-        <button id="calNext" class="round-btn small-btn" aria-label="次の月">›</button>
+        <div class="cal-pills">
+          <button id="calPrev" class="cal-pill" aria-label="前の月">‹ 前の月</button>
+          <button id="calNext" class="cal-pill" aria-label="次の月">次の月 ›</button>
+        </div>
       </div>
       <div class="cal-dow"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div>
       <div class="cal-grid" id="calGrid"></div>
@@ -355,7 +359,7 @@
           <button class="theme-btn" data-theme-value="coffee">☕ コーヒー🔒</button>
           <button class="theme-btn" data-theme-value="neon">🌃 ネオン🔒</button>
         </div>
-        <p class="muted">アプリの色合いを選べます。パステルはクリームとピンクのやわらかい見た目です。前から使っているテーマもそのまま選べます。</p>
+        <p class="muted">アプリの色合いを選べます。最初の見た目はクリームの紙のような画面です。ダークやライトなど、ほかのテーマも選べます。</p>
         <h4 class="coin-h">✒️ フォント</h4>
         <div id="fontBtns" class="dress-row"></div>
         <div id="fontSizeBox">
@@ -409,8 +413,9 @@
     <div id="noticeList"></div>
     <button id="noticeClose" class="link-btn">閉じる</button>
   </div></div>
-  <div id="questionModal" class="modal hidden"><div class="modal-card">
-    <h3>💌 今日の質問</h3>
+  <div id="questionModal" class="modal hidden"><div class="modal-card q-sheet">
+    <div class="q-hearts" aria-hidden="true">♥ ♥</div>
+    <h3>今日の質問</h3>
     <p id="qText" class="q-text"></p>
     <div id="qBody"></div>
     <button id="qClose" class="link-btn">閉じる</button>
@@ -535,6 +540,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=1.7.5"></script>
+<script src="app.js?v=1.7.6"></script>
 </body>
 </html>
