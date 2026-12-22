@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>film｜ふたりで書く日記×アルバムアプリ</title>
-<meta name="description" content="filmは、ふたりで一緒に書く日記×アルバムアプリ。写真と一緒に毎日の出来事を残して、タイムラインやカレンダーでふたりで振り返れます。">
+<title>film｜一緒に書く日記×アルバムアプリ</title>
+<meta name="description" content="filmは、一緒に書く日記×アルバムアプリ。写真と一緒に毎日の出来事を残して、タイムラインやカレンダーで振り返れます。">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="film">
-<meta property="og:title" content="film｜ふたりで書く日記×アルバムアプリ">
-<meta property="og:description" content="ふたりで一緒に書く日記×アルバム。写真と一緒に毎日の出来事を残して、ふたりで振り返れるアプリです。">
+<meta property="og:title" content="film｜一緒に書く日記×アルバムアプリ">
+<meta property="og:description" content="一緒に書く日記×アルバム。写真と一緒に毎日の出来事を残して、振り返れるアプリです。">
 <meta property="og:url" content="https://myfilm.us.ci/">
 <meta property="og:image" content="https://myfilm.us.ci/icon-512.png">
 <meta name="twitter:card" content="summary">
@@ -18,7 +18,7 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="style.css?v=1.7.3">
+<link rel="stylesheet" href="style.css?v=1.7.4">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -34,7 +34,7 @@
   <div class="auth-wrap">
     <div class="logo-film" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
     <h1 class="app-title">film</h1>
-    <p class="muted center">ふたりの日記×アルバム。<br>日々のことと写真を、ふたりで残そう。</p>
+    <p class="muted center">一緒に書く日記×アルバム。<br>日々のことと写真を、一緒に残そう。</p>
     <div style="display:flex;gap:8px;margin-bottom:12px">
       <button id="tabLogin" class="primary" style="flex:1">ログイン</button>
       <button id="tabSignup" class="secondary" style="flex:1">新規登録</button>
@@ -83,7 +83,7 @@
   </section>
   <section id="view-room" class="view hidden">
   <div class="auth-wrap">
-    <h1 class="app-title">🎞 ふたりの部屋</h1>
+    <h1 class="app-title">🎞 部屋</h1>
     <p class="muted center">部屋を作るか、相手のコードで参加してね。</p>
     <div class="card">
       <label class="fld"><span>あなたの名前</span><input id="myNameInput" type="text" maxlength="20" placeholder="名前を入力"></label>
@@ -175,7 +175,7 @@
       <div class="chat-head">
         <button id="chatBack" class="chat-back" aria-label="戻る">‹</button>
         <div class="chat-ava" id="chatPartnerAva">🎞</div>
-        <div class="chat-pname" id="chatPartnerName">パートナー</div>
+        <div class="chat-pname" id="chatPartnerName">相手</div>
       </div>
       <div class="chat-msgs" id="chatMsgs"></div>
       <div id="chatTyping" class="chat-typing hidden"><div class="chat-ava sm" id="chatTypingAva">🎞</div><div class="typing-bubble"><span></span><span></span><span></span></div></div>
@@ -305,9 +305,9 @@
           <p class="muted">現在の部屋：<b id="curRoomName">—</b>（コード：<b id="shareCode">—</b>）</p>
           <button id="copyInvite" class="secondary">招待リンクをコピー</button>
           <p id="shareMsg" class="muted"></p>
-          <label class="fld"><span>ふたりの記念日</span><input id="anniversaryInput" type="date"></label>
+          <label class="fld"><span id="anniversaryLabel">記念日</span><input id="anniversaryInput" type="date"></label>
           <button id="saveAnniversary" class="secondary">記念日を保存</button>
-          <p id="anniversaryMsg" class="muted">記念日を入れると、ホームに付き合った日数と次の記念日までの日数が出るよ。</p>
+          <p id="anniversaryMsg" class="muted">記念日を入れると、ホームに一緒に過ごした日数と次の記念日までの日数が出るよ。</p>
         </div>
         <div id="roomListBlock">
           <p class="muted" style="margin-top:12px">参加中の部屋</p>
@@ -532,6 +532,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=1.7.3"></script>
+<script src="app.js?v=1.7.4"></script>
 </body>
 </html>
