@@ -12,7 +12,7 @@ let toastTimer = null;
 function showToast(msg){ const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), 2600); }
 
 let auth = null, db = null;
-try{ if(firebase.apps.length === 0) firebase.initializeApp(firebaseConfig); auth = firebase.auth(); db = firebase.firestore(); }catch(e){ console.warn(e); }
+try{ if(firebase.apps.length === 0) firebase.initializeApp(firebaseConfig); auth = firebase.auth(); db = firebase.firestore(); }catch(e){ console.warn(e); showToast('Firebaseに接続できませんでした'); }
 
 let roomsData = []; // [{code, data}]
 let inquiriesData = [];
@@ -61,12 +61,12 @@ async function loadAll(){
         roomEntries[r.code] = es.docs.map(d => Object.assign({id: d.id}, d.data()));
       }catch(e){ roomEntries[r.code] = []; }
     }
-  }catch(e){ console.warn('rooms load failed', e); roomsData = []; }
+  }catch(e){ console.warn('rooms load failed', e); roomsData = []; showToast('部屋一覧を読み込めませんでした'); }
   try{
     const bs = await db.collection('config').doc('diaryBans').get();
     const bd = bs.exists ? (bs.data() || {}) : {};
     bans = {uids: Array.isArray(bd.uids) ? bd.uids : [], rooms: Array.isArray(bd.rooms) ? bd.rooms : [], uidUntil: (bd.uidUntil && typeof bd.uidUntil === 'object' && !Array.isArray(bd.uidUntil)) ? bd.uidUntil : {}};
-  }catch(e){ console.warn('bans load failed', e); }
+  }catch(e){ console.warn('bans load failed', e); showToast('BAN情報を読み込めませんでした'); }
   try{
     const ms = await db.collection('config').doc('diary').get();
     maint = ms.exists ? (ms.data() || {maintenance: false, message: ''}) : {maintenance: false, message: ''};
@@ -74,15 +74,15 @@ async function loadAll(){
     evCfg = {events: Array.isArray(md.events) ? md.events : [], hiddenEvents: Array.isArray(md.hiddenEvents) ? md.hiddenEvents : []};
     coinCfg = Object.assign({diary: 100, login: 50, welcome: 1000, comment: 10}, (md.coinSettings && typeof md.coinSettings === 'object') ? md.coinSettings : {});
     shopCfg = (Array.isArray(md.shopItems) && md.shopItems.length) ? md.shopItems : null;
-  }catch(e){ console.warn('maint load failed', e); }
+  }catch(e){ console.warn('maint load failed', e); showToast('メンテナンス設定を読み込めませんでした'); }
   try{
     const iq = await db.collection('inquiries').orderBy('ts', 'desc').limit(100).get();
     inquiriesData = iq.docs.map(d => Object.assign({id: d.id}, d.data()));
-  }catch(e){ console.warn('inquiries load failed', e); inquiriesData = []; }
+  }catch(e){ console.warn('inquiries load failed', e); inquiriesData = []; showToast('問い合わせを読み込めませんでした'); }
   try{
     const us = await db.collection('users').get();
     coinUsersData = us.docs.map(d => Object.assign({uid: d.id}, d.data())).filter(u => !u.wiped);
-  }catch(e){ console.warn('users load failed', e); coinUsersData = []; }
+  }catch(e){ console.warn('users load failed', e); coinUsersData = []; showToast('ユーザー一覧を読み込めませんでした'); }
   renderDash(); renderRooms(); renderUsers(); renderBans(); renderMaint(); renderEvents(); renderInquiries(); renderCoinAdmin();
 }
 document.querySelectorAll('[data-atheme]').forEach(b => b.onclick = () => {
@@ -582,7 +582,7 @@ $('noticeSend').onclick = async () => {
     const anns = Array.isArray(cfg.announcements) ? cfg.announcements : [];
     anns.push({text: body, ts: Date.now()});
     await cfgRef.set({announcements: anns.slice(-20)}, {merge: true});
-  }catch(e){ console.warn('announcement save failed', e); }
+  }catch(e){ console.warn('announcement save failed', e); $('noticeMsg').textContent = '通知は送りましたが、お知らせの保存に失敗しました'; showToast('お知らせの保存に失敗しました'); return; }
   $('noticeMsg').textContent = '送信しました（成功 ' + ok + '件 ／ 失敗 ' + ng + '件）';
   showToast('お知らせを送信しました');
 };
@@ -745,6 +745,11 @@ $('fileSave').onclick = async () => {
       }
       const vj2 = await ghGetFile('version.json');
       await ghPutFile('version.json', JSON.stringify({version: newVer}) + '\n', vj2.sha, '版を ' + newVer + ' に更新');
+      try{
+        const ih = await ghGetFile('index.html');
+        const newHtml = ih.content.replace(/\?v=[^"']+/g, '?v=' + newVer);
+        if(newHtml !== ih.content) await ghPutFile('index.html', newHtml, ih.sha, 'キャッシュ用の版を ' + newVer + ' に更新');
+      }catch(e){ /* index.html の更新に失敗しても版上げ自体は続ける */ }
       msgEl.textContent = '保存したよ（版は ' + newVer + ' になったよ）。アプリ側に行き渡るまで少し待ってね';
     }else{
       msgEl.textContent = '保存したよ';

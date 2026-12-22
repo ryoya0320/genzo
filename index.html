@@ -16,8 +16,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Kaisei+Decol:wght@500;700&family=Yusei+Magic&family=Shippori+Mincho:wght@500;700&family=Kosugi+Maru&family=M+PLUS+Rounded+1c:wght@500;700;800&family=Hachi+Maru+Pop&family=Mochiy+Pop+One&family=Yomogi&family=DotGothic16&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261219a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="style.css?v=1.7.1">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -43,6 +44,7 @@
       <label class="fld"><span>パスワード</span><input id="authPass" type="password" autocomplete="current-password" placeholder="6文字以上"></label>
       <button id="authLogin" class="primary">ログイン</button>
       <button id="authGoogle" class="secondary">Googleでログイン</button>
+      <button id="authForgot" class="linklike" type="button">パスワードを忘れた場合</button>
       <p id="authMsg" class="muted"></p>
     </div>
     <div class="card hidden" id="cardSignup">
@@ -517,6 +519,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20261219a"></script>
+<script src="app.js?v=1.7.1"></script>
 </body>
 </html>

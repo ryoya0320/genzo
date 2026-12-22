@@ -35,9 +35,10 @@
   .nav button{background:var(--surface2);color:var(--muted);border:1px solid var(--border);font-weight:400}
   .nav button.active{background:var(--accent);color:var(--accent-text);font-weight:700}
   body{padding-bottom:86px}
-  .bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;overflow-x:auto;background:var(--surface);border-top:1px solid var(--border);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
-  .bottomnav button{flex:1 0 auto;min-width:64px;background:none;border:none;color:var(--muted);font-size:11px;font-weight:400;padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:12px}
-  .bottomnav button .tab-ic{font-size:20px;line-height:1}
+  .bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;overflow-x:hidden;background:var(--surface);border-top:1px solid var(--border);padding:6px 2px calc(6px + env(safe-area-inset-bottom))}
+  .bottomnav button{flex:1 1 0;min-width:0;background:none;border:none;color:var(--muted);font-size:9px;font-weight:400;padding:4px 1px;display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:12px}
+  .bottomnav button span:last-child{display:block;max-width:100%;white-space:normal;line-height:1.1;font-size:8.5px;text-align:center}
+  .bottomnav button .tab-ic{font-size:18px;line-height:1}
   .bottomnav button.active{color:var(--accent);font-weight:700}
   .shop-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
   .shop-tabs button{background:var(--surface2);color:var(--muted);border:1px solid var(--border);font-weight:400}
@@ -56,7 +57,7 @@
 </head>
 <body>
 <h1>🎞 film 管理画面</h1>
-<p class="muted">管理者（r3815027@gmail.com）専用です。</p>
+<p class="muted">管理者専用です。</p>
 <div class="row" style="margin:6px 0 2px"><span class="muted">テーマ：</span>
   <button class="secondary small" data-atheme="pink">🌸 ピンク</button>
   <button class="secondary small" data-atheme="light">☀️ ライト</button>
@@ -216,6 +217,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="admin.js?v=20261215a"></script>
+<script src="admin.js?v=1.7.1"></script>
 </body>
 </html>
