@@ -1123,7 +1123,6 @@ html[data-theme="pastel"] .chat-bar{
   background-position:0 0, 3px 4px;
 }
 html[data-theme="pastel"] .topbar-title,
-html[data-theme="pastel"] .cal-script,
 html[data-theme="pastel"] .splash-logo,
 html[data-theme="pastel"] .app-title{
   font-family:'Pacifico', cursive;
@@ -1194,8 +1193,7 @@ html[data-theme="blue"] .cal-cell.sel{background:var(--text);color:var(--surface
 .q-daily-card .q-text{margin:8px 0}
 
 .cal-head{display:block;text-align:center;margin:8px 0 10px}
-.cal-script{font-family:'Pacifico', cursive;font-size:28px;line-height:1.1}
-.cal-year{font-size:12px;color:var(--muted);margin-top:2px}
+.cal-year{font-size:12px;color:var(--muted);margin-top:4px}
 .cal-head h2{font-size:22px;margin:2px 0 10px}
 .cal-pills{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
 .cal-pill{background:var(--surface);color:var(--text);border-radius:999px !important;padding:8px 14px;font-size:13px;font-weight:700;box-shadow:0 3px 10px rgba(90,60,40,.06);width:auto;margin:0}
