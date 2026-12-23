@@ -1,6 +1,6 @@
 'use strict';
 /* film — 一緒に書く日記×アルバムアプリ */
-const APP_VERSION = '1.7.8';
+const APP_VERSION = '1.7.9';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -34,7 +34,7 @@ function notifySyncProblem(msg){
 
 /* ---------- 状態 ---------- */
 const LS_KEY = 'genzo_state_v1';
-let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'pastel', themeChosen:false, bgImage:'', room:'', friendCode:'', coins:null, coinLog:[], items:[], frame:'', equipped:{frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}, lastBonus:'', coinGifts:{}, gifts:{}, dailyQ:null, qState:null, qPacks:{}, walletLog:[], loginBonus:null, entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}, anniversary:'', roomType:'', homeNotes:{}, qNudge:null};
+let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'pastel', themeChosen:false, bgImage:'', room:'', friendCode:'', coins:null, coinLog:[], items:[], frame:'', equipped:{frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}, lastBonus:'', coinGifts:{}, gifts:{}, dailyQ:null, qState:null, qPacks:{}, walletLog:[], loginBonus:null, entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}, anniversary:'', roomType:'', homeNotes:{}, qNudge:null, roomPlay:null, roomName:''};
 let localPreview = false;
 function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
 function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', avatar:j.avatar||'', birth:j.birth||'', theme:j.theme||'pastel', themeChosen:!!j.themeChosen, bgImage:j.bgImage||'', room:j.room||'', friendCode:j.friendCode||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}, reminders:j.reminders||{}, typing:j.typing||{}}; S = Object.assign(S, keep); maybeAdoptSumoneTheme(); } }catch(e){} }
@@ -236,7 +236,7 @@ async function fetchMyRooms(){
   if(localPreview) return myRooms;
   try{
     const q = await db.collection('diaryrooms').where('members.' + S.uid + '.lastSeen', '>', 0).get();
-    myRooms = q.docs.filter(d => !(d.data() || {}).deletedAt).map(d => { const data = d.data() || {}; return {code: d.id, owner: data.owner || '', members: data.members || {}, createdAt: data.createdAt || 0, updatedAt: data.updatedAt || 0, lastMsg: data.lastMsg || null, lastRead: data.lastRead || {}, type: data.type || '', roomType: data.roomType || '', dailyQ: data.dailyQ || null}; });
+    myRooms = q.docs.filter(d => !(d.data() || {}).deletedAt).map(d => { const data = d.data() || {}; return {code: d.id, owner: data.owner || '', members: data.members || {}, createdAt: data.createdAt || 0, updatedAt: data.updatedAt || 0, lastMsg: data.lastMsg || null, lastRead: data.lastRead || {}, type: data.type || '', roomType: data.roomType || '', roomName: data.roomName || '', dailyQ: data.dailyQ || null}; });
     myRooms.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     const cur = myRooms.find(r => r.code === S.room);
     if(cur && cur.roomType) S.roomType = cur.roomType;
@@ -244,7 +244,8 @@ async function fetchMyRooms(){
   return myRooms;
 }
 function roomDisplayName(r){
-  const names = Object.values(r.members || {}).map(m => (m && m.name) || '').filter(Boolean);
+  if(r && r.roomName) return r.roomName;
+  const names = Object.values((r && r.members) || {}).map(m => (m && m.name) || '').filter(Boolean);
   return names.length ? names.join(' & ') : '（メンバーなし）';
 }
 function nextMainRoom(excludeCode){
@@ -252,7 +253,8 @@ function nextMainRoom(excludeCode){
 }
 function activateRoom(code){
   stopSync();
-  S.room = code; S.entries = []; S.members = {}; S.pushSubs = {}; S.lastRead = {}; S.typing = {}; S.reminders = {}; S.dailyQ = null; S.qState = null; S.qPacks = {}; S.walletLog = []; S.coinGifts = {}; S.gifts = {}; S.anniversary = ''; S.roomType = ''; S.homeNotes = {}; S.qNudge = null; chatMessages = [];
+  S.room = code; S.entries = []; S.members = {}; S.pushSubs = {}; S.lastRead = {}; S.typing = {}; S.reminders = {}; S.dailyQ = null; S.qState = null; S.qPacks = {}; S.walletLog = []; S.coinGifts = {}; S.gifts = {}; S.anniversary = ''; S.roomType = ''; S.homeNotes = {}; S.qNudge = null; S.roomPlay = null; S.roomName = ''; chatMessages = [];
+  if(localPreview) applyPreviewRoom(code);
   skipKickCheckUntil = Date.now() + 20000;
   saveLocal();
   enterMain();
@@ -1594,7 +1596,12 @@ function roomTypeLabel(t){ const r = ROOM_TYPES[t]; return r ? r.icon + ' ' + r.
 let roomTypePickCb = null;
 function showRoomTypePick(cb){
   roomTypePickCb = cb;
+  const nameInput = $('roomNameInput'); if(nameInput) nameInput.value = '';
   $('roomTypePick').classList.remove('hidden');
+}
+function pickedRoomName(){
+  const nameInput = $('roomNameInput');
+  return ((nameInput && nameInput.value) || '').trim().slice(0, 16);
 }
 async function setRoomType(code, type){
   try{
@@ -1605,12 +1612,25 @@ async function setRoomType(code, type){
   }catch(e){ showToast('変更できませんでした'); }
 }
 async function createRoomFromSettings(roomType){
+  const roomName = pickedRoomName();
+  if(localPreview){
+    const code = 'p' + String(Date.now()).slice(-5);
+    const now = Date.now();
+    const members = {}; members[S.uid] = {name: myName(), lastSeen: now};
+    myRooms.push({code: code, owner: S.uid, members: members, createdAt: now, updatedAt: now, lastMsg: null, lastRead: {}, type: '', roomType: roomType || '', roomName: roomName, dailyQ: null});
+    previewRoomStore[code] = {roomType: roomType || '', roomName: roomName, members: members, entries: [], roomPlay: emptyRoomPlay()};
+    activateRoom(code);
+    showToast('部屋を作ったよ');
+    return;
+  }
   for(let tries = 0; tries < 5; tries++){
     const code = genCode();
     const ref = db.collection('diaryrooms').doc(code);
     const snap = await ref.get();
     if(snap.exists) continue;
-    await ref.set({createdAt: Date.now(), updatedAt: Date.now(), owner: S.uid, roomType: roomType || '', members:{}, pushSubs:{}, lastRead:{}});
+    const payload = {createdAt: Date.now(), updatedAt: Date.now(), owner: S.uid, roomType: roomType || '', members:{}, pushSubs:{}, lastRead:{}};
+    if(roomName) payload.roomName = roomName;
+    await ref.set(payload);
     await fetchMyRooms();
     activateRoom(code);
     showToast('部屋を作ったよ：' + code.toUpperCase());
@@ -1648,15 +1668,18 @@ function genCode(){
   for(let i = 0; i < 6; i++) c += chars[Math.floor(Math.random() * chars.length)];
   return c;
 }
-async function createRoom(){
-  const name = $('myNameInput').value.trim(); if(name) S.name = name;
+async function createRoom(roomType){
+  const name = $('myNameInput') ? $('myNameInput').value.trim() : ''; if(name) S.name = name;
+  const roomName = pickedRoomName();
   for(let tries = 0; tries < 5; tries++){
     const code = genCode();
     const ref = db.collection('diaryrooms').doc(code);
     const snap = await ref.get();
     if(snap.exists) continue;
-    await ref.set({createdAt: Date.now(), updatedAt: Date.now(), members:{}, pushSubs:{}, lastRead:{}});
-    S.room = code; skipKickCheckUntil = Date.now() + 20000; saveLocal(); enterMain(); return;
+    const payload = {createdAt: Date.now(), updatedAt: Date.now(), owner: S.uid, roomType: roomType || '', members:{}, pushSubs:{}, lastRead:{}};
+    if(roomName) payload.roomName = roomName;
+    await ref.set(payload);
+    S.room = code; S.roomType = roomType || ''; skipKickCheckUntil = Date.now() + 20000; saveLocal(); enterMain(); return;
   }
   $('roomMsg').textContent = 'コードを作れなかった。もう一度試してね';
 }
@@ -1818,6 +1841,8 @@ function applyRemoteRoom(d){
   if('qPacks' in d){ S.qPacks = (d.qPacks && typeof d.qPacks === 'object') ? d.qPacks : {}; try{ renderQuestionsPage(); }catch(e){} }
   if('anniversary' in d){ S.anniversary = (typeof d.anniversary === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.anniversary)) ? d.anniversary : ''; }
   if('roomType' in d){ S.roomType = d.roomType || ''; }
+  if('roomName' in d){ S.roomName = d.roomName || ''; }
+  if('roomPlay' in d){ S.roomPlay = (d.roomPlay && typeof d.roomPlay === 'object') ? d.roomPlay : emptyRoomPlay(); }
   if('homeNotes' in d){ S.homeNotes = (d.homeNotes && typeof d.homeNotes === 'object') ? d.homeNotes : {}; }
   if('qNudge' in d){ S.qNudge = (d.qNudge && typeof d.qNudge === 'object') ? d.qNudge : null; }
   try{ ensureQuestion(); renderHomeDaily(); renderHomeNotes(); renderHomeAnniversary(); applyRoomWording(); renderQuestionsPage(); }catch(e){}
@@ -2134,6 +2159,18 @@ function compressPhotoData(img, stampDate){
   return {full, thumb};
 }
 async function uploadPhoto(file, stampDate){
+  if(localPreview){
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('photo-read'));
+      reader.readAsDataURL(file);
+    });
+    const mediaId = 'preview-' + uid2();
+    mediaMetaCache[mediaId] = {thumb: dataUrl};
+    mediaFullCache[mediaId] = dataUrl;
+    return mediaId;
+  }
   if(file && file.size > MAX_PHOTO_FILE_BYTES) throw new Error('photo-too-large');
   const {img, url} = await loadImageFromFile(file);
   const packed = compressPhotoData(img, stampDate);
@@ -3480,7 +3517,7 @@ function init(){
   document.querySelectorAll('[data-draw-color]').forEach(b => b.onclick = () => { drawColor = b.dataset.drawColor; drawEraser = false; const e2 = $('drawEraser'); if(e2) e2.classList.remove('sel'); document.querySelectorAll('[data-draw-color]').forEach(x => x.classList.toggle('sel', x === b)); });
   document.querySelectorAll('[data-draw-size]').forEach(b => b.onclick = () => { drawSize = Number(b.dataset.drawSize); document.querySelectorAll('[data-draw-size]').forEach(x => x.classList.toggle('sel', x === b)); });
   $('authGoogle').onclick = doGoogle;
-  $('roomCreate').onclick = () => createRoom().catch(e => { $('roomMsg').textContent = '作れませんでした（' + ((e && e.code) || 'error') + '）'; });
+  $('roomCreate').onclick = () => showRoomTypePick(t => createRoom(t).catch(e => { $('roomMsg').textContent = '作れませんでした（' + ((e && e.code) || 'error') + '）'; }));
   $('roomJoin').onclick = () => joinRoom($('roomCodeInput').value);
   $('logoutBtn1').onclick = doLogout;
   $('logoutBtn2').onclick = doLogout;
@@ -3492,7 +3529,8 @@ function init(){
   const fTw = $('filterTag'); if(fTw) fTw.onclick = () => { tlTag = ''; renderTimeline(); };
   const fCw = $('filterClear'); if(fCw) fCw.onclick = () => { tlQuery = ''; tlTag = ''; tlFavOnly = false; if(si) si.value = ''; renderTimeline(); };
   document.querySelectorAll('.bottomnav button[data-page]').forEach(b => b.onclick = () => switchPage(b.dataset.page));
-  $('addTalkBtn').onclick = () => $('roomAdd').classList.remove('hidden');
+  $('addTalkBtn').onclick = () => openRoomSheet();
+  const roomSwitchBtn = $('roomSwitchBtn'); if(roomSwitchBtn) roomSwitchBtn.onclick = () => openRoomSheet();
   const closeRoomTypePick = () => { $('roomTypePick').classList.add('hidden'); roomTypePickCb = null; };
   $('rtCancel').onclick = closeRoomTypePick;
   $('rtBackdrop').onclick = closeRoomTypePick;
@@ -3501,6 +3539,7 @@ function init(){
     closeRoomTypePick();
     if(cb) cb(b.dataset.roomType);
   });
+  try{ wireRoomPlayUi(); }catch(e){}
   const closeRoomAdd = () => $('roomAdd').classList.add('hidden');
   $('raCancel').onclick = closeRoomAdd;
   $('raBackdrop').onclick = closeRoomAdd;
@@ -3889,6 +3928,279 @@ function init(){
     }
   });
 }
+const PHOTO_PROMPTS = ['今日の空', '好きな食べ物', 'いま見えているもの', '今日のくつ', '机の上', '好きな色のもの', '今日飲んだもの', '窓の外'];
+let previewRoomStore = {};
+let playPhotoTarget = null;
+function emptyRoomPlay(){
+  return {relay: {pages: []}, capsules: {}, wishes: {}, prompts: {}};
+}
+function roomPlayState(){
+  if(!S.roomPlay || typeof S.roomPlay !== 'object') S.roomPlay = emptyRoomPlay();
+  if(!S.roomPlay.relay) S.roomPlay.relay = {pages: []};
+  if(!Array.isArray(S.roomPlay.relay.pages)) S.roomPlay.relay.pages = [];
+  if(!S.roomPlay.capsules) S.roomPlay.capsules = {};
+  if(!S.roomPlay.wishes) S.roomPlay.wishes = {};
+  if(!S.roomPlay.prompts) S.roomPlay.prompts = {};
+  return S.roomPlay;
+}
+function memberOrder(){
+  return Object.keys(S.members || {}).sort();
+}
+function relayTurnUid(){
+  const ids = memberOrder();
+  if(!ids.length) return S.uid;
+  const pages = roomPlayState().relay.pages;
+  return ids[pages.length % ids.length];
+}
+function todayPrompt(){
+  const key = todayKey();
+  let n = 0;
+  for(let i = 0; i < key.length; i++) n += key.charCodeAt(i);
+  return PHOTO_PROMPTS[n % PHOTO_PROMPTS.length];
+}
+async function saveRoomPlay(){
+  const play = roomPlayState();
+  if(localPreview){
+    if(previewRoomStore[S.room]) previewRoomStore[S.room].roomPlay = play;
+    return;
+  }
+  if(!db || !S.room) return;
+  try{ await roomRef().set({roomPlay: play, updatedAt: Date.now()}, {merge: true}); }
+  catch(e){ showToast('保存できなかったよ'); }
+}
+function applyPreviewRoom(code){
+  const pack = previewRoomStore[code];
+  if(!pack) return;
+  S.roomType = pack.roomType || '';
+  S.roomName = pack.roomName || '';
+  S.members = pack.members || {};
+  S.entries = (pack.entries || []).slice();
+  S.roomPlay = pack.roomPlay || emptyRoomPlay();
+  S.qState = pack.qState || null;
+}
+function openRoomSheet(){
+  renderRoomSheet();
+  $('roomSheet').classList.remove('hidden');
+}
+function closeRoomSheet(){ $('roomSheet').classList.add('hidden'); }
+function renderRoomSheet(){
+  const list = $('roomSheetList'); if(!list) return;
+  const rooms = diaryRooms();
+  list.innerHTML = rooms.length ? rooms.map(r => {
+    const cur = r.code === S.room;
+    return '<button class="cm-item room-sheet-item' + (cur ? ' cur' : '') + '" data-switch-room="' + esc(r.code) + '"><b>' + esc(roomDisplayName(r)) + '</b><span>' + esc(r.roomType ? roomTypeLabel(r.roomType) : '部屋') + (cur ? ' ・ いまここ' : '') + '</span></button>';
+  }).join('') : '<p class="muted center">まだ部屋がないよ</p>';
+  list.querySelectorAll('[data-switch-room]').forEach(b => b.onclick = () => {
+    closeRoomSheet();
+    if(b.dataset.switchRoom !== S.room) switchRoom(b.dataset.switchRoom);
+  });
+}
+function openPlay(kind){
+  closeRoomSheet();
+  const titles = {relay: '交換日記', capsule: 'タイムカプセル', wish: 'やりたいこと', prompt: 'お題写真', book: '思い出フォトブック'};
+  $('playTitle').textContent = titles[kind] || 'この部屋';
+  $('playOverlay').dataset.kind = kind;
+  $('playOverlay').classList.remove('hidden');
+  renderPlay();
+}
+function closePlay(){ $('playOverlay').classList.add('hidden'); }
+function renderPlay(){
+  const kind = $('playOverlay').dataset.kind;
+  const body = $('playBody'); if(!body) return;
+  if(kind === 'relay') renderRelay(body);
+  else if(kind === 'capsule') renderCapsules(body);
+  else if(kind === 'wish') renderWishes(body);
+  else if(kind === 'prompt') renderPrompt(body);
+  else if(kind === 'book') renderBook(body);
+}
+function renderRelay(body){
+  const pages = roomPlayState().relay.pages;
+  const turn = relayTurnUid();
+  const mine = turn === S.uid;
+  body.innerHTML = '<p class="play-lead">つぎは ' + esc(memberLabel(turn)) + '</p>' +
+    (pages.length ? pages.map(p => '<article class="play-card"><b>' + esc(p.name || 'メンバー') + '</b><p>' + esc(p.text || '') + '</p></article>').join('') : '<p class="muted">まだページがないよ</p>') +
+    (mine ? '<textarea id="relayInput" rows="3" maxlength="200" placeholder="つぎのページ"></textarea><button class="primary" id="relaySave">書く</button>' : '<p class="muted">順番がくるまで待ってね</p>');
+  const save = $('relaySave');
+  if(save) save.onclick = async () => {
+    const text = (($('relayInput') && $('relayInput').value) || '').trim();
+    if(!text){ showToast('書いてね'); return; }
+    if(relayTurnUid() !== S.uid){ showToast('まだ順番じゃないよ'); return; }
+    roomPlayState().relay.pages.push({uid: S.uid, name: myName(), text: text, ts: Date.now()});
+    await saveRoomPlay();
+    renderRelay(body);
+  };
+}
+function renderCapsules(body){
+  const items = Object.keys(roomPlayState().capsules).map(id => Object.assign({id: id}, roomPlayState().capsules[id])).sort((a, b) => String(a.openOn || '').localeCompare(String(b.openOn || '')));
+  const today = todayKey();
+  body.innerHTML = '<label class="fld"><span>開ける日</span><input id="capDate" type="date"></label>' +
+    '<textarea id="capText" rows="3" maxlength="200" placeholder="手紙"></textarea>' +
+    '<button class="secondary" id="capPhoto">写真を入れる</button>' +
+    '<button class="primary" id="capSave">しまう</button>' +
+    '<div id="capList">' + (items.length ? items.map(c => {
+      const ready = (c.openOn || '') <= today;
+      return '<button class="play-card play-row" data-cap="' + esc(c.id) + '"><b>' + esc(c.openOn || '') + '</b><span>' + (ready ? 'ひらく' : 'まだ') + '</span></button>';
+    }).join('') : '<p class="muted">まだないよ</p>') + '</div>';
+  let pendingPhoto = '';
+  $('capPhoto').onclick = () => { playPhotoTarget = pid => { pendingPhoto = pid; showToast('写真を入れたよ'); }; $('playPhotoFile').click(); };
+  $('capSave').onclick = async () => {
+    const openOn = ($('capDate').value || '').trim();
+    const text = ($('capText').value || '').trim();
+    if(!openOn){ showToast('開ける日を選んでね'); return; }
+    if(!text && !pendingPhoto){ showToast('手紙か写真を入れてね'); return; }
+    const id = uid2();
+    roomPlayState().capsules[id] = {from: S.uid, name: myName(), text: text, photo: pendingPhoto, openOn: openOn, createdAt: Date.now()};
+    await saveRoomPlay();
+    renderCapsules(body);
+  };
+  body.querySelectorAll('[data-cap]').forEach(b => b.onclick = () => openCapsule(b.dataset.cap, body));
+}
+async function openCapsule(id, body){
+  const c = roomPlayState().capsules[id]; if(!c) return;
+  if((c.openOn || '') > todayKey()){ showToast('まだ開けないよ'); return; }
+  let photo = '';
+  if(c.photo){
+    const meta = await getMediaMeta(c.photo);
+    if(meta && meta.thumb) photo = '<img class="play-photo" src="' + meta.thumb + '" alt="">';
+  }
+  body.innerHTML = '<button class="secondary" id="capBack">もどる</button><article class="play-card"><b>' + esc(c.name || '') + '</b><p>' + esc(c.text || '') + '</p>' + photo + '</article>';
+  $('capBack').onclick = () => renderCapsules(body);
+}
+function renderWishes(body){
+  const items = Object.keys(roomPlayState().wishes).map(id => Object.assign({id: id}, roomPlayState().wishes[id]));
+  body.innerHTML = '<div class="play-add"><input id="wishInput" maxlength="40" placeholder="いきたい場所、したいこと"><button class="secondary" id="wishAdd">追加</button></div>' +
+    (items.length ? items.map(w => '<div class="play-card"><b>' + esc(w.text || '') + '</b><p class="muted">' + esc(w.done ? 'できた' : (w.name || '')) + '</p>' +
+      (w.done ? '' : '<button class="secondary" data-wish-done="' + esc(w.id) + '">写真でできた</button>') + '</div>').join('') : '<p class="muted">まだないよ</p>');
+  $('wishAdd').onclick = async () => {
+    const text = ($('wishInput').value || '').trim();
+    if(!text){ showToast('書いてね'); return; }
+    roomPlayState().wishes[uid2()] = {text: text, by: S.uid, name: myName(), done: false, ts: Date.now()};
+    await saveRoomPlay();
+    renderWishes(body);
+  };
+  body.querySelectorAll('[data-wish-done]').forEach(b => b.onclick = () => {
+    playPhotoTarget = async pid => {
+      const w = roomPlayState().wishes[b.dataset.wishDone];
+      if(!w || w.done) return;
+      w.done = true; w.photo = pid; w.doneBy = S.uid; w.doneAt = Date.now();
+      if(!w.rewarded){ w.rewarded = true; addCoins(20, 'やりたいことを達成', true); }
+      await saveRoomPlay();
+      renderWishes(body);
+    };
+    $('playPhotoFile').click();
+  });
+}
+async function renderPrompt(body){
+  const day = todayKey();
+  const slot = roomPlayState().prompts[day] || {prompt: todayPrompt(), photos: {}};
+  const photos = slot.photos || {};
+  const ids = memberOrder();
+  const cells = [];
+  for(const uid of ids){
+    const p = photos[uid];
+    let img = '<i>まだ</i>';
+    if(p && p.pid){
+      const meta = await getMediaMeta(p.pid);
+      if(meta && meta.thumb) img = '<img src="' + esc(meta.thumb) + '" alt="">';
+    }
+    cells.push('<div class="prompt-cell"><span>' + esc(memberLabel(uid)) + '</span>' + img + '</div>');
+  }
+  body.innerHTML = '<p class="play-lead">' + esc(slot.prompt || todayPrompt()) + '</p>' +
+    '<div class="prompt-grid">' + cells.join('') + '</div>' +
+    '<button class="primary" id="promptAdd">' + (photos[S.uid] ? '写真をかえる' : '写真を出す') + '</button>';
+  $('promptAdd').onclick = () => {
+    playPhotoTarget = async pid => {
+      const play = roomPlayState();
+      if(!play.prompts[day]) play.prompts[day] = {prompt: todayPrompt(), photos: {}};
+      play.prompts[day].photos[S.uid] = {pid: pid, name: myName()};
+      await saveRoomPlay();
+      renderPrompt(body);
+    };
+    $('playPhotoFile').click();
+  };
+}
+function renderBook(body){
+  const dates = S.entries.map(e => e.date).filter(Boolean).sort();
+  const from = dates[0] || todayKey();
+  const to = dates[dates.length - 1] || todayKey();
+  body.innerHTML = '<label class="fld"><span>はじめ</span><input id="bookFrom" type="date" value="' + esc(from) + '"></label>' +
+    '<label class="fld"><span>おわり</span><input id="bookTo" type="date" value="' + esc(to) + '"></label>' +
+    '<button class="primary" id="bookMake">画像にする</button>' +
+    '<div id="bookOut"></div>';
+  $('bookMake').onclick = () => makePhotoBook();
+}
+async function makePhotoBook(){
+  const from = $('bookFrom').value || '';
+  const to = $('bookTo').value || '';
+  const list = S.entries.filter(e => (!from || (e.date || '') >= from) && (!to || (e.date || '') <= to)).slice().reverse();
+  if(!list.length){ showToast('この期間の日記がないよ'); return; }
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080; canvas.height = 1600;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#f4efe6'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#3b2a24'; ctx.font = '700 48px sans-serif';
+  ctx.fillText('film', 64, 90);
+  ctx.font = '28px sans-serif';
+  ctx.fillText((from || '') + ' 〜 ' + (to || ''), 64, 140);
+  let y = 180;
+  for(const e of list.slice(0, 8)){
+    if(y > 1480) break;
+    ctx.font = '700 30px sans-serif';
+    ctx.fillText(((e.date || '') + '  ' + (e.title || '')).slice(0, 28), 64, y);
+    y += 40;
+    ctx.font = '26px sans-serif';
+    const line = String(e.body || '').replace(/\s+/g, ' ').slice(0, 36);
+    if(line){ ctx.fillText(line, 64, y); y += 36; }
+    const pid = (e.photos || [])[0];
+    if(pid){
+      const meta = await getMediaMeta(pid);
+      if(meta && meta.thumb){
+        const img = await loadBookImage(meta.thumb);
+        if(img){ ctx.drawImage(img, 64, y, 220, 220); y += 236; }
+      }
+    }
+    y += 16;
+  }
+  const url = canvas.toDataURL('image/png');
+  const out = $('bookOut');
+  if(out) out.innerHTML = '<img class="play-photo" src="' + url + '" alt="フォトブック"><a class="primary play-download" download="film-photobook.png" href="' + url + '">保存する</a>';
+}
+function loadBookImage(src){
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+function wireRoomPlayUi(){
+  const sheetClose = () => closeRoomSheet();
+  const backdrop = $('roomSheetBackdrop'); if(backdrop) backdrop.onclick = sheetClose;
+  const closeBtn = $('roomSheetClose'); if(closeBtn) closeBtn.onclick = sheetClose;
+  const createBtn = $('roomSheetCreate'); if(createBtn) createBtn.onclick = () => { closeRoomSheet(); showRoomTypePick(t => createRoomFromSettings(t).catch(() => showToast('作れませんでした'))); };
+  const joinBtn = $('roomSheetJoin'); if(joinBtn) joinBtn.onclick = async () => {
+    closeRoomSheet();
+    const code = prompt('部屋コードを入れてね');
+    if(!code) return;
+    if(localPreview){ showToast('プレビューでは参加できないよ'); return; }
+    const ok = await joinRoom(code);
+    if(ok) switchPage('home');
+  };
+  document.querySelectorAll('[data-play]').forEach(b => b.onclick = () => openPlay(b.dataset.play));
+  const back = $('playBack'); if(back) back.onclick = closePlay;
+  const file = $('playPhotoFile');
+  if(file) file.onchange = async () => {
+    const f = file.files && file.files[0];
+    file.value = '';
+    if(!f || !playPhotoTarget) return;
+    try{
+      const pid = await uploadPhoto(f);
+      const cb = playPhotoTarget; playPhotoTarget = null;
+      await cb(pid);
+    }catch(e){ showToast('写真を入れられなかったよ'); }
+  };
+}
+
 function localPreviewType(){
   try{
     const h = location.hostname;
@@ -3936,7 +4248,19 @@ function startLocalPreview(type){
     members['preview-a'] = {name: type === 'lover' ? 'はな' : 'たろう', lastSeen: now - 1000};
   }
   S.members = members;
-  myRooms = [{code: 'preview', owner: S.uid, members: members, createdAt: now, updatedAt: now, lastMsg: null, lastRead: {}, type: '', roomType: type, dailyQ: null}];
+  const play = emptyRoomPlay();
+  play.relay.pages = [{uid: 'preview-a', name: type === 'lover' ? 'はな' : 'たろう', text: 'きょうは公園をさんぽしたよ。', ts: now - 3600000}];
+  play.wishes = {w1: {text: '海を見にいく', by: 'preview-me', name: 'みお', done: false, ts: now}};
+  play.capsules = {c1: {from: 'preview-me', name: 'みお', text: 'あけたら思い出してね', photo: '', openOn: '2027-01-01', createdAt: now}};
+  S.roomPlay = play;
+  previewRoomStore = {
+    preview: {roomType: type, roomName: '', members: members, entries: S.entries.slice(), roomPlay: play, qState: S.qState},
+    preview2: {roomType: 'family', roomName: 'かぞく', members: {'preview-me': {name: 'みお', lastSeen: now}, 'preview-f': {name: 'ママ', lastSeen: now}}, entries: [{id: 'preview-f1', date: todayKey(), title: 'ごはん', body: 'みんなで食べた。', mood: '😊', tags: [], photos: [], by: 'preview-f', authorName: 'ママ', createdAt: now}], roomPlay: emptyRoomPlay()}
+  };
+  myRooms = [
+    {code: 'preview', owner: S.uid, members: members, createdAt: now, updatedAt: now, lastMsg: null, lastRead: {}, type: '', roomType: type, roomName: '', dailyQ: null},
+    {code: 'preview2', owner: S.uid, members: previewRoomStore.preview2.members, createdAt: now - 1000, updatedAt: now - 1000, lastMsg: null, lastRead: {}, type: '', roomType: 'family', roomName: 'かぞく', dailyQ: null}
+  ];
   applyTheme();
   showView('main');
   renderAll();
