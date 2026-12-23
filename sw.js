@@ -1,6 +1,6 @@
 // film — Web Push + app shell cache
 const APP_URL = 'https://myfilm.us.ci/';
-const CACHE_NAME = 'film-shell-1.8.0';
+const CACHE_NAME = 'film-shell-1.8.1';
 const SHELL = [
   './',
   './index.html',

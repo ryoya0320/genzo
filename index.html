@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap">
-<link rel="stylesheet" href="style.css?v=1.8.0">
+<link rel="stylesheet" href="style.css?v=1.8.1">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -328,9 +328,11 @@
           <p class="muted">現在の部屋：<b id="curRoomName">—</b>（コード：<b id="shareCode">—</b>）</p>
           <button id="copyInvite" class="secondary">招待リンクをコピー</button>
           <p id="shareMsg" class="muted"></p>
-          <label class="fld"><span id="anniversaryLabel">記念日</span><input id="anniversaryInput" type="date"></label>
-          <button id="saveAnniversary" class="secondary">記念日を保存</button>
-          <p id="anniversaryMsg" class="muted">記念日を入れると、ホームに一緒に過ごした日数と次の記念日までの日数が出るよ。</p>
+          <div id="anniversaryBlock">
+            <label class="fld"><span id="anniversaryLabel">記念日</span><input id="anniversaryInput" type="date"></label>
+            <button id="saveAnniversary" class="secondary">記念日を保存</button>
+            <p id="anniversaryMsg" class="muted">記念日を入れると、ホームに一緒に過ごした日数と次の記念日までの日数が出るよ。</p>
+          </div>
         </div>
         <div id="roomListBlock">
           <p class="muted" style="margin-top:12px">参加中の部屋</p>
@@ -582,6 +584,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=1.8.0"></script>
+<script src="app.js?v=1.8.1"></script>
 </body>
 </html>

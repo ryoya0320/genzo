@@ -1,6 +1,6 @@
 'use strict';
 /* film — 一緒に書く日記×アルバムアプリ */
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.8.1';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -57,6 +57,7 @@ function currentRoomType(){
   return (r && r.roomType) || '';
 }
 function isLoverRoom(){ return currentRoomType() === 'lover'; }
+function roomHasAnniversary(){ return currentRoomType() !== 'friend'; }
 function isGroup(){ return otherUids().length >= 2; }
 function roomUsesGroupWording(){ return currentRoomType() === 'group' || isGroup(); }
 function weWord(){ return roomUsesGroupWording() ? 'みんな' : 'ふたり'; }
@@ -85,6 +86,7 @@ function anniversaryCopy(){
   };
 }
 function applyRoomWording(){
+  const block = $('anniversaryBlock'); if(block) block.classList.toggle('hidden', !roomHasAnniversary());
   const copy = anniversaryCopy();
   const lab = $('anniversaryLabel'); if(lab) lab.textContent = copy.label;
   const msg = $('anniversaryMsg');
@@ -2737,7 +2739,7 @@ function renderCalendar(){
     const has = byDate.has(ds);
     const bd = birthdaysOn(ds);
     const evs = eventsOn(ds);
-    const anni = !!(S.anniversary && S.anniversary.slice(5) === ds.slice(5));
+    const anni = !!(roomHasAnniversary() && S.anniversary && S.anniversary.slice(5) === ds.slice(5));
     const hasMemo = memosOn(ds).length > 0;
     const dayEntries = byDate.get(ds) || [];
     const photoEntry = dayEntries.find(e => (e.photos || []).length || e.previewThumb);
@@ -2860,7 +2862,7 @@ function renderCalDayList(){
   if(!calSelected){ box.innerHTML = '<p class="muted center">日付をタップすると、その日の日記とメモが出るよ</p>'; return; }
   const list = S.entries.filter(e => e.date === calSelected);
   const bdHtml = birthdaysOn(calSelected).map(b => '<div class="card bday-card">🎂 ' + esc(b.name) + ' の誕生日</div>').join('') +
-    ((S.anniversary && calSelected && S.anniversary.slice(5) === calSelected.slice(5)) ? '<div class="card bday-card">' + anniversaryCopy().calLabel + '</div>' : '') +
+    ((roomHasAnniversary() && S.anniversary && calSelected && S.anniversary.slice(5) === calSelected.slice(5)) ? '<div class="card bday-card">' + anniversaryCopy().calLabel + '</div>' : '') +
     eventsOn(calSelected).map(ev => '<div class="card bday-card">' + ev.icon + ' ' + esc(ev.label) + '</div>').join('');
   const memoHtml = memoSectionHtml(calSelected);
   if(!list.length){
@@ -2914,7 +2916,7 @@ function anniversarySummary(anniv, today){
 }
 function renderHomeAnniversary(){
   const box = $('homeAnniversary'); if(!box) return;
-  if(!S.room){ box.innerHTML = ''; return; }
+  if(!S.room || !roomHasAnniversary()){ box.innerHTML = ''; return; }
   const info = anniversarySummary(S.anniversary);
   const copy = anniversaryCopy();
   const daysText = copy.daysPrefix + (info && info.daysTogether) + ' 日目';
