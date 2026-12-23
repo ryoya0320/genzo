@@ -1348,3 +1348,23 @@ html[data-theme="pastel"] button.topbar-title{font-family:'Pacifico',cursive;fon
   .shop-banner{padding:12px 10px;gap:8px}
   .shop-banner h4{font-size:14px}
 }
+
+/* 予定メモ (1.8.0) */
+.memo-sec{margin:10px 0 4px}
+.memo-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.memo-head h3{font-size:14px;margin:6px 0}
+.memo-add{width:auto!important;margin:0!important;border-radius:12px!important;padding:7px 12px!important;font-size:13px!important}
+.memo-card{background:var(--surface2,#2e2620);border:1px solid var(--border,#57493a);border-radius:14px;padding:10px 12px;margin:8px 0}
+.memo-title{margin:0 0 4px;font-size:15px;word-break:break-word}
+.memo-body{margin:0;font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.memo-meta{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.memo-actions{display:flex;gap:6px}
+.memo-act{background:none;border:1px solid var(--border,#57493a);color:inherit;border-radius:10px;padding:4px 12px;font-size:13px;width:auto;margin:0}
+.memo-del{color:#e5487c}
+.memo-form{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.memo-form input,.memo-form textarea{border-radius:12px}
+.memo-form-btns{display:flex;gap:8px}
+.memo-form-btns button{flex:1;border-radius:12px!important;margin:0!important}
+.next-memo-card{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;background:var(--surface2,#2e2620);border:1px solid var(--border,#57493a);color:inherit;border-radius:14px;padding:10px 12px;margin:0 0 12px}
+.next-memo-kicker{font-size:12px;opacity:.75}
+.next-memo-main{font-size:15px;font-weight:700;word-break:break-word}

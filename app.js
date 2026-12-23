@@ -1,6 +1,6 @@
 'use strict';
 /* film — 一緒に書く日記×アルバムアプリ */
-const APP_VERSION = '1.7.9';
+const APP_VERSION = '1.8.0';
 const CONFIG = {maxPhotos: 10};
 const firebaseConfig = {apiKey: "AIzaSyCfqydG9N6dbmB9mz32TJCeTmrqdr1nb-8", authDomain: "futari-infinity.firebaseapp.com", projectId: "futari-infinity", storageBucket: "futari-infinity.firebasestorage.app", messagingSenderId: "1043800474616", appId: "1:1043800474616:web:e9d37610254433acba4c0d"};
 const VAPID_PUBLIC_KEY = 'BFGIWbjGRxoX3x2YW-Hdvy6rgBHcwZmWr1Qc--fFjkbexO6cdHND97EMShgJ3NuWL0ijfKZGbbEhwiWbZI7Wo9k';
@@ -34,7 +34,7 @@ function notifySyncProblem(msg){
 
 /* ---------- 状態 ---------- */
 const LS_KEY = 'genzo_state_v1';
-let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'pastel', themeChosen:false, bgImage:'', room:'', friendCode:'', coins:null, coinLog:[], items:[], frame:'', equipped:{frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}, lastBonus:'', coinGifts:{}, gifts:{}, dailyQ:null, qState:null, qPacks:{}, walletLog:[], loginBonus:null, entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}, anniversary:'', roomType:'', homeNotes:{}, qNudge:null, roomPlay:null, roomName:''};
+let S = {uid:'', email:'', name:'', avatar:'', birth:'', theme:'pastel', themeChosen:false, bgImage:'', room:'', friendCode:'', coins:null, coinLog:[], items:[], frame:'', equipped:{frame:'',nameColor:'',bubble:'',title:'',buddy:'',bg:''}, lastBonus:'', coinGifts:{}, gifts:{}, dailyQ:null, qState:null, qPacks:{}, walletLog:[], loginBonus:null, entries:[], members:{}, pushSubs:{}, lastRead:{}, reminders:{}, typing:{}, anniversary:'', roomType:'', homeNotes:{}, qNudge:null, roomPlay:null, roomName:'', memos:{}};
 let localPreview = false;
 function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
 function loadLocal(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if(j && typeof j === 'object'){ const keep = {uid:j.uid||'', email:j.email||'', name:j.name||'', avatar:j.avatar||'', birth:j.birth||'', theme:j.theme||'pastel', themeChosen:!!j.themeChosen, bgImage:j.bgImage||'', room:j.room||'', friendCode:j.friendCode||'', members:j.members||{}, pushSubs:j.pushSubs||{}, lastRead:j.lastRead||{}, reminders:j.reminders||{}, typing:j.typing||{}}; S = Object.assign(S, keep); maybeAdoptSumoneTheme(); } }catch(e){} }
@@ -118,7 +118,7 @@ function switchPage(name){
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
   document.querySelectorAll('.bottomnav button').forEach(b => b.classList.toggle('active', b.dataset.page === name || (name === 'chat' && b.dataset.page === 'talks') || (name === 'shop' && b.dataset.page === 'more') || (name === 'album' && b.dataset.page === 'home')));
   document.querySelector('main').scrollTop = 0;
-  if(name === 'home'){ homeAnimPending = true; renderTimeline(); renderHomeRooms(); renderHomeAnniversary(); renderHomeDaily(); renderHomeNotes(); renderHomeAlbum(); fetchMyRooms().then(() => { try{ renderHomeDaily(); renderHomeNotes(); renderHomeRooms(); renderHomeAnniversary(); renderHomeAlbum(); }catch(e){} }); maybeShowBonus(); }
+  if(name === 'home'){ homeAnimPending = true; renderTimeline(); renderHomeRooms(); renderHomeAnniversary(); renderHomeDaily(); renderHomeNotes(); renderHomeAlbum(); renderHomeNextMemo(); fetchMyRooms().then(() => { try{ renderHomeDaily(); renderHomeNotes(); renderHomeRooms(); renderHomeAnniversary(); renderHomeAlbum(); renderHomeNextMemo(); }catch(e){} }); maybeShowBonus(); }
   if(name === 'album'){ renderAlbum(); }
   if(name === 'cal'){ calAnimPending = true; renderCalendar(); renderHomeRooms(); renderCalTimeline(); fetchMyRooms().then(() => { try{ renderHomeRooms(); }catch(e){} }); }
   if(name === 'more'){ renderSettingsHead(); renderFontBtns(); renderPinSettings(); renderCoinCard(); renderDressUp(); renderMemberMoney(); applyRoomWording(); const anniInput = $('anniversaryInput'); if(anniInput && document.activeElement !== anniInput) anniInput.value = S.anniversary || ''; fetchMyRooms().then(() => { try{ renderRoomSettings(); renderSettingsHead(); applyRoomWording(); renderHomeAnniversary(); }catch(e){} }); if(!localPreview){ ensureFriendCode(); loadFriendsData(); } }
@@ -253,7 +253,7 @@ function nextMainRoom(excludeCode){
 }
 function activateRoom(code){
   stopSync();
-  S.room = code; S.entries = []; S.members = {}; S.pushSubs = {}; S.lastRead = {}; S.typing = {}; S.reminders = {}; S.dailyQ = null; S.qState = null; S.qPacks = {}; S.walletLog = []; S.coinGifts = {}; S.gifts = {}; S.anniversary = ''; S.roomType = ''; S.homeNotes = {}; S.qNudge = null; S.roomPlay = null; S.roomName = ''; chatMessages = [];
+  S.room = code; S.entries = []; S.members = {}; S.pushSubs = {}; S.lastRead = {}; S.typing = {}; S.reminders = {}; S.dailyQ = null; S.qState = null; S.qPacks = {}; S.walletLog = []; S.coinGifts = {}; S.gifts = {}; S.anniversary = ''; S.roomType = ''; S.homeNotes = {}; S.qNudge = null; S.roomPlay = null; S.roomName = ''; S.memos = {}; memoEditing = null; chatMessages = [];
   if(localPreview) applyPreviewRoom(code);
   skipKickCheckUntil = Date.now() + 20000;
   saveLocal();
@@ -1844,6 +1844,7 @@ function applyRemoteRoom(d){
   if('roomName' in d){ S.roomName = d.roomName || ''; }
   if('roomPlay' in d){ S.roomPlay = (d.roomPlay && typeof d.roomPlay === 'object') ? d.roomPlay : emptyRoomPlay(); }
   if('homeNotes' in d){ S.homeNotes = (d.homeNotes && typeof d.homeNotes === 'object') ? d.homeNotes : {}; }
+  if('memos' in d){ S.memos = (d.memos && typeof d.memos === 'object' && !Array.isArray(d.memos)) ? d.memos : {}; try{ renderCalendar(); renderHomeNextMemo(); }catch(e){} }
   if('qNudge' in d){ S.qNudge = (d.qNudge && typeof d.qNudge === 'object') ? d.qNudge : null; }
   try{ ensureQuestion(); renderHomeDaily(); renderHomeNotes(); renderHomeAnniversary(); applyRoomWording(); renderQuestionsPage(); }catch(e){}
   const anniInput = $('anniversaryInput'); if(anniInput && document.activeElement !== anniInput) anniInput.value = S.anniversary || '';
@@ -2737,11 +2738,12 @@ function renderCalendar(){
     const bd = birthdaysOn(ds);
     const evs = eventsOn(ds);
     const anni = !!(S.anniversary && S.anniversary.slice(5) === ds.slice(5));
+    const hasMemo = memosOn(ds).length > 0;
     const dayEntries = byDate.get(ds) || [];
     const photoEntry = dayEntries.find(e => (e.photos || []).length || e.previewThumb);
     const moodEntry = dayEntries.find(e => e.mood);
     const sticker = moodEntry ? moodEntry.mood : (has ? '📝' : '');
-    const marks = (has || bd.length || evs.length || anni) ? '<span class="cal-marks">' + (has && !photoEntry ? '<span class="cal-dot"></span>' : '') + (bd.length ? '<span class="cal-bday">🎂</span>' : '') + (anni ? '<span class="cal-bday">' + (isLoverRoom() && !roomUsesGroupWording() ? '💞' : '📅') + '</span>' : '') + (evs.length ? '<span class="cal-bday">' + evs[0].icon + '</span>' : '') + '</span>' : '';
+    const marks = (has || bd.length || evs.length || anni || hasMemo) ? '<span class="cal-marks">' + (hasMemo ? '<span class="cal-bday">📌</span>' : '') + (has && !photoEntry ? '<span class="cal-dot"></span>' : '') + (bd.length ? '<span class="cal-bday">🎂</span>' : '') + (anni ? '<span class="cal-bday">' + (isLoverRoom() && !roomUsesGroupWording() ? '💞' : '📅') + '</span>' : '') + (evs.length ? '<span class="cal-bday">' + evs[0].icon + '</span>' : '') + '</span>' : '';
     const thumb = photoEntry ? '<img class="cal-thumb" alt=""' + (photoEntry.previewThumb ? ' src="' + esc(photoEntry.previewThumb) + '"' : ' data-cal-thumb="' + esc((photoEntry.photos || [])[0] || '') + '"') + '>' : '';
     html += '<button class="cal-cell' + (anim ? ' card-in' : '') + (has ? ' has' : '') + (photoEntry ? ' has-thumb' : '') + (bd.length ? ' bday' : '') + (ds === todayStr() ? ' today' : '') + (ds === calSelected ? ' sel' : '') + '" data-cal-day="' + ds + '">' + thumb + '<span class="cal-num">' + d + '</span>' + (sticker ? '<span class="cal-sticker">' + esc(sticker) + '</span>' : '') + marks + '</button>';
   }
@@ -2753,23 +2755,128 @@ function renderCalendar(){
   });
   renderCalDayList();
 }
+function memosOn(ds){
+  const list = (S.memos && Array.isArray(S.memos[ds])) ? S.memos[ds] : [];
+  return list.filter(m => m && typeof m === 'object').slice().sort((a, b) => (a.ts || 0) - (b.ts || 0));
+}
+let memoEditing = null; // {date, id} id='' は新規
+function memoSectionHtml(ds){
+  const list = memosOn(ds);
+  let html = '<div class="memo-sec"><div class="memo-head"><h3>📝 ' + esc(dateLabel(ds)) + ' のメモ</h3>' +
+    (memoEditing && memoEditing.date === ds ? '' : '<button type="button" class="secondary small memo-add" id="memoAddBtn">＋ メモを追加</button>') + '</div>';
+  if(memoEditing && memoEditing.date === ds){
+    const cur = memoEditing.id ? (list.find(m => m.id === memoEditing.id) || {}) : {};
+    html += '<div class="memo-form">' +
+      '<input id="memoTitle" maxlength="60" placeholder="タイトル（例：イルミネーション）" value="' + esc(cur.title || '') + '">' +
+      '<textarea id="memoBody" rows="5" maxlength="2000" placeholder="予定のメモを書いてね（時刻・持ち物など）">' + esc(cur.body || '') + '</textarea>' +
+      '<div class="memo-form-btns"><button type="button" class="primary small" id="memoSaveBtn">保存する</button>' +
+      '<button type="button" class="secondary small" id="memoCancelBtn">やめる</button></div></div>';
+  }
+  if(!list.length && !(memoEditing && memoEditing.date === ds)){
+    html += '<p class="muted">この日のメモはまだないよ</p>';
+  }
+  html += list.map(m =>
+    '<article class="memo-card">' +
+    (m.title ? '<h4 class="memo-title">📌 ' + esc(m.title) + '</h4>' : '') +
+    (m.body ? '<p class="memo-body">' + esc(m.body) + '</p>' : '') +
+    '<div class="memo-meta"><span class="muted">' + esc(m.authorName || '') + '</span>' +
+    '<span class="memo-actions"><button type="button" class="memo-act" data-memo-edit="' + esc(m.id) + '">編集</button>' +
+    '<button type="button" class="memo-act memo-del" data-memo-del="' + esc(m.id) + '">削除</button></span></div></article>'
+  ).join('');
+  return html + '</div>';
+}
+function bindMemoSection(ds){
+  const add = $('memoAddBtn');
+  if(add) add.onclick = () => { memoEditing = {date: ds, id: ''}; renderCalDayList(); const t = $('memoTitle'); if(t) t.focus(); };
+  const cancel = $('memoCancelBtn');
+  if(cancel) cancel.onclick = () => { memoEditing = null; renderCalDayList(); };
+  const save = $('memoSaveBtn');
+  if(save) save.onclick = () => saveMemo(ds);
+  document.querySelectorAll('[data-memo-edit]').forEach(b => b.onclick = () => { memoEditing = {date: ds, id: b.dataset.memoEdit}; renderCalDayList(); const t = $('memoTitle'); if(t) t.focus(); });
+  document.querySelectorAll('[data-memo-del]').forEach(b => b.onclick = () => deleteMemo(ds, b.dataset.memoDel));
+}
+async function writeMemos(ds, mutate){
+  if(!firebaseReady || !S.room){ showToast('部屋に入ってから書いてね'); return false; }
+  try{
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(roomRef());
+      const d = snap.exists ? (snap.data() || {}) : {};
+      const memos = (d.memos && typeof d.memos === 'object' && !Array.isArray(d.memos)) ? Object.assign({}, d.memos) : {};
+      const list = Array.isArray(memos[ds]) ? memos[ds].slice() : [];
+      const next = mutate(list);
+      if(next && next.length) memos[ds] = next; else delete memos[ds];
+      tx.set(roomRef(), {memos: memos, updatedAt: Date.now()}, {merge: true});
+      S.memos = memos;
+    });
+    return true;
+  }catch(e){
+    console.warn('memo save failed', e);
+    showToast('メモを保存できなかったよ。通信を確認してね');
+    return false;
+  }
+}
+async function saveMemo(ds){
+  const titleEl = $('memoTitle'), bodyEl = $('memoBody');
+  const title = titleEl ? titleEl.value.trim() : '';
+  const body = bodyEl ? bodyEl.value.trim() : '';
+  if(!title && !body){ showToast('タイトルか本文を書いてね'); return; }
+  const id = (memoEditing && memoEditing.id) || uid2();
+  const now = Date.now();
+  const ok = await writeMemos(ds, list => {
+    const i = list.findIndex(m => m && m.id === id);
+    const rec = {id: id, title: title, body: body, author: S.uid, authorName: myName(), ts: i >= 0 ? (list[i].ts || now) : now, updatedAt: now};
+    if(i >= 0) list[i] = rec; else list.push(rec);
+    return list;
+  });
+  if(ok){ memoEditing = null; showToast('メモを保存したよ'); renderCalendar(); renderHomeNextMemo(); }
+}
+async function deleteMemo(ds, id){
+  if(!confirm('このメモを削除する？')) return;
+  const ok = await writeMemos(ds, list => list.filter(m => m && m.id !== id));
+  if(ok){ if(memoEditing && memoEditing.id === id) memoEditing = null; showToast('メモを削除したよ'); renderCalendar(); renderHomeNextMemo(); }
+}
+function renderHomeNextMemo(){
+  const box = $('homeNextMemo'); if(!box) return;
+  if(!S.room){ box.innerHTML = ''; return; }
+  const today = todayStr();
+  const dates = Object.keys(S.memos || {}).filter(ds => ds >= today && memosOn(ds).length).sort();
+  if(!dates.length){ box.innerHTML = ''; return; }
+  const ds = dates[0];
+  const m = memosOn(ds)[0];
+  const label = m.title || (m.body || '').split('\n')[0] || 'メモ';
+  box.innerHTML = '<button type="button" class="next-memo-card" id="homeNextMemoBtn"><span class="next-memo-kicker">📌 次の予定メモ</span>' +
+    '<span class="next-memo-main">' + esc(dateLabel(ds)) + '　' + esc(label) + '</span></button>';
+  const b = $('homeNextMemoBtn');
+  if(b) b.onclick = () => {
+    const p = ds.split('-');
+    calCursor = new Date(+p[0], +p[1] - 1, 1);
+    calSelected = ds;
+    switchPage('cal');
+  };
+}
 function renderCalDayList(){
   const box = $('calDayList'); if(!box) return;
-  if(!calSelected){ box.innerHTML = '<p class="muted center">日付をタップすると、その日の日記が出るよ</p>'; return; }
+  if(memoEditing && $('memoTitle')) return; // 入力中は同期で描き直さない
+  if(!calSelected){ box.innerHTML = '<p class="muted center">日付をタップすると、その日の日記とメモが出るよ</p>'; return; }
   const list = S.entries.filter(e => e.date === calSelected);
   const bdHtml = birthdaysOn(calSelected).map(b => '<div class="card bday-card">🎂 ' + esc(b.name) + ' の誕生日</div>').join('') +
     ((S.anniversary && calSelected && S.anniversary.slice(5) === calSelected.slice(5)) ? '<div class="card bday-card">' + anniversaryCopy().calLabel + '</div>' : '') +
     eventsOn(calSelected).map(ev => '<div class="card bday-card">' + ev.icon + ' ' + esc(ev.label) + '</div>').join('');
-  if(!list.length){ box.innerHTML = bdHtml + '<p class="muted center">' + esc(dateLabel(calSelected)) + ' の日記はないよ</p>'; return; }
-  box.innerHTML = bdHtml + '<h3 class="cal-day-title">' + esc(dateLabel(calSelected)) + '</h3>' + list.map(e =>
+  const memoHtml = memoSectionHtml(calSelected);
+  if(!list.length){
+    box.innerHTML = bdHtml + memoHtml + '<p class="muted center">' + esc(dateLabel(calSelected)) + ' の日記はないよ</p>';
+    bindMemoSection(calSelected);
+    return;
+  }
+  box.innerHTML = bdHtml + memoHtml + '<h3 class="cal-day-title">' + esc(dateLabel(calSelected)) + ' の日記</h3>' + list.map(e =>
     '<article class="entry-card" data-entry="' + esc(e.id) + '">' +
     (e.title ? '<h3 class="entry-title">' + esc(e.title) + '</h3>' : '') +
     (e.body ? '<p class="entry-body">' + esc(e.body.length > 80 ? e.body.slice(0, 80) + '…' : e.body) + '</p>' : '') +
     '<p class="muted">' + esc(e.authorName || '') + ((e.photos || []).length ? ' ・ 📷 ' + e.photos.length + '枚' : '') + '</p></article>'
   ).join('');
+  bindMemoSection(calSelected);
   box.querySelectorAll('[data-entry]').forEach(c => c.onclick = () => openEntry(c.dataset.entry));
 }
-
 /* ---------- 記念日 ---------- */
 function parseDateOnly(ds){
   const p = String(ds || '').split('-');
