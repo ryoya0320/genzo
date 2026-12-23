@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap">
-<link rel="stylesheet" href="style.css?v=1.7.8">
+<link rel="stylesheet" href="style.css?v=1.7.9">
 </head>
 <body>
 <div id="bgLayer"></div>
@@ -102,8 +102,8 @@
 <section id="view-main" class="view hidden">
   <header class="topbar">
     <button id="topCoinBtn" class="top-coin" aria-label="ショップを開く">🪙 <span id="topCoin">—</span></button>
-    <div class="topbar-title">film</div>
-    <button id="addTalkBtn" class="round-btn" aria-label="部屋を増やす">＋</button>
+    <button type="button" class="topbar-title" id="roomSwitchBtn" aria-label="部屋を切り替える">film</button>
+    <button id="addTalkBtn" class="round-btn" aria-label="部屋">＋</button>
   </header>
   <main>
     <!-- タイムライン -->
@@ -494,6 +494,7 @@
   <div class="cm-backdrop" id="rtBackdrop"></div>
   <div class="cm-panel">
     <p class="rp-title">部屋のタイプを選んでね</p>
+    <label class="fld room-name-fld"><span>部屋の名前（任意）</span><input id="roomNameInput" type="text" maxlength="16" placeholder="あとからでも大丈夫"></label>
     <button class="cm-item" data-room-type="lover">💕 恋人</button>
     <button class="cm-item" data-room-type="friend">👥 友達</button>
     <button class="cm-item" data-room-type="family">🏠 家族</button>
@@ -501,6 +502,31 @@
     <button class="cm-item" id="rtCancel">キャンセル</button>
   </div>
 </div>
+<div id="roomSheet" class="hidden">
+  <div class="cm-backdrop" id="roomSheetBackdrop"></div>
+  <div class="cm-panel room-sheet-panel">
+    <p class="rp-title">部屋</p>
+    <div id="roomSheetList"></div>
+    <button class="cm-item" id="roomSheetCreate">新しい部屋を作る</button>
+    <button class="cm-item" id="roomSheetJoin">コードで参加</button>
+    <p class="rp-title room-play-title">この部屋</p>
+    <button class="cm-item" data-play="relay">交換日記</button>
+    <button class="cm-item" data-play="capsule">タイムカプセル</button>
+    <button class="cm-item" data-play="wish">やりたいこと</button>
+    <button class="cm-item" data-play="prompt">お題写真</button>
+    <button class="cm-item" data-play="book">思い出フォトブック</button>
+    <button class="cm-item" id="roomSheetClose">閉じる</button>
+  </div>
+</div>
+<div id="playOverlay" class="hidden">
+  <div class="play-bar">
+    <button type="button" id="playBack" class="play-back">←</button>
+    <b id="playTitle">この部屋</b>
+    <span></span>
+  </div>
+  <div id="playBody" class="play-body"></div>
+</div>
+<input id="playPhotoFile" type="file" accept="image/*" class="hidden">
 <div id="bgCrop" class="hidden">
   <div class="bgcrop-bar">
     <button id="bgCropCancel" class="secondary">キャンセル</button>
@@ -555,6 +581,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=1.7.8"></script>
+<script src="app.js?v=1.7.9"></script>
 </body>
 </html>
